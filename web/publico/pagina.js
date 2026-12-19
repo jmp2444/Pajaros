@@ -47,7 +47,6 @@ function aguja(inicio) {
 // ---------- respuesta
 function carta(r) {
   const caja = $("respuesta"), { aves, umbral } = modelo.datos;
-  caja.hidden = false;
   const nombre = e => (e === "sin_ave" ? "sin ave" : aves[e].comun);
   const opciones = el("ol", { className: "opciones" }, ...r.lista.slice(0, 3).map(([e, p]) => {
     const barra = el("b"); barra.style.width = p * 100 + "%";
@@ -77,7 +76,7 @@ function carta(r) {
 
 async function oir(datos, tipo, alFinal) {
   const mio = ++turno;
-  $("respuesta").hidden = true;
+  vacia("Escuchando…");
   $("aviso").textContent = "Escuchando…";
   try {
     if (url) URL.revokeObjectURL(url);
@@ -87,7 +86,7 @@ async function oir(datos, tipo, alFinal) {
     a.play().catch(() => {});
     const r = await modelo.predecir(await leerAudio(datos.slice(0)));
     if (mio !== turno) return;
-    if (r.vacio) { $("aviso").textContent = "El audio está en silencio o es muy corto. Prueba con otro."; return; }
+    if (r.vacio) { $("aviso").textContent = "El audio está en silencio o es muy corto. Prueba con otro."; vacia("No hay nada que reconocer en ese audio."); return; }
     $("aviso").textContent = "";
     dibujar(r.mel);
     if (r.inicio) a.currentTime = r.inicio;
@@ -98,21 +97,22 @@ async function oir(datos, tipo, alFinal) {
     return r;
   } catch (e) {
     console.error(e);
-    if (mio === turno) $("aviso").textContent = "No pude leer ese audio. Prueba con un MP3 o un WAV.";
+    if (mio === turno) { $("aviso").textContent = "No pude leer ese audio. Prueba con un MP3 o un WAV."; vacia("Sube otro audio o elige un canto."); }
   }
 }
+const vacia = t => $("respuesta").replaceChildren(el("div", { className: "vacia" }, el("p", { textContent: t })));
 const marcar = b => document.querySelectorAll("#cantos button").forEach(x => x.setAttribute("aria-pressed", x === b));
 
 // ---------- foto
 let urlFoto;
 async function mirar(f) {
   $("notaFoto").textContent = "Mirando la foto. La primera vez tarda un poco más.";
-  $("respuestaFoto").replaceChildren();
+  $("respuestaFoto").replaceChildren(el("div", { className: "vacia" }, el("p", { textContent: "Mirando…" })));
   try {
     const r = await modelo.predecirFoto(f), { aves, fotos } = modelo.datos, [e, p] = r.lista[0];
     if (urlFoto) URL.revokeObjectURL(urlFoto);
     urlFoto = URL.createObjectURL(f);
-    $("respuestaFoto").append(el("div", { className: "hechos entra" }, el("img", { src: urlFoto, alt: "Tu foto" }), el("div", {},
+    $("respuestaFoto").replaceChildren(el("div", { className: "hechos entra" }, el("img", { src: urlFoto, alt: "Tu foto" }), el("div", {},
       el("h3", { textContent: r.estado === "ave" ? mayus(aves[e].comun) : "No la conozco" }),
       el("p", { className: "cientifico", textContent: r.estado === "ave" ? e : "Lo que más se le parece:" }),
       el("ol", { className: "opciones" }, ...r.lista.slice(0, 3).map(([n, q]) => {
@@ -120,7 +120,7 @@ async function mirar(f) {
         return el("li", {}, el("span", { textContent: mayus(aves[n].comun) }), el("span", { className: "num", textContent: entero(q) }), el("i", {}, b));
       })))));
     $("notaFoto").textContent = `En su examen, este modelo acertó ${pct(fotos.examen.top1)} de ${fotos.examen.n} fotos. Puede equivocarse.`;
-  } catch (x) { console.error(x); $("notaFoto").textContent = "No pude leer esa foto. Prueba con un JPG o un PNG."; }
+  } catch (x) { console.error(x); $("notaFoto").textContent = "No pude leer esa foto. Prueba con un JPG o un PNG."; $("respuestaFoto").replaceChildren(el("div", { className: "vacia" }, el("p", { textContent: "Prueba con otra foto." }))); }
 }
 
 // ---------- grabar
@@ -130,7 +130,7 @@ async function grabar() {
   try {
     flujo = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
   } catch { $("aviso").textContent = "No tengo permiso para usar el micrófono. Puedes subir un audio."; return; }
-  turno++; $("audio").pause(); marcar(); $("respuesta").hidden = true;
+  turno++; $("audio").pause(); marcar(); vacia("Grabando…");
   const g = new MediaRecorder(flujo), partes = [];
   g.ondataavailable = e => partes.push(e.data);
   g.onstop = async () => {
@@ -159,19 +159,21 @@ function grafica({ con, sin, final }) {
   ${linea(sin, "#A8452F")}${linea(con, "#1F4D3A")}${fin(con, "#1F4D3A", "con ruido")}${fin(sin, "#A8452F", "sin ruido")}
   <text x="${I}" y="${H - 32}" fill="#5B5547">sin ruido</text><text x="${W - D}" y="${H - 32}" text-anchor="end" fill="#5B5547">ruido más fuerte que el canto</text>
   <text x="${I}" y="${H - 8}" fill="#5B5547">Porcentaje de aciertos a la primera</text></svg>`;
-  $("notaRuido").textContent = "Medido con 244 grabaciones de validación, de personas que los modelos nunca oyeron. Los dos aprendieron con los mismos audios: solo cambia el ruido."
+  $("notaRuido").textContent = "Medido con 244 grabaciones de validación, de personas que los modelos nunca oyeron. Los dos aprendieron con los mismos audios: solo cambia el ruido. En el examen, sin ruido añadido, también ganó el que oyó ruido: 75,7 % contra 67,4 %."
     + (final ? ` El modelo de esta página aprendió además con el doble de cantos y, con el ruido más fuerte, acierta ${entero(final.at(-1)[1])}.` : "");
 }
 function cifras(r, d) {
   const n = { valida: ["Validación", "Con ella escogimos el modelo"], examen: ["Examen", "Se miró una sola vez"], calle: ["La calle", "Celulares en Bogotá, iNaturalist"] };
   const filas = Object.keys(n).filter(k => r[k]);
   if (!filas.length) { $("cifras").hidden = true; return; }
+  const g = el("div", { className: "pruebas" });
+  for (const k of filas) g.append(el("div", { className: "prueba" }, el("h3", { textContent: n[k][0] }), el("p", { className: "valor", textContent: entero(r[k].top1) }), el("p", { textContent: `${n[k][1]}. ${r[k].n} grabaciones.` })));
   const t = el("table"), cab = el("tr");
   ["Prueba", "Grabaciones", "Acierta a la primera", "Está entre las 3 primeras"].forEach(x => cab.append(el("th", { textContent: x, scope: "col" })));
   t.append(cab);
   for (const k of filas) t.append(el("tr", {}, el("td", {}, n[k][0], el("small", { textContent: n[k][1] })), el("td", { textContent: r[k].n }),
     el("td", {}, pct(r[k].top1), el("small", { textContent: `entre ${pct(r[k].top1_min)} y ${pct(r[k].top1_max)}` })), el("td", { textContent: pct(r[k].top3) })));
-  $("cifras").append(el("h2", { textContent: "Cuánto acierta" }), t,
+  $("cifras").append(el("h2", { textContent: "Del laboratorio a la calle" }), g, t,
     el("p", { className: "nota", textContent: `Cifras solo de aves, una respuesta por grabación. El margen es del 95 %. Los datos: ${d.grabaciones.toLocaleString("es-CO")} cantos de Xeno-canto, grabados por ${d.personas} personas.` }));
 }
 function aves(d) {
@@ -182,6 +184,21 @@ function aves(d) {
     ...orden.map(([, a]) => el("p", {}, `${mayus(a.comun)}: `, enlace(a.credito, a.url))),
     el("p", {}, "Ruido de fondo: ESC-50, de K. J. Piczak, CC BY-NC."), el("p", {}, enlace("Lista completa de autores", "https://github.com/jmp2444/Pajaros/blob/main/CREDITOS.md")));
 }
+
+// ---------- pestañas
+const pestanas = [...document.querySelectorAll("[role=tab]")];
+function ver(id, mover) {
+  const b = pestanas.find(x => x.dataset.ver === id) || pestanas[0];
+  pestanas.forEach(x => { const si = x === b; x.setAttribute("aria-selected", si); x.tabIndex = si ? 0 : -1; $(x.dataset.ver).hidden = !si; });
+  if (b.dataset.ver !== "sonido") $("audio").pause();
+  if (mover) { history.replaceState(null, "", "#" + b.dataset.ver); if (scrollY > document.querySelector("nav").offsetTop) scrollTo(0, document.querySelector("nav").offsetTop); }
+}
+pestanas.forEach((b, i) => {
+  b.onclick = () => ver(b.dataset.ver, true);
+  b.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { const n = pestanas.at((i + d) % pestanas.length); n.focus(); ver(n.dataset.ver, true); } };
+});
+addEventListener("hashchange", () => ver(location.hash.slice(1)));
+ver(location.hash.slice(1));
 
 // ---------- arranque
 try {
@@ -194,6 +211,7 @@ try {
     return b;
   }));
   grafica(d.ruido); cifras(d.resultados, d); aves(d);
+  $("historia").append(...d.historia.map(h => { const s = el("section"); s.append(el("h2", { textContent: h.titulo })); const c = el("div"); c.innerHTML = h.html; s.append(c); return s; }));
   $("cantos").disabled = $("archivo").disabled = false;
   $("foto").disabled = false;
   $("subirFoto").removeAttribute("aria-disabled");

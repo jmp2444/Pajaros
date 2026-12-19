@@ -32,7 +32,7 @@ BirdNET, el modelo de la Universidad de Cornell, acierta el 83,8 % en los mismos
 
 ### El hallazgo: entrenar con ruido
 
-R1 y R3 aprendieron con los mismos audios. Solo cambia que R1 los oyó mezclados con ruido de fondo. En validación limpia quedan cerca: 78,3 % y 75,4 %. Con el ruido más fuerte que el canto, R1 acierta el 71 % y R3 el 34 %.
+R1 y R3 aprendieron con los mismos audios. Solo cambia que R1 los oyó mezclados con ruido de fondo. En validación limpia quedan cerca: 78,3 % y 75,4 %. Con el ruido más fuerte que el canto, R1 acierta el 71 % y R3 el 34 %. En el examen, sin ruido añadido, R1 también gana: 75,7 % contra 67,4 %.
 
 ![Curva de ruido](runs/evaluacion/valida/ruido.png)
 
@@ -46,6 +46,10 @@ Acierta a la primera el 70,3 % (67,9 a 85,2) de 468 fotos de examen y el 77,0 % 
 
 
 Las cifras de sonido son por grabación, solo con aves, y de personas que el modelo nunca oyó al entrenar. Entre paréntesis va el intervalo del 95 %.
+
+### Extra: 50 aves
+
+Un modelo aparte, que partió del de 23 aves, reconoce 50. Acierta a la primera el 76,2 % (72,8 a 79,8) de 593 grabaciones de validación. No tiene examen y no es el de la demo.
 
 ## Cómo funciona
 

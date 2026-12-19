@@ -73,6 +73,33 @@ def filtros():
     return sal
 
 
+def historia():
+    """Las secciones de app/hackaton.md, el mismo archivo que muestra la app."""
+    import html
+    import re
+    (PUB / "img").mkdir(exist_ok=True)
+
+    def linea(s):
+        return re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", html.escape(s, quote=False))
+
+    sal = []
+    for bloque in re.split(r"^## ", (RAIZ / "app/hackaton.md").read_text(encoding="utf-8"), flags=re.M)[1:]:
+        titulo, cuerpo = bloque.split("\n", 1)
+        h = []
+        for b in re.split(r"\n\s*\n", cuerpo.strip()):
+            m = re.fullmatch(r"!\[(.*)\]\(hackaton/(.+)\)", b)
+            if m:
+                shutil.copy(RAIZ / "app/hackaton" / m[2], PUB / "img" / m[2])
+                h.append(f'<img src="img/{m[2]}" alt="{html.escape(m[1])}" loading="lazy">')
+                continue
+            parrafo = " ".join(x for x in b.split("\n") if not x.startswith("- "))
+            puntos = [x[2:] for x in b.split("\n") if x.startswith("- ")]
+            h += [f"<p>{linea(parrafo)}</p>"] if parrafo else []
+            h += ["<ul>" + "".join(f"<li>{linea(x)}</li>" for x in puntos) + "</ul>"] if puntos else []
+        sal.append({"titulo": titulo.strip(), "html": "".join(h)})
+    return sal
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--corrida", required=True)
@@ -121,7 +148,7 @@ def main():
         "filtros": filtros(), "aves": aves, "cantos": cantos, "resultados": resumen,
         # R1 y R3 aprendieron con los mismos audios: lo unico que cambia es el ruido
         "ruido": {"con": ruido.get("R1-ajuste-ruido"), "sin": ruido.get("R3-sin-ruido"), "final": ruido.get(args.corrida)},
-        "fotos": exportar_fotos(),
+        "fotos": exportar_fotos(), "historia": historia(),
         "grabaciones": sum(x["grupo"] == "entrena" for x in man.values()), "personas": len({x["autor"] for x in man.values()}),
     }, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
