@@ -1,7 +1,9 @@
 {
-  "umbral_sonido": 0.40,
-  "umbral_foto": 0.40,
-  "umbral_alerta": 0.60,
-  "modelo_principal": "R1-ajuste-ruido",
-  "provisional": ["umbral_sonido", "umbral_foto", "umbral_alerta"]
+  "umbral_sonido": 0.2734,
+  "umbral_foto": 0.2895,
+  "umbral_alerta": 0.6,
+  "modelo_principal": "R6-b0-mas-datos",
+  "provisional": [
+    "umbral_alerta"
+  ]
 }
