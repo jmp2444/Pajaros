@@ -3,6 +3,8 @@ Papel cálido, tinta oscura, verde de sabana; terracota solo para alertas y avis
 Lo único oscuro de la pantalla es el espectrograma. Tipografías del sistema: nada se descarga."""
 import gradio as gr
 
+from portada import SILUETAS
+
 PAPEL = "#F6F1E7"
 PAPEL_2 = "#FBF8F1"
 TINTA = "#1D1B16"
@@ -42,13 +44,33 @@ def tema() -> gr.themes.Base:
 
 
 CSS = f"""
-.gradio-container {{ max-width: 1240px !important; margin: 0 auto; }}
+.gradio-container {{ max-width: none !important; padding-left: max(16px, calc((100vw - 1240px) / 2)) !important;
+  padding-right: max(16px, calc((100vw - 1240px) / 2)) !important; }}
+.gradio-container {{ background-color: {PAPEL}; background-image: url("{SILUETAS}"),
+  radial-gradient(1400px 520px at 80% -10%, #E3EBDD 0%, transparent 70%);
+  background-size: 440px 440px, auto; background-attachment: fixed; }}
+
+.portada {{ position: relative; height: 230px; border-radius: 18px; overflow: hidden; margin: 4px 0 6px;
+  background: #24402F; box-shadow: 0 10px 30px -18px rgba(20, 17, 15, .6); }}
+.portada.sola {{ height: auto; padding: 26px 28px; background: {VERDE}; }}
+.portada .tira {{ display: flex; height: 100%; }}
+.portada .tira img {{ flex: 1 1 0; min-width: 0; height: 100%; object-fit: cover; display: block; }}
+.portada .velo {{ position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgba(20,17,15,.82) 0%, rgba(31,77,58,.62) 48%, rgba(31,77,58,.05) 100%); }}
+.portada .texto {{ position: absolute; left: 30px; bottom: 26px; right: 30px; }}
+.portada.sola .texto {{ position: static; }}
+.portada h1 {{ font-family: {", ".join(SERIF)}; font-size: 3rem; line-height: 1.05; margin: 0; color: {PAPEL} !important; }}
+.portada p {{ margin: 6px 0 0; color: #E6DFCE !important; font-size: 1.1rem; }}
+.portada .credito-portada {{ position: absolute; right: 14px; bottom: 8px; color: rgba(246, 241, 231, .8);
+  font-size: 0.72rem; }}
 .encabezado {{ padding: 8px 4px 4px; }}
 .encabezado h1 {{ font-family: {", ".join(SERIF)}; font-size: 2.3rem; line-height: 1.1; margin: 0; color: {TINTA}; }}
 .encabezado p {{ margin: 4px 0 0; color: {TINTA_SUAVE}; font-size: 1.05rem; }}
 
 .tarjeta {{ background: {PAPEL_2}; border: 1px solid {LINEA}; border-radius: 14px; padding: 24px; color: {TINTA}; }}
-.tarjeta.vacia {{ color: {TINTA_SUAVE}; font-size: 1.15rem; padding: 48px 24px; text-align: center; }}
+.tarjeta.vacia {{ color: {TINTA_SUAVE}; font-size: 1.15rem; padding: 36px 24px 44px; text-align: center; }}
+.tarjeta.vacia::before {{ content: ""; display: block; height: 110px; margin-bottom: 8px;
+  background: url("{SILUETAS}") no-repeat 30% 40% / 300px; }}
 .tarjeta.error {{ border-color: {TERRACOTA}; color: {TERRACOTA}; font-size: 1.1rem; }}
 .tarjeta h2 {{ font-family: {", ".join(SERIF)}; font-weight: 700; margin: 0; }}
 
@@ -130,6 +152,12 @@ CSS = f"""
   .gradio-container {{ padding-left: 8px !important; padding-right: 8px !important; }}
   html, body {{ overflow-x: hidden; }}
   .foto img, .sin-foto {{ aspect-ratio: 16 / 9; }}
+  .portada {{ height: 170px; }}
+  .portada .tira img:nth-child(n+4) {{ display: none; }}
+  .portada h1 {{ font-size: 2.1rem; }}
+  .portada p {{ font-size: 0.95rem; }}
+  .portada .texto {{ left: 18px; right: 18px; bottom: 18px; }}
+  .portada .credito-portada {{ display: none; }}
   .encabezado h1 {{ font-size: 2rem; }}
   .principal {{ grid-template-columns: 1fr; }}
   .porcentaje {{ font-size: 56px; }}

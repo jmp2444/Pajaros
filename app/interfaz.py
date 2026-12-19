@@ -7,12 +7,11 @@ import gradio as gr  # noqa: E402
 
 import acciones  # noqa: E402
 import hackaton  # noqa: E402
+import portada  # noqa: E402
 import resultados  # noqa: E402
 import tarjetas  # noqa: E402
 
 NOTA_EJEMPLOS = "Ejemplos escogidos para mostrar cada caso. El acierto real está en Resultados."
-ENCABEZADO = ('<div class="encabezado"><h1>¿Quién canta?</h1>'
-              '<p>23 aves de Bogotá, reconocidas por un modelo entrenado hoy.</p></div>')
 
 
 def construir(estado: acciones.Estado) -> gr.Blocks:
@@ -20,7 +19,7 @@ def construir(estado: acciones.Estado) -> gr.Blocks:
     por_etiqueta = {acciones.etiqueta(e): str(e.archivo) for e in ejemplos}
 
     with gr.Blocks(title="¿Quién canta?") as demo:
-        gr.HTML(ENCABEZADO)
+        gr.HTML(portada.encabezado(estado.fotos))
         with gr.Tabs():
             with gr.Tab("Sonido"):
                 with gr.Row():
