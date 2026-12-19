@@ -1,0 +1,557 @@
+{
+  "Cistothorus apolinari": {
+    "nombre_cientifico": "Cistothorus apolinari",
+    "nombre_comun": "Cucarachero de pantano",
+    "categoria_uicn": "EN",
+    "fuente_uicn": "https://www.iucnredlist.org/species/22711366/191937542",
+    "categoria_colombia": "",
+    "datos_curiosos": [
+      {
+        "texto": "Es endémico de los Andes orientales de Colombia: no vive en ningún otro país.",
+        "fuente": "https://es.wikipedia.org/wiki/Cistothorus_apolinari"
+      },
+      {
+        "texto": "También se le llama cucarachero chirriador o cucarachero de Apolinar.",
+        "fuente": "https://es.wikipedia.org/wiki/Cistothorus_apolinari"
+      }
+    ],
+    "fuentes": [
+      "https://www.iucnredlist.org/species/22711366/191937542",
+      "https://www.inaturalist.org/taxa/7600"
+    ],
+    "por_verificar": [
+      "categoria_colombia: no se pudo leer el anexo de la Resolución 0126 de 2024 (PDF escaneado)."
+    ]
+  },
+  "Colibri coruscans": {
+    "nombre_cientifico": "Colibri coruscans",
+    "nombre_comun": "Colibrí chillón",
+    "categoria_uicn": "LC",
+    "fuente_uicn": "https://www.iucnredlist.org/species/22687114/263631066",
+    "categoria_colombia": "",
+    "datos_curiosos": [
+      {
+        "texto": "Suele ser el colibrí más común de su zona, incluso en jardines y parques de grandes ciudades.",
+        "fuente": "https://en.wikipedia.org/wiki/Sparkling_violetear"
+      },
+      {
+        "texto": "Es muy vocal y territorial: de ahí el nombre de «chillón».",
+        "fuente": "https://en.wikipedia.org/wiki/Sparkling_violetear"
+      }
+    ],
+    "fuentes": [
+      "https://www.iucnredlist.org/species/22687114/263631066",
+      "https://www.inaturalist.org/taxa/6072"
+    ],
+    "por_verificar": [
+      "categoria_colombia: no se pudo leer el anexo de la Resolución 0126 de 2024 (PDF escaneado)."
+    ]
+  },
+  "Columba livia": {
+    "nombre_cientifico": "Columba livia",
+    "nombre_comun": "Paloma",
+    "categoria_uicn": "LC",
+    "fuente_uicn": "https://www.iucnredlist.org/species/22690066/281965783",
+    "categoria_colombia": "",
+    "datos_curiosos": [
+      {
+        "texto": "La paloma de la ciudad es la forma doméstica de una especie silvestre nativa del sur de Eurasia y el norte de África.",
+        "fuente": "https://es.wikipedia.org/wiki/Columba_livia"
+      },
+      {
+        "texto": "Su forma silvestre se llama paloma bravía; las de las plazas descienden de palomas domesticadas.",
+        "fuente": "https://en.wikipedia.org/wiki/Rock_dove"
+      }
+    ],
+    "fuentes": [
+      "https://www.iucnredlist.org/species/22690066/281965783",
+      "https://www.inaturalist.org/taxa/3017"
+    ],
+    "por_verificar": [
+      "categoria_colombia: no se pudo leer el anexo de la Resolución 0126 de 2024 (PDF escaneado)."
+    ]
+  },
+  "Diglossa humeralis": {
+    "nombre_cientifico": "Diglossa humeralis",
+    "nombre_comun": "Picaflor negro",
+    "categoria_uicn": "LC",
+    "fuente_uicn": "https://www.iucnredlist.org/species/22723673/263295758",
+    "categoria_colombia": "",
+    "datos_curiosos": [
+      {
+        "texto": "Pertenece al género Diglossa, los «pinchaflores»: también le dicen roba néctar negro y gris.",
+        "fuente": "https://es.wikipedia.org/wiki/Diglossa_humeralis"
+      },
+      {
+        "texto": "Solo vive en Colombia, Ecuador, Perú y Venezuela.",
+        "fuente": "https://en.wikipedia.org/wiki/Black_flowerpiercer"
+      }
+    ],
+    "fuentes": [
+      "https://www.iucnredlist.org/species/22723673/263295758",
+      "https://www.inaturalist.org/taxa/9836"
+    ],
+    "por_verificar": [
+      "categoria_colombia: no se pudo leer el anexo de la Resolución 0126 de 2024 (PDF escaneado)."
+    ]
+  },
+  "Diglossa sittoides": {
+    "nombre_cientifico": "Diglossa sittoides",
+    "nombre_comun": "Picaflor canela",
+    "categoria_uicn": "LC",
+    "fuente_uicn": "https://www.iucnredlist.org/species/22723644/263293878",
+    "categoria_colombia": "",
+    "datos_curiosos": [
+      {
+        "texto": "Tiene muchísimos nombres: pinchaflor ferrugíneo, payador, picaflor canela o pinchaflor pechicanelo.",
+        "fuente": "https://es.wikipedia.org/wiki/Diglossa_sittoides"
+      },
+      {
+        "texto": "Vive en regiones montañosas de seis países, de Venezuela a Argentina.",
+        "fuente": "https://en.wikipedia.org/wiki/Rusty_flowerpiercer"
+      }
+    ],
+    "fuentes": [
+      "https://www.iucnredlist.org/species/22723644/263293878",
+      "https://www.inaturalist.org/taxa/9844"
+    ],
+    "por_verificar": [
+      "categoria_colombia: no se pudo leer el anexo de la Resolución 0126 de 2024 (PDF escaneado)."
+    ]
+  },
+  "Elaenia frantzii": {
+    "nombre_cientifico": "Elaenia frantzii",
+    "nombre_comun": "Elaenia montañera",
+    "categoria_uicn": "LC",
+    "fuente_uicn": "https://www.iucnredlist.org/species/22699298/138099816",
+    "categoria_colombia": "",
+    "datos_curiosos": [
+      {
+        "texto": "En otros países se le llama fiofío montano.",
+        "fuente": "https://es.wikipedia.org/wiki/Elaenia_frantzii"
+      },
+      {
+        "texto": "Es un atrapamoscas (familia Tyrannidae) que vive desde Guatemala hasta Colombia y Venezuela.",
+        "fuente": "https://en.wikipedia.org/wiki/Mountain_elaenia"
+      }
+    ],
+    "fuentes": [
+      "https://www.iucnredlist.org/species/22699298/138099816",
+      "https://www.inaturalist.org/taxa/16721"
+    ],
+    "por_verificar": [
+      "categoria_colombia: no se pudo leer el anexo de la Resolución 0126 de 2024 (PDF escaneado)."
+    ]
+  },
+  "Icterus chrysater": {
+    "nombre_cientifico": "Icterus chrysater",
+    "nombre_comun": "Toche",
+    "categoria_uicn": "LC",
+    "fuente_uicn": "https://www.iucnredlist.org/species/22724084/136773855",
+    "categoria_colombia": "",
+    "datos_curiosos": [
+      {
+        "texto": "También se le llama turpial dorsidorado.",
+        "fuente": "https://es.wikipedia.org/wiki/Icterus_chrysater"
+      },
+      {
+        "texto": "Vive desde el sur de México, por América Central, hasta el noroeste de Suramérica.",
+        "fuente": "https://es.wikipedia.org/wiki/Icterus_chrysater"
+      }
+    ],
+    "fuentes": [
+      "https://www.iucnredlist.org/species/22724084/136773855",
+      "https://www.inaturalist.org/taxa/9351"
+    ],
+    "por_verificar": [
+      "categoria_colombia: no se pudo leer el anexo de la Resolución 0126 de 2024 (PDF escaneado)."
+    ]
+  },
+  "Mimus gilvus": {
+    "nombre_cientifico": "Mimus gilvus",
+    "nombre_comun": "Sinsonte",
+    "categoria_uicn": "LC",
+    "fuente_uicn": "https://www.iucnredlist.org/species/22711029/139345947",
+    "categoria_colombia": "",
+    "datos_curiosos": [
+      {
+        "texto": "Su pariente vivo más cercano es el cenzontle norteño (Mimus polyglottos).",
+        "fuente": "https://es.wikipedia.org/wiki/Mimus_gilvus"
+      },
+      {
+        "texto": "En Panamá y Trinidad pudo haber sido introducido por personas.",
+        "fuente": "https://es.wikipedia.org/wiki/Mimus_gilvus"
+      }
+    ],
+    "fuentes": [
+      "https://www.iucnredlist.org/species/22711029/139345947",
+      "https://www.inaturalist.org/taxa/14884"
+    ],
+    "por_verificar": [
+      "categoria_colombia: no se pudo leer el anexo de la Resolución 0126 de 2024 (PDF escaneado)."
+    ]
+  },
+  "Molothrus bonariensis": {
+    "nombre_cientifico": "Molothrus bonariensis",
+    "nombre_comun": "Chamón",
+    "categoria_uicn": "LC",
+    "fuente_uicn": "https://www.iucnredlist.org/species/22724345/131890003",
+    "categoria_colombia": "",
+    "datos_curiosos": [
+      {
+        "texto": "Desde 1900 se ha ido expandiendo hacia el norte, y ya se reproduce en el sur de Florida.",
+        "fuente": "https://en.wikipedia.org/wiki/Shiny_cowbird"
+      },
+      {
+        "texto": "Prefiere los terrenos abiertos, incluidos los que deja la agricultura y la deforestación.",
+        "fuente": "https://en.wikipedia.org/wiki/Shiny_cowbird"
+      }
+    ],
+    "fuentes": [
+      "https://www.iucnredlist.org/species/22724345/131890003",
+      "https://www.inaturalist.org/taxa/10371"
+    ],
+    "por_verificar": [
+      "categoria_colombia: no se pudo leer el anexo de la Resolución 0126 de 2024 (PDF escaneado)."
+    ]
+  },
+  "Orochelidon murina": {
+    "nombre_cientifico": "Orochelidon murina",
+    "nombre_comun": "Golondrina",
+    "categoria_uicn": "LC",
+    "fuente_uicn": "https://www.iucnredlist.org/species/22712119/263874926",
+    "categoria_colombia": "",
+    "datos_curiosos": [
+      {
+        "texto": "También se le llama golondrina ventriparda.",
+        "fuente": "https://es.wikipedia.org/wiki/Orochelidon_murina"
+      },
+      {
+        "texto": "Vive en Bolivia, Colombia, Ecuador, Perú y Venezuela.",
+        "fuente": "https://en.wikipedia.org/wiki/Brown-bellied_swallow"
+      }
+    ],
+    "fuentes": [
+      "https://www.iucnredlist.org/species/22712119/263874926",
+      "https://www.inaturalist.org/taxa/144782"
+    ],
+    "por_verificar": [
+      "categoria_colombia: no se pudo leer el anexo de la Resolución 0126 de 2024 (PDF escaneado)."
+    ]
+  },
+  "Piranga rubra": {
+    "nombre_cientifico": "Piranga rubra",
+    "nombre_comun": "Piranga abejera",
+    "categoria_uicn": "LC",
+    "fuente_uicn": "https://www.iucnredlist.org/species/22722456/136812093",
+    "categoria_colombia": "",
+    "datos_curiosos": [
+      {
+        "texto": "Es migratoria: también se le llama tángara roja migratoria.",
+        "fuente": "https://es.wikipedia.org/wiki/Piranga_rubra"
+      },
+      {
+        "texto": "Antes se clasificaba con las tángaras; hoy está en la familia de los cardenales (Cardinalidae).",
+        "fuente": "https://en.wikipedia.org/wiki/Summer_tanager"
+      }
+    ],
+    "fuentes": [
+      "https://www.iucnredlist.org/species/22722456/136812093",
+      "https://www.inaturalist.org/taxa/9915"
+    ],
+    "por_verificar": [
+      "categoria_colombia: no se pudo leer el anexo de la Resolución 0126 de 2024 (PDF escaneado)."
+    ]
+  },
+  "Pyrocephalus rubinus": {
+    "nombre_cientifico": "Pyrocephalus rubinus",
+    "nombre_comun": "Petirrojo",
+    "categoria_uicn": "LC",
+    "fuente_uicn": "https://www.iucnredlist.org/species/103682912/187307157",
+    "categoria_colombia": "",
+    "datos_curiosos": [
+      {
+        "texto": "Es una rareza entre los atrapamoscas, casi todos de colores apagados: el macho es rojo bermellón.",
+        "fuente": "https://en.wikipedia.org/wiki/Vermilion_flycatcher"
+      },
+      {
+        "texto": "Se posa a vigilar, vuela unos metros para atrapar un insecto en el aire y vuelve al mismo punto.",
+        "fuente": "https://es.wikipedia.org/wiki/Pyrocephalus_rubinus"
+      }
+    ],
+    "fuentes": [
+      "https://www.iucnredlist.org/species/103682912/187307157",
+      "https://www.inaturalist.org/taxa/16447"
+    ],
+    "por_verificar": [
+      "categoria_colombia: no se pudo leer el anexo de la Resolución 0126 de 2024 (PDF escaneado).",
+      "El de Bogotá podría ser P. obscurus tras la separación de la especie; el primer dato sale de la página de esa forma."
+    ]
+  },
+  "Rallus semiplumbeus": {
+    "nombre_cientifico": "Rallus semiplumbeus",
+    "nombre_comun": "Tingua bogotana",
+    "categoria_uicn": "VU",
+    "fuente_uicn": "https://www.iucnredlist.org/species/22692482/199129240",
+    "categoria_colombia": "",
+    "datos_curiosos": [
+      {
+        "texto": "Es endémica de la Cordillera Oriental de Colombia y vive en humedales entre 2.000 y 4.000 m.",
+        "fuente": "https://es.wikipedia.org/wiki/Rallus_semiplumbeus"
+      },
+      {
+        "texto": "Está amenazada por la destrucción de su hábitat.",
+        "fuente": "https://es.wikipedia.org/wiki/Rallus_semiplumbeus"
+      }
+    ],
+    "fuentes": [
+      "https://www.iucnredlist.org/species/22692482/199129240",
+      "https://www.inaturalist.org/taxa/213"
+    ],
+    "por_verificar": [
+      "categoria_colombia: no se pudo leer el anexo de la Resolución 0126 de 2024 (PDF escaneado)."
+    ]
+  },
+  "Spinus psaltria": {
+    "nombre_cientifico": "Spinus psaltria",
+    "nombre_comun": "Jilguero aliblanco",
+    "categoria_uicn": "LC",
+    "fuente_uicn": "https://www.iucnredlist.org/species/22720410/132139491",
+    "categoria_colombia": "",
+    "datos_curiosos": [
+      {
+        "texto": "Tiene muchos nombres según el país: chisga, chirulí, cápita negra, jilguero menor.",
+        "fuente": "https://es.wikipedia.org/wiki/Spinus_psaltria"
+      },
+      {
+        "texto": "Es un pinzón pequeño (familia Fringillidae), pariente del jilguero yanqui.",
+        "fuente": "https://es.wikipedia.org/wiki/Spinus_psaltria"
+      }
+    ],
+    "fuentes": [
+      "https://www.iucnredlist.org/species/22720410/132139491",
+      "https://www.inaturalist.org/taxa/145308"
+    ],
+    "por_verificar": [
+      "categoria_colombia: no se pudo leer el anexo de la Resolución 0126 de 2024 (PDF escaneado)."
+    ]
+  },
+  "Spinus spinescens": {
+    "nombre_cientifico": "Spinus spinescens",
+    "nombre_comun": "Chisga andina",
+    "categoria_uicn": "LC",
+    "fuente_uicn": "https://www.iucnredlist.org/species/22720365/132137606",
+    "categoria_colombia": "",
+    "datos_curiosos": [
+      {
+        "texto": "También se le llama jilguero andino o lúgano andino.",
+        "fuente": "https://es.wikipedia.org/wiki/Spinus_spinescens"
+      },
+      {
+        "texto": "Solo vive en los Andes del norte: Venezuela, Colombia y Ecuador.",
+        "fuente": "https://es.wikipedia.org/wiki/Spinus_spinescens"
+      }
+    ],
+    "fuentes": [
+      "https://www.iucnredlist.org/species/22720365/132137606",
+      "https://www.inaturalist.org/taxa/145311"
+    ],
+    "por_verificar": [
+      "categoria_colombia: no se pudo leer el anexo de la Resolución 0126 de 2024 (PDF escaneado)."
+    ]
+  },
+  "Synallaxis subpudica": {
+    "nombre_cientifico": "Synallaxis subpudica",
+    "nombre_comun": "Chamicero",
+    "categoria_uicn": "LC",
+    "fuente_uicn": "https://www.iucnredlist.org/species/22702331/264159004",
+    "categoria_colombia": "",
+    "datos_curiosos": [
+      {
+        "texto": "Es endémico de Colombia: no vive en ningún otro país.",
+        "fuente": "https://en.wikipedia.org/wiki/Silvery-throated_spinetail"
+      },
+      {
+        "texto": "Es de la familia de los horneros (Furnariidae).",
+        "fuente": "https://en.wikipedia.org/wiki/Silvery-throated_spinetail"
+      }
+    ],
+    "fuentes": [
+      "https://www.iucnredlist.org/species/22702331/264159004",
+      "https://www.inaturalist.org/taxa/10922"
+    ],
+    "por_verificar": [
+      "categoria_colombia: no se pudo leer el anexo de la Resolución 0126 de 2024 (PDF escaneado)."
+    ]
+  },
+  "Thraupis episcopus": {
+    "nombre_cientifico": "Thraupis episcopus",
+    "nombre_comun": "Azulejo",
+    "categoria_uicn": "LC",
+    "fuente_uicn": "https://www.iucnredlist.org/species/22722527/167302828",
+    "categoria_colombia": "",
+    "datos_curiosos": [
+      {
+        "texto": "Tiene nombres curiosos: viudita, sui sui o suy suy.",
+        "fuente": "https://es.wikipedia.org/wiki/Thraupis_episcopus"
+      },
+      {
+        "texto": "En Trinidad y Tobago le dicen «blue jean».",
+        "fuente": "https://en.wikipedia.org/wiki/Blue-gray_tanager"
+      }
+    ],
+    "fuentes": [
+      "https://www.iucnredlist.org/species/22722527/167302828",
+      "https://www.inaturalist.org/taxa/10295"
+    ],
+    "por_verificar": [
+      "categoria_colombia: no se pudo leer el anexo de la Resolución 0126 de 2024 (PDF escaneado)."
+    ]
+  },
+  "Troglodytes aedon": {
+    "nombre_cientifico": "Troglodytes aedon",
+    "nombre_comun": "Cucarachero",
+    "categoria_uicn": "LC",
+    "fuente_uicn": "https://www.iucnredlist.org/species/103886826/137616913",
+    "categoria_colombia": "",
+    "datos_curiosos": [
+      {
+        "texto": "Troglodytes significa «habitante de agujeros»: se mete en grietas a cazar insectos o a refugiarse.",
+        "fuente": "https://en.wikipedia.org/wiki/Southern_house_wren"
+      },
+      {
+        "texto": "Antes se contaba como parte del cucarachero de Norteamérica; se separó por su plumaje, su canto y su ecología.",
+        "fuente": "https://es.wikipedia.org/wiki/Troglodytes_musculus"
+      }
+    ],
+    "fuentes": [
+      "https://www.iucnredlist.org/species/103886826/137616913",
+      "https://www.inaturalist.org/taxa/7562"
+    ],
+    "por_verificar": [
+      "categoria_colombia: no se pudo leer el anexo de la Resolución 0126 de 2024 (PDF escaneado).",
+      "Los datos salen de Troglodytes musculus (como lo llama iNaturalist), no de la página de T. aedon, que ya describe al de Norteamérica."
+    ]
+  },
+  "Turdus fuscater": {
+    "nombre_cientifico": "Turdus fuscater",
+    "nombre_comun": "Mirla patinaranja",
+    "categoria_uicn": "LC",
+    "fuente_uicn": "https://www.iucnredlist.org/species/22708848/263935007",
+    "categoria_colombia": "",
+    "datos_curiosos": [
+      {
+        "texto": "Se considera el zorzal más grande de Suramérica.",
+        "fuente": "https://en.wikipedia.org/wiki/Great_thrush"
+      },
+      {
+        "texto": "Vive en bosques de montaña, pero también aprovecha los bosques degradados y las ciudades.",
+        "fuente": "https://en.wikipedia.org/wiki/Great_thrush"
+      }
+    ],
+    "fuentes": [
+      "https://www.iucnredlist.org/species/22708848/263935007",
+      "https://www.inaturalist.org/taxa/12781"
+    ],
+    "por_verificar": [
+      "categoria_colombia: no se pudo leer el anexo de la Resolución 0126 de 2024 (PDF escaneado)."
+    ]
+  },
+  "Tyrannus melancholicus": {
+    "nombre_cientifico": "Tyrannus melancholicus",
+    "nombre_comun": "Sirirí",
+    "categoria_uicn": "LC",
+    "fuente_uicn": "https://www.iucnredlist.org/species/22700485/137934745",
+    "categoria_colombia": "",
+    "datos_curiosos": [
+      {
+        "texto": "Se reproduce desde Arizona y Texas hasta el centro de Argentina.",
+        "fuente": "https://en.wikipedia.org/wiki/Tropical_kingbird"
+      },
+      {
+        "texto": "Las poblaciones del extremo norte y del extremo sur migran a zonas cálidas después de criar.",
+        "fuente": "https://en.wikipedia.org/wiki/Tropical_kingbird"
+      }
+    ],
+    "fuentes": [
+      "https://www.iucnredlist.org/species/22700485/137934745",
+      "https://www.inaturalist.org/taxa/16787"
+    ],
+    "por_verificar": [
+      "categoria_colombia: no se pudo leer el anexo de la Resolución 0126 de 2024 (PDF escaneado)."
+    ]
+  },
+  "Vanellus chilensis": {
+    "nombre_cientifico": "Vanellus chilensis",
+    "nombre_comun": "Alcaraván",
+    "categoria_uicn": "LC",
+    "fuente_uicn": "https://www.iucnredlist.org/species/22694075/163620949",
+    "categoria_colombia": "",
+    "datos_curiosos": [
+      {
+        "texto": "En el sur del continente se le llama tero o queltehue.",
+        "fuente": "https://es.wikipedia.org/wiki/Vanellus_chilensis"
+      },
+      {
+        "texto": "Vive en praderas llanas, y llegó a Centroamérica, hasta El Salvador, en una expansión reciente.",
+        "fuente": "https://es.wikipedia.org/wiki/Vanellus_chilensis"
+      }
+    ],
+    "fuentes": [
+      "https://www.iucnredlist.org/species/22694075/163620949",
+      "https://www.inaturalist.org/taxa/4867"
+    ],
+    "por_verificar": [
+      "categoria_colombia: no se pudo leer el anexo de la Resolución 0126 de 2024 (PDF escaneado).",
+      "En Colombia se le dice alcaraván o pellar; los nombres del dato son del sur del continente."
+    ]
+  },
+  "Zenaida auriculata": {
+    "nombre_cientifico": "Zenaida auriculata",
+    "nombre_comun": "Torcaza",
+    "categoria_uicn": "LC",
+    "fuente_uicn": "https://www.iucnredlist.org/species/22690747/263686133",
+    "categoria_colombia": "",
+    "datos_curiosos": [
+      {
+        "texto": "Tiene muchos nombres: tórtola, torcaza nagüiblanca, paloma sabanera, abuelita.",
+        "fuente": "https://es.wikipedia.org/wiki/Zenaida_auriculata"
+      },
+      {
+        "texto": "Es en parte migratoria: se mueve según la comida disponible.",
+        "fuente": "https://en.wikipedia.org/wiki/Eared_dove"
+      }
+    ],
+    "fuentes": [
+      "https://www.iucnredlist.org/species/22690747/263686133",
+      "https://www.inaturalist.org/taxa/3439"
+    ],
+    "por_verificar": [
+      "categoria_colombia: no se pudo leer el anexo de la Resolución 0126 de 2024 (PDF escaneado)."
+    ]
+  },
+  "Zonotrichia capensis": {
+    "nombre_cientifico": "Zonotrichia capensis",
+    "nombre_comun": "Copetón",
+    "categoria_uicn": "LC",
+    "fuente_uicn": "https://www.iucnredlist.org/species/22721079/138471375",
+    "categoria_colombia": "",
+    "datos_curiosos": [
+      {
+        "texto": "Su canto es tan variado que se estudia a fondo desde los años setenta.",
+        "fuente": "https://en.wikipedia.org/wiki/Rufous-collared_sparrow"
+      },
+      {
+        "texto": "«Copetón» es su nombre en Colombia, por el copete; en Chile es chincol y en Brasil tico-tico.",
+        "fuente": "https://en.wikipedia.org/wiki/Rufous-collared_sparrow"
+      }
+    ],
+    "fuentes": [
+      "https://www.iucnredlist.org/species/22721079/138471375",
+      "https://www.inaturalist.org/taxa/9183"
+    ],
+    "por_verificar": [
+      "categoria_colombia: no se pudo leer el anexo de la Resolución 0126 de 2024 (PDF escaneado)."
+    ]
+  }
+}
