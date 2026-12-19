@@ -76,12 +76,21 @@ def medidas(prob, real):
             "f1": float(f1_score(real, orden[:, 0], average="macro", labels=presentes, zero_division=0))}
 
 
-def intervalos(prob, real, semilla=42):
-    """Intervalo del 95 %: se repite la medida sorteando grabaciones con reemplazo."""
+def intervalos(prob, real, semilla=42, autores=None):
+    """Intervalo del 95 %: se repite la medida sorteando grabaciones con reemplazo.
+
+    Con autores se sortean personas completas. En la calle una sola persona aporta casi la
+    mitad de los audios, y sortear grabaciones daria un intervalo mas estrecho de lo real.
+    """
     azar = np.random.default_rng(semilla)
+    if autores is not None:
+        grupos = [np.flatnonzero(autores == a) for a in sorted(set(autores))]
     m = []
     for _ in range(REMUESTREOS):
-        i = azar.integers(0, len(real), len(real))
+        if autores is None:
+            i = azar.integers(0, len(real), len(real))
+        else:
+            i = np.concatenate([grupos[g] for g in azar.integers(0, len(grupos), len(grupos))])
         m.append(list(medidas(prob[i], real[i]).values()))
     bajo, alto = np.percentile(m, [2.5, 97.5], axis=0)
     return dict(zip(("top1", "top3", "f1"), zip(bajo.tolist(), alto.tolist())))
@@ -158,9 +167,18 @@ def evaluar(corrida, parte, filas, trozos, prueba, dev, mel):
     ave = (real != ruido) & (real >= 0)
     p, r = prob[ave], real[ave]
     pred, conf = p.argmax(1), confianza(p, especies)
-    m, ic = medidas(p, r), intervalos(p, r)
+    autores = None
+    if parte == "calle":
+        with open(DATOS / "calle.csv", encoding="utf-8-sig") as arch:
+            de = {x["archivo"]: x["autor"] for x in csv.DictReader(arch)}
+        autores = np.array([de[i] for i in np.array(ids)[ave]])
+    m, ic = medidas(p, r), intervalos(p, r, autores=autores)
     responde = conf >= umbral
     res = {"corrida": corrida, "aves_n": len(r)}
+    if autores is not None:
+        # sin que una persona pese de mas: cada autor vale lo mismo
+        res["top1_por_autor"] = round(float(np.mean([(p.argmax(1) == r)[autores == a].mean()
+                                                     for a in sorted(set(autores))])), 4)
     for k in ("top1", "top3", "f1"):
         res |= {k: round(m[k], 4), f"{k}_min": round(ic[k][0], 4), f"{k}_max": round(ic[k][1], 4)}
     res |= {"umbral": round(umbral, 4), "responde": round(float(responde.mean()), 4),
@@ -226,7 +244,8 @@ def main():
     escribir_csv(base / "resumen.csv", tabla)
 
     lineas = [f"# Resultados en {args.parte}", "",
-              "Solo aves, una respuesta por grabación. Entre paréntesis, el intervalo del 95 %.", "",
+              "Solo aves, una respuesta por grabación. Entre paréntesis, el intervalo del 95 %"
+              + (", sorteando por autor." if args.parte == "calle" else "."), "",
               "| Modelo | Aves | Top-1 | Top-3 | F1 macro | Responde | Acierto si responde |",
               "|---|---|---|---|---|---|---|"]
     for x in tabla:
@@ -234,6 +253,9 @@ def main():
         f1 = f"{x['f1']:.3f} ({x['f1_min']:.3f} a {x['f1_max']:.3f})".replace(".", ",")
         lineas.append(f"| {x['corrida']} | {x['aves_n']} | {celdas[0]} | {celdas[1]} | {f1} | "
                       f"{pct(x['responde'])} | {pct(x['acierto_si_responde'])} |")
+    if args.parte == "calle":
+        lineas += ["", "**Cada autor vale lo mismo** (top-1): "
+                   + "; ".join(f"{x['corrida']} {pct(x['top1_por_autor'])}" for x in tabla) + "."]
     if args.parte == "examen":
         lineas += ["", "**No la conozco** (aves que nunca se entrenaron):", "",
                    "| Modelo | Grabaciones | Rechaza | AUROC |", "|---|---|---|---|"]
