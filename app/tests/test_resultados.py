@@ -64,7 +64,7 @@ def test_figuras(raiz):
 
 def test_portada_nunca_sale_de_metricas_csv(raiz):
     h = html_resultados(cargar_resultados(raiz), "R2-desde-cero")   # R2 solo tiene metricas.csv
-    portada = h.split('class="portada"')[1].split('class="corridas"')[0]
+    portada = h.split('class="cifras"')[1].split('class="corridas"')[0]
     assert "pendiente" in portada and "74 %" not in portada
 
 

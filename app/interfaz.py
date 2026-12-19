@@ -39,6 +39,7 @@ def construir(estado: acciones.Estado) -> gr.Blocks:
 
                 audio.change(sonido, audio, [tarjeta_sonido, espectro])
             with gr.Tab("Foto"):
+                gr.HTML(portada.banda("foto"), visible=bool(portada.banda("foto")))
                 with gr.Row():
                     with gr.Column(scale=2):
                         foto = gr.Image(sources=["upload", "webcam", "clipboard"], type="filepath", label="Foto")
@@ -46,6 +47,7 @@ def construir(estado: acciones.Estado) -> gr.Blocks:
                         tarjeta_foto = gr.HTML(tarjetas.tarjeta_vacia("foto"))
                 foto.change(lambda r: acciones.analizar_foto(estado, r), foto, tarjeta_foto)
             with gr.Tab("Resultados"):
+                gr.HTML(portada.banda("resultados"), visible=bool(portada.banda("resultados")))
                 def leer_resultados():
                     estado.recargar()
                     html = resultados.html_resultados(resultados.cargar_resultados(),
@@ -60,6 +62,7 @@ def construir(estado: acciones.Estado) -> gr.Blocks:
                 recargar.click(lambda: (lambda h, g: (h, gr.update(value=g, visible=bool(g))))(*leer_resultados()),
                                None, [tabla, galeria])
             with gr.Tab("Hackatón"):
+                gr.HTML(portada.banda("hackaton"), visible=bool(portada.banda("hackaton")))
                 texto = gr.Markdown(hackaton.leer_hackaton(), elem_id="hackaton")
                 aves = gr.HTML(hackaton.cuadricula_aves(estado.fotos))
                 releer = gr.Button("Recargar", size="sm")
