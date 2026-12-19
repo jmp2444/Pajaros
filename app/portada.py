@@ -1,7 +1,9 @@
 """Encabezado con tira de fotos de aves y las siluetas del fondo (dibujadas para este proyecto)."""
 from html import escape
+from pathlib import Path
 from urllib.parse import quote
 
+import config
 from especies import nombre_comun
 from tarjetas import PREFIJO_ARCHIVOS
 
@@ -27,13 +29,44 @@ SILUETAS = "data:image/svg+xml," + quote(_SVG)
 SUBTITULO = "23 aves de Bogotá, reconocidas por un modelo entrenado hoy."
 
 
-def encabezado(fotos: dict) -> str:
+POR_CONFIRMAR = "Foto del equipo · autor por confirmar"
+# Sonido no lleva franja: el encabezado ya es esa imagen.
+# pestaña -> (archivo, parte de la imagen que se ve, frase corta, crédito)
+BANDAS = {
+    "foto": ("colibri.jpg", "50% 56%", "O muéstrale una foto", POR_CONFIRMAR),
+    "resultados": ("hero.jpg", "50% 88%", "Lo que mide el modelo", "Imagen del proyecto"),
+    "hackaton": ("jilguero.jpg", "50% 36%", "Cómo lo hicimos", POR_CONFIRMAR),
+}
+
+
+def _src(ruta: Path) -> str:
+    return f"{PREFIJO_ARCHIVOS}{quote(str(ruta))}"
+
+
+def encabezado(fotos: dict, fondos: Path = config.FONDOS) -> str:
+    """Con app/fondos/hero.jpg: imagen grande con el título sobre una tarjeta. Sin ella: tira de fotos."""
+    hero = Path(fondos) / "hero.jpg"
+    if hero.is_file():
+        return (f'<header class="portada hero"><div class="imagen"><img src="{_src(hero)}" '
+                f'alt="Aves cantando frente a los cerros de Bogotá"></div>'
+                f'<div class="texto"><h1>¿Quién canta?</h1><p>{SUBTITULO}</p></div></header>')
     imagenes = "".join(
-        f'<img src="{PREFIJO_ARCHIVOS}{quote(str(fotos[c].ruta))}" alt="{escape(nombre_comun(c))}">'
-        for c in PORTADA if c in fotos)
+        f'<img src="{_src(fotos[c].ruta)}" alt="{escape(nombre_comun(c))}">' for c in PORTADA if c in fotos)
     tira = f'<div class="tira">{imagenes}</div><div class="velo"></div>' if imagenes else ""
     credito = ('<small class="credito-portada">Fotos de iNaturalist · créditos en la pestaña Hackatón</small>'
                if imagenes else "")
     clase = "portada" if imagenes else "portada sola"
     return (f'<header class="{clase}">{tira}<div class="texto"><h1>¿Quién canta?</h1>'
             f'<p>{SUBTITULO}</p></div>{credito}</header>')
+
+
+def banda(pestana: str, fondos: Path = config.FONDOS) -> str:
+    """Franja con imagen al inicio de cada pestaña. Vacía si falta el archivo."""
+    if pestana not in BANDAS:
+        return ""
+    archivo, posicion, frase, credito = BANDAS[pestana]
+    ruta = Path(fondos) / archivo
+    if not ruta.is_file():
+        return ""
+    return (f'<div class="banda"><img src="{_src(ruta)}" alt="" style="object-position:{posicion}">'
+            f'<span class="frase">{escape(frase)}</span><small class="credito">{escape(credito)}</small></div>')

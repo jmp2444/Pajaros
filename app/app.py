@@ -29,7 +29,7 @@ def ip_local() -> str:
 
 
 def rutas_permitidas() -> list[str]:
-    return [str(p) for p in (config.FOTOS, config.HACKATON_DIR, config.EJEMPLOS, config.RUNS,
+    return [str(p) for p in (config.FOTOS, config.HACKATON_DIR, config.EJEMPLOS, config.FONDOS, config.RUNS,
                              config.RESULTADOS, config.IMAGEN)]
 
 

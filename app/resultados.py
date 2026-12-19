@@ -4,7 +4,7 @@ Fuentes (todas opcionales; lo que falte se muestra como "pendiente"):
   resultados/*.json        Luis Ángel (formato en app/DISENO.md)
   imagen/resultados.json   Camilo, modelo de fotos
   runs/*/metricas.csv      David: solo se usa en la tabla de corridas (validación, con ruido de ciudad)
-La portada ("Del internet a la calle") solo usa resultados de un .json: nunca de metricas.csv.
+Las cifras de portada ("Del internet a la calle") solo usan resultados de un .json: nunca de metricas.csv.
 """
 import csv
 import json
@@ -138,7 +138,7 @@ def _columna(rotulo: str, p: Prueba | None) -> str:
             f'<div class="barra"><span style="width:{ancho}%"></span></div></div>')
 
 
-def _portada(lista: list, principal: str) -> str:
+def _cifras(lista: list, principal: str) -> str:
     r = next((x for x in lista if x.modelo == principal and x.origen == "json"), None)
     cols = "".join(_columna(ROTULOS[k], r.pruebas.get(k) if r else None) for k in PRUEBAS)
     nlc = (r.no_la_conozco if r else {}) or {}
@@ -147,7 +147,7 @@ def _portada(lista: list, principal: str) -> str:
         linea = f'"No la conozco": rechaza el {porcentaje(nlc["rechaza_desconocidas"])} de las aves nunca entrenadas{n}'
     else:
         linea = '"No la conozco": pendiente'
-    return (f'<section class="portada"><h2>Del internet a la calle · modelo de sonido {_e(principal)}</h2>'
+    return (f'<section class="cifras"><h2>Del internet a la calle · modelo de sonido {_e(principal)}</h2>'
             f'<div class="pruebas">{cols}</div><p class="nlc">{linea}</p></section>')
 
 
@@ -177,4 +177,4 @@ def _fotos(lista: list) -> str:
 
 
 def html_resultados(lista: list, principal: str) -> str:
-    return f'<div class="resultados">{_portada(lista, principal)}{_corridas(lista)}{_fotos(lista)}</div>'
+    return f'<div class="resultados">{_cifras(lista, principal)}{_corridas(lista)}{_fotos(lista)}</div>'
