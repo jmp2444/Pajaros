@@ -13,6 +13,7 @@ Uso: python src/datos.py [--trozos 6]
 import argparse
 import csv
 import io
+import os
 import random
 import zipfile
 from collections import Counter, defaultdict
@@ -24,8 +25,9 @@ import numpy as np
 from audio import cargar, cortar
 
 RAIZ = Path(__file__).resolve().parent.parent
-DATOS = RAIZ / "data"
-ESC50 = DATOS / "ruido" / "esc50.zip"
+DATOS = RAIZ / os.environ.get("PAJAROS_DATOS", "data")      # data50 para el modelo extra
+ESC50 = RAIZ / "data" / "ruido" / "esc50.zip"
+REPARTO = DATOS / "reparto.csv"
 SIN_AVE = "sin_ave"
 CLASES_DE_AVES = {"chirping_birds", "crow", "rooster", "hen"}
 TOPE_RUIDO = {"entrena": 400, "valida": 100, "examen": 100}
@@ -104,7 +106,16 @@ def main():
 
     with open(DATOS / "manifiesto.csv", encoding="utf-8") as f:
         filas = [r for r in csv.DictReader(f) if (RAIZ / r["archivo"]).exists()]
-    lado = repartir([f for f in filas if f["grupo"] == "entrena"])
+    # El reparto de la primera corrida queda fijo: asi validacion y examen no cambian al
+    # sumar audios. Los autores nuevos solo entrenan.
+    if REPARTO.exists():
+        with open(REPARTO, encoding="utf-8") as f:
+            fijo = {r["autor"]: r["parte"] for r in csv.DictReader(f)}
+        lado = {f["autor"]: fijo.get(f["autor"], "entrena") for f in filas}
+    else:
+        lado = repartir([f for f in filas if f["grupo"] == "entrena"])
+        with open(REPARTO, "w", newline="", encoding="utf-8") as f:
+            csv.writer(f).writerows([["autor", "parte"], *sorted(lado.items())])
     por_id = {f["id"]: f for f in filas}
 
     bloques, indice, n = [], [], 0

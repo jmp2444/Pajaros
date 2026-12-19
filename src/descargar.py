@@ -6,12 +6,16 @@
 2. Baja los audios a data/audio/<especie>/. Va rotando entre especies: si se corta,
    lo que haya queda balanceado. Se puede volver a correr y sigue donde iba.
 
-Uso: python src/descargar.py [--max 80] [--prueba]
+3. Con --ampliar suma audios solo para entrenar: conserva los que ya estan y no acepta
+   autores que aparezcan en validacion, examen o en la prueba de la calle.
+
+Uso: python src/descargar.py [--max 80] [--prueba] [--ampliar]
 """
 import argparse
 import csv
 import re
 import time
+import unicodedata
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from itertools import zip_longest
@@ -73,8 +77,35 @@ def buscar(nombre, filtro):
     return fichas
 
 
-def elegir(especie, nombres, grupo, tope):
-    filas, vistos, por_autor = [], set(), Counter()
+def personas(texto):
+    """Nombres sueltos, sin tildes ni signos: "Ana Ruiz & Li Wu" -> {"anaruiz", "liwu"}."""
+    t = unicodedata.normalize("NFKD", texto or "").encode("ascii", "ignore").decode().lower()
+    partes = re.split(r"[,;&/|]|\band\b|\by\b|\bwith\b", t)
+    return {re.sub(r"[^a-z0-9]", "", p) for p in partes} - {""}
+
+
+def leer(nombre):
+    ruta = DATOS / nombre
+    if not ruta.exists():
+        return []
+    with open(ruta, encoding="utf-8-sig") as f:
+        return list(csv.DictReader(f))
+
+
+def vedados():
+    """Autores de las pruebas: ninguno puede entrar al entrenamiento."""
+    fuera = set()
+    for x in leer("reparto.csv"):
+        if x["parte"] != "entrena":
+            fuera |= personas(x["autor"])
+    for x in leer("calle.csv") + leer("calle_desconocidas.csv"):
+        fuera |= personas(x["autor"])
+    return fuera
+
+
+def elegir(especie, nombres, grupo, tope, previas=(), fuera=frozenset(), por_persona=MAX_POR_AUTOR):
+    filas = list(previas)
+    vistos, por_autor = {f["id"] for f in filas}, Counter(f["autor"] for f in filas)
     for filtro in ({"country": "CO"}, {"continent": "SOUTH_AMERICA"}, {}):
         for nombre in nombres:
             if len(filas) >= tope:
@@ -88,7 +119,9 @@ def elegir(especie, nombres, grupo, tope):
                 seg = re.match(r"(\d+)\s*s", son.get("description") or "")
                 seg = int(seg.group(1)) if seg else 0
                 autor = (f.get("recordedBy") or son.get("creator") or "").strip()
-                if not MIN_S <= seg <= MAX_S or not autor or por_autor[autor] >= MAX_POR_AUTOR:
+                if not MIN_S <= seg <= MAX_S or not autor or por_autor[autor] >= por_persona:
+                    continue
+                if personas(autor) & fuera:
                     continue
                 vistos.add(rid)
                 por_autor[autor] += 1
@@ -142,11 +175,16 @@ def main():
     ap.add_argument("--max", type=int, default=80, help="grabaciones por especie")
     ap.add_argument("--hilos", type=int, default=4)
     ap.add_argument("--prueba", action="store_true", help="1 audio por especie, sin escribir el manifiesto")
+    ap.add_argument("--ampliar", action="store_true", help="suma audios nuevos, solo para entrenar")
     args = ap.parse_args()
 
     tope, tope_desc = (1, 1) if args.prueba else (args.max, 30)
     trabajos = [(e, n, "entrena", tope) for e, n in ESPECIES.items()]
     trabajos += [(e, [e], "desconocida", tope_desc) for e in DESCONOCIDAS]
+    if args.ampliar:
+        antes, fuera = leer("manifiesto.csv"), vedados()
+        trabajos = [(e, n, g, t if g == "entrena" else 0, [f for f in antes if f["especie"] == e], fuera, 25)
+                    for e, n, g, t in trabajos]
     with ThreadPoolExecutor(4) as ex:
         listas = list(ex.map(lambda t: elegir(*t), trabajos))
     for (especie, *_), filas in zip(trabajos, listas):

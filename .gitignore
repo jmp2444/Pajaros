@@ -20,3 +20,4 @@ runs/**/*.pt
 
 # Pruebas cortas
 runs/humo*/
+data50/

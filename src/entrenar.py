@@ -135,6 +135,7 @@ def main():
     ap.add_argument("--lr", type=float, default=None)
     ap.add_argument("--semilla", type=int, default=42)
     ap.add_argument("--fp32", action="store_true")
+    ap.add_argument("--partir-de", help="pesos nuestros de los que arranca; la capa final es nueva")
     ap.add_argument("--humo", action="store_true", help="2 epocas con el 10 % de los datos")
     args = ap.parse_args()
 
@@ -172,7 +173,14 @@ def main():
          "trozos_entrena": len(tr), "trozos_valida": len(va)}, indent=1, ensure_ascii=False), encoding="utf-8")
 
     mel = Mel().to(dev)
-    red = crear_red(args.red, len(especies), cero).to(dev)
+    red = crear_red(args.red, len(especies), cero)
+    if args.partir_de:
+        previos = torch.load(RAIZ / args.partir_de, map_location="cpu", weights_only=True)["pesos"]
+        mios = red.state_dict()
+        sirven = {k: v for k, v in previos.items() if k in mios and v.shape == mios[k].shape}
+        red.load_state_dict(sirven, strict=False)
+        print(f"parte de {args.partir_de}: {len(sirven)} de {len(mios)} tablas de pesos", flush=True)
+    red = red.to(dev)
     print(f"{args.nombre} | {dev} fp16={amp} | {len(especies)} clases | {len(tr)} trozos entrenan, "
           f"{len(va)} validan | {sum(p.numel() for p in red.parameters()) / 1e6:.2f} M de pesos", flush=True)
     opt = torch.optim.AdamW(red.parameters(), lr=lr, weight_decay=1e-2)
@@ -205,7 +213,8 @@ def main():
             if not np.isfinite(suma):
                 raise SystemExit("La loss dio NaN. Repetir con --fp32")
 
-        logits = predecir_trozos(red, mel, trozos, va, dev, amp)
+        # en fp32: con redes mas grandes fp16 se desborda al validar
+        logits = predecir_trozos(red, mel, trozos, va, dev, False)
         yv = clase[va]
         _, prob, real = por_grabacion(logits.softmax(1).numpy(), [grab[i] for i in va], yv)
         top = np.argsort(-prob, 1)
