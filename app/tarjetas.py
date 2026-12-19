@@ -49,7 +49,7 @@ def aviso_modelo(modelo) -> str:
     if modelo.real:
         return ""
     return (f'<div class="aviso-prueba"><b>MODELO DE PRUEBA</b> · estas respuestas no son de nuestro '
-            f'modelo<br><small>{_e(modelo.detalle)}</small></div>')
+            f'modelo<br><small>{_e(modelo.detalle.removeprefix("MODELO DE PRUEBA: "))}</small></div>')
 
 
 def _foto(ficha) -> str:

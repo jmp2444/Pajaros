@@ -1,0 +1,103 @@
+"""Tema y CSS: una guía de campo, no un panel de control.
+Papel cálido, tinta oscura, verde de sabana; terracota solo para alertas y avisos.
+Lo único oscuro de la pantalla es el espectrograma. Tipografías del sistema: nada se descarga."""
+import gradio as gr
+
+PAPEL = "#F6F1E7"
+PAPEL_2 = "#FBF8F1"
+TINTA = "#1D1B16"
+TINTA_SUAVE = "#5B5547"
+VERDE = "#1F4D3A"
+TERRACOTA = "#B5523B"
+NOCHE = "#14110F"
+LINEA = "#D9CFBC"
+
+SERIF = ["Iowan Old Style", "Palatino", "Georgia", "serif"]
+SANS = ["-apple-system", "BlinkMacSystemFont", "Segoe UI", "Helvetica Neue", "Arial", "sans-serif"]
+MONO = ["SF Mono", "Menlo", "Consolas", "monospace"]
+
+
+SABANA = gr.themes.Color(c50="#EEF5F0", c100="#DCE8DF", c200="#B9D1C1", c300="#8DB59C", c400="#5E927A",
+                         c500="#3A7058", c600=VERDE, c700="#173B2C", c800="#122F23", c900="#0D2219", c950="#08150F")
+
+
+def tema() -> gr.themes.Base:
+    t = gr.themes.Base(primary_hue=SABANA, font=SANS, font_mono=MONO, radius_size=gr.themes.sizes.radius_md)
+    claro = {
+        "body_background_fill": PAPEL, "body_text_color": TINTA, "body_text_color_subdued": TINTA_SUAVE,
+        "background_fill_primary": PAPEL_2, "background_fill_secondary": PAPEL,
+        "block_background_fill": PAPEL_2, "block_border_color": LINEA, "block_label_text_color": TINTA_SUAVE,
+        "block_title_text_color": TINTA_SUAVE, "border_color_primary": LINEA,
+        "input_background_fill": "#FFFFFF", "input_border_color": LINEA,
+        "button_primary_background_fill": VERDE, "button_primary_background_fill_hover": "#173B2C",
+        "button_primary_text_color": "#FFFFFF", "button_secondary_background_fill": PAPEL_2,
+        "button_secondary_text_color": TINTA, "button_secondary_border_color": LINEA,
+        "color_accent_soft": "#E4DCCB", "link_text_color": VERDE, "link_text_color_hover": "#173B2C",
+        "link_text_color_visited": VERDE, "checkbox_label_background_fill": PAPEL_2,
+        "checkbox_label_background_fill_selected": "#DCE8DF", "checkbox_label_text_color_selected": VERDE,
+        "checkbox_border_color_selected": VERDE, "checkbox_background_color_selected": VERDE,
+    }
+    # Siempre claro: el proyector y la guía de campo son de papel, aunque el sistema esté en modo oscuro
+    return t.set(**claro, **{k + "_dark": v for k, v in claro.items()})
+
+
+CSS = f"""
+.gradio-container {{ max-width: 1240px !important; margin: 0 auto; }}
+.encabezado {{ padding: 8px 4px 4px; }}
+.encabezado h1 {{ font-family: {", ".join(SERIF)}; font-size: 2.6rem; line-height: 1.1; margin: 0; color: {TINTA}; }}
+.encabezado p {{ margin: 4px 0 0; color: {TINTA_SUAVE}; font-size: 1.05rem; }}
+
+.tarjeta {{ background: {PAPEL_2}; border: 1px solid {LINEA}; border-radius: 14px; padding: 24px; color: {TINTA}; }}
+.tarjeta.vacia {{ color: {TINTA_SUAVE}; font-size: 1.15rem; padding: 48px 24px; text-align: center; }}
+.tarjeta.error {{ border-color: {TERRACOTA}; color: {TERRACOTA}; font-size: 1.1rem; }}
+.tarjeta h2 {{ font-family: {", ".join(SERIF)}; font-weight: 700; margin: 0; }}
+
+.principal {{ display: grid; grid-template-columns: minmax(180px, 38%) 1fr; gap: 24px; align-items: center; }}
+.principal h2 {{ font-size: 2.2rem; line-height: 1.1; }}
+.principal i {{ display: block; color: {TINTA_SUAVE}; font-size: 1.1rem; margin: 2px 0 8px; }}
+.porcentaje {{ font-family: {", ".join(SERIF)}; font-size: 64px; line-height: 1; font-weight: 700; color: {VERDE}; margin-bottom: 8px; }}
+.foto {{ margin: 0; }}
+.foto img {{ width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; display: block; }}
+.foto figcaption {{ font-size: 0.8rem; color: {TINTA_SUAVE}; margin-top: 4px; }}
+.foto figcaption a {{ color: inherit; }}
+.sin-foto {{ aspect-ratio: 4 / 3; border-radius: 10px; background: #E9E1CF; display: grid; place-items: center;
+  text-align: center; padding: 12px; font-family: {", ".join(SERIF)}; font-size: 1.3rem; color: {TINTA_SUAVE}; }}
+
+.barra {{ height: 6px; background: #E4DCCB; border-radius: 3px; overflow: hidden; grid-column: 1 / -1; }}
+.barra span {{ display: block; height: 100%; background: {VERDE}; border-radius: 3px; }}
+.otras {{ margin-top: 20px; display: grid; gap: 14px; }}
+.otra {{ display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 1.15rem; }}
+.otra .pct {{ font-variant-numeric: tabular-nums; color: {TINTA_SUAVE}; }}
+.otras.gris .otra {{ opacity: 0.65; }}
+.otras.gris .barra span {{ background: {TINTA_SUAVE}; }}
+
+.estado h2 {{ font-size: 2.4rem; }}
+.estado p {{ font-size: 1.15rem; margin: 8px 0 0; }}
+.estado .parecida {{ color: {TINTA_SUAVE}; margin-top: 18px; }}
+
+.ficha {{ margin-top: 22px; padding-top: 16px; border-top: 1px solid {LINEA}; }}
+.ficha .datos {{ margin: 0 0 10px; padding-left: 1.1rem; font-size: 1.05rem; line-height: 1.5; }}
+.ficha .categorias {{ margin: 0; color: {TINTA_SUAVE}; }}
+
+.alerta {{ background: #F7E4DD; border-left: 6px solid {TERRACOTA}; border-radius: 8px; padding: 14px 18px; margin-bottom: 18px; }}
+.alerta b {{ color: {TERRACOTA}; font-size: 1.15rem; }}
+.alerta p {{ margin: 6px 0 0; }}
+.alerta a {{ color: {TINTA}; }}
+.aviso-prueba {{ background: {TERRACOTA}; color: #FFFFFF; border-radius: 8px; padding: 10px 16px; margin-bottom: 18px; font-size: 1.1rem; }}
+.aviso-prueba small {{ opacity: 0.85; }}
+
+#espectro, #espectro .image-container, #espectro img {{ background: {NOCHE} !important; border-radius: 12px; }}
+
+.nota {{ color: {TINTA_SUAVE}; font-size: 0.9rem; margin-top: 6px; }}
+.pie {{ margin-top: 28px; padding-top: 14px; border-top: 1px solid {LINEA}; color: {TINTA_SUAVE}; font-size: 0.9rem; }}
+.pie p {{ margin: 0 0 6px; }}
+.pie .modelos {{ margin: 0; padding-left: 1.1rem; }}
+.pendiente {{ color: {TINTA_SUAVE}; font-size: 1.1rem; padding: 32px 8px; }}
+
+@media (max-width: 700px) {{
+  .encabezado h1 {{ font-size: 2rem; }}
+  .principal {{ grid-template-columns: 1fr; }}
+  .porcentaje {{ font-size: 56px; }}
+  .tarjeta {{ padding: 16px; }}
+}}
+"""

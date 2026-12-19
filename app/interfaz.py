@@ -1,0 +1,52 @@
+"""La pantalla: pestañas y eventos. Toda la lógica vive en acciones.py y tarjetas.py."""
+import os
+
+os.environ.setdefault("GRADIO_ANALYTICS_ENABLED", "False")
+
+import gradio as gr  # noqa: E402
+
+import acciones  # noqa: E402
+import tarjetas  # noqa: E402
+
+NOTA_EJEMPLOS = "Ejemplos escogidos para mostrar cada caso. El acierto real está en Resultados."
+ENCABEZADO = ('<div class="encabezado"><h1>¿Quién canta?</h1>'
+              '<p>23 aves de Bogotá, reconocidas por un modelo entrenado hoy.</p></div>')
+
+
+def construir(estado: acciones.Estado) -> gr.Blocks:
+    ejemplos = acciones.leer_ejemplos()
+    por_etiqueta = {acciones.etiqueta(e): str(e.archivo) for e in ejemplos}
+
+    with gr.Blocks(title="¿Quién canta?") as demo:
+        gr.HTML(ENCABEZADO)
+        with gr.Tabs():
+            with gr.Tab("Sonido"):
+                with gr.Row():
+                    with gr.Column(scale=2):
+                        audio = gr.Audio(sources=["upload", "microphone"], type="filepath", label="Audio")
+                        if por_etiqueta:
+                            elegido = gr.Radio(list(por_etiqueta), label="Ejemplos", value=None)
+                            gr.HTML(f'<p class="nota">{NOTA_EJEMPLOS}</p>')
+                            elegido.input(lambda e: por_etiqueta.get(e), elegido, audio)
+                    with gr.Column(scale=3):
+                        tarjeta_sonido = gr.HTML(tarjetas.tarjeta_vacia("sonido"))
+                        espectro = gr.Image(label="Lo que oyó el modelo", elem_id="espectro",
+                                            interactive=False, buttons=[], visible=False)
+                def sonido(ruta):
+                    html, imagen = acciones.analizar_sonido(estado, ruta)
+                    return html, gr.update(value=imagen, visible=imagen is not None)
+
+                audio.change(sonido, audio, [tarjeta_sonido, espectro])
+            with gr.Tab("Foto"):
+                with gr.Row():
+                    with gr.Column(scale=2):
+                        foto = gr.Image(sources=["upload", "webcam", "clipboard"], type="filepath", label="Foto")
+                    with gr.Column(scale=3):
+                        tarjeta_foto = gr.HTML(tarjetas.tarjeta_vacia("foto"))
+                foto.change(lambda r: acciones.analizar_foto(estado, r), foto, tarjeta_foto)
+            with gr.Tab("Resultados"):
+                gr.HTML('<p class="pendiente">pendiente</p>')
+            with gr.Tab("Hackatón"):
+                gr.HTML('<p class="pendiente">Pendiente: aquí va cómo se hizo el proyecto.</p>')
+        gr.HTML(tarjetas.pie([estado.sonido, estado.foto]))
+    return demo
