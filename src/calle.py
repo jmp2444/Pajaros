@@ -11,7 +11,10 @@
 
 Se puede volver a correr: no baja otra vez lo que ya esta.
 
-Uso: python src/calle.py [--solo-contar]
+Con --desconocidas hace lo mismo con aves de Bogota que NO estan en el modelo (OTRAS_BOGOTA) y
+escribe data/calle_desconocidas.csv: sirven para medir el "no la conozco" en la calle.
+
+Uso: python src/calle.py [--solo-contar] [--desconocidas]
 """
 import argparse
 import csv
@@ -29,6 +32,10 @@ INAT = "https://api.inaturalist.org/v1"
 BOGOTA = 28784
 CABECERA = {"User-Agent": "bird-song-student-project/0.1"}
 CAMPOS = ["archivo", "especie", "autor", "licencia", "url"]
+
+# Aves de Bogota que no estan en el modelo y tienen 10 o mas audios de calle (medido el 19 dic)
+OTRAS_BOGOTA = ["Rupornis magnirostris", "Buteo platypterus", "Systellura longirostris",
+                "Chrysomus icterocephalus", "Contopus virens", "Sturnella magna", "Grallaria ruficapilla"]
 
 # nombre en nuestros archivos -> nombres con los que aparece en iNaturalist
 ALIAS = {
@@ -114,11 +121,14 @@ def a_wav(url, destino):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--solo-contar", action="store_true", help="no baja audios, solo cuenta")
+    ap.add_argument("--desconocidas", action="store_true", help="aves de Bogota que no estan en el modelo")
     args = ap.parse_args()
+    lista = OTRAS_BOGOTA if args.desconocidas else especies()
+    salida = "calle_desconocidas" if args.desconocidas else "calle"
 
     xc = ya_en_xeno_canto()
     filas, quitados, vistos = [], [], set()
-    for especie in especies():
+    for especie in lista:
         for nombre in ALIAS.get(especie, [especie]):
             for o in sonidos(nombre):
                 u = o.get("user") or {}
@@ -138,22 +148,22 @@ def main():
                         quitados.append({**base, "motivo": "sin archivo"})
                     else:
                         filas.append({**base, "licencia": s["license_code"], "_audio": s["file_url"],
-                                      "archivo": f"data/calle/{especie.replace(' ', '_')}/{s['id']}.wav"})
+                                      "archivo": f"data/{salida}/{especie.replace(' ', '_')}/{s['id']}.wav"})
         n = sum(f["especie"] == especie for f in filas)
         print(f"{especie:<26}{n:>4} audios")
 
     if not args.solo_contar:
         filas = [f for f in filas if a_wav(f["_audio"], RAIZ / f["archivo"])]
 
-    with open(DATOS / "calle.csv", "w", newline="", encoding="utf-8") as f:
+    with open(DATOS / f"{salida}.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=CAMPOS, extrasaction="ignore")
         w.writeheader()
         w.writerows(filas)
-    with open(DATOS / "calle_quitados.csv", "w", newline="", encoding="utf-8") as f:
+    with open(DATOS / f"{salida}_quitados.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=["especie", "autor", "url", "motivo"])
         w.writeheader()
         w.writerows(quitados)
-    print(f"\n{len(filas)} audios en data/calle.csv; quitados: {dict(Counter(q['motivo'] for q in quitados))}")
+    print(f"\n{len(filas)} audios en data/{salida}.csv; quitados: {dict(Counter(q['motivo'] for q in quitados))}")
 
 
 if __name__ == "__main__":
