@@ -1,0 +1,24 @@
+especie,n,aciertos,f1,la_confunde_con
+Molothrus bonariensis,4,1,0.25,Spinus psaltria
+Diglossa humeralis,9,4,0.471,Zenaida auriculata
+Orochelidon murina,6,3,0.5,Rallus semiplumbeus
+Mimus gilvus,9,4,0.571,Elaenia frantzii
+Spinus psaltria,14,9,0.621,Molothrus bonariensis
+Spinus spinescens,6,3,0.667,Diglossa humeralis
+Synallaxis subpudica,4,2,0.667,Colibri coruscans
+Thraupis episcopus,8,6,0.667,sin_ave
+Zenaida auriculata,6,6,0.667,
+Elaenia frantzii,17,10,0.714,Zenaida auriculata
+Turdus fuscater,16,10,0.714,Diglossa humeralis
+Zonotrichia capensis,14,11,0.759,Diglossa humeralis
+Columba livia,8,5,0.769,Molothrus bonariensis
+Pyrocephalus rubinus,23,16,0.8,sin_ave
+Troglodytes aedon,12,9,0.818,Orochelidon murina
+Diglossa sittoides,4,3,0.857,Zonotrichia capensis
+Colibri coruscans,13,13,0.867,
+Rallus semiplumbeus,12,12,0.889,
+Cistothorus apolinari,20,18,0.9,sin_ave
+Tyrannus melancholicus,9,9,0.9,
+Piranga rubra,12,12,0.923,
+Icterus chrysater,12,12,0.96,
+Vanellus chilensis,6,6,1.0,
