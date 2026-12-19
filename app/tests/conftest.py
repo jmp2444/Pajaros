@@ -30,3 +30,9 @@ def jpg(tmp_path):
     ruta = tmp_path / "foto.jpg"
     Image.fromarray(np.random.default_rng(0).integers(0, 255, (64, 64, 3), dtype=np.uint8)).save(ruta)
     return ruta
+
+
+@pytest.fixture(scope="session")
+def estado():
+    from acciones import Estado
+    return Estado()
