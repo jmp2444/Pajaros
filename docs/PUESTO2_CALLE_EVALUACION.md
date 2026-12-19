@@ -3,7 +3,7 @@
 Qué se hizo, cómo se reproduce y lo que hay que saber antes de leer las cifras. Manda `PLAN.md`; este archivo solo
 detalla el puesto 2.
 
-**Estado (19 dic, 12:15)**
+**Estado (19 dic, 12:55)** · **Demos a las 4:00 p. m.** (confirmado por Luis)
 
 | Tarea del `PLAN.md` | Estado |
 |---|---|
@@ -12,7 +12,24 @@ detalla el puesto 2.
 | 3. Umbral de "no la conozco" | **Va dentro del `evaluar.py` de David:** acepta el 90 % de las aves de validación y se mide con las 3 desconocidas |
 | 4. `app/fichas.json` | Sigue |
 | 5. BirdNET como comparación | `src/comparar_birdnet.py` (cifras abajo) |
-| 6. Hora de las demos y reloj | Pendiente de preguntar a los organizadores |
+| 6. Hora de las demos y reloj | **Demos a las 4:00 p. m.** El `PLAN.md` suponía 3:30, así que todo se corre 30 min: **modelo congelado a las 2:45** (75 min antes) y **repo congelado a las 3:30** (30 min antes). Avisos de Luis: 2:15 y 2:35 (modelo), 3:00 y 3:20 (repo) |
+| Nuevo · tope por autor | `src/calle_tope.py` → `data/calle_tope5.csv` (269 audios) |
+| Nuevo · desconocidas de la calle | `src/calle.py --desconocidas` → `data/calle_desconocidas.csv` (143 audios, 7 aves) y `src/rechazo_calle.py` |
+
+### Lo que se corre a las 2:45, con el modelo congelado (en el PC de David)
+
+```
+python src/calle.py                       # si los audios de la calle no están en ese PC (unos 10 min)
+python src/calle.py --desconocidas        # los 143 de las aves nunca vistas (unos 4 min)
+python src/evaluar.py                     # validación: deja el umbral.json
+python src/evaluar.py --parte examen --final
+python src/evaluar.py --parte calle --final
+python src/calle_tope.py --predicciones runs/evaluacion/calle/R1-ajuste-ruido/predicciones.csv
+python src/rechazo_calle.py --final       # el "no la conozco" en la calle
+```
+
+Los tres últimos no escogen nada: solo miden. `calle_tope.py` ni siquiera vuelve a correr el modelo: filtra las
+predicciones que ya dejó `evaluar.py`.
 
 ## 1. La prueba de la calle: `src/calle.py` → `data/calle.csv`
 
@@ -87,6 +104,58 @@ La medición de la calle (`python src/evaluar.py --parte calle --final`) corre d
 - **David corre `python src/calle.py` en su PC** (unos 10 minutos y 600 MB). Puede salir alguna observación nueva de
   iNaturalist entre una corrida y otra: se comprueba que el `calle.csv` que se mide sea igual al del repo.
 - **O Luis le pasa la carpeta `data/calle/`** por USB.
+
+## 1b. La calle con tope de 5 audios por autor y ave: `src/calle_tope.py`
+
+Una persona aporta 184 de los 394 audios. Para que no decida sola la cifra:
+- `data/calle_tope5.csv` deja **máximo 5 audios por autor y por ave**, sorteados con semilla 42: **269 audios, los mismos
+  76 autores y 20 aves**.
+- Con `--predicciones` recalcula top-1, top-3 y F1 macro sobre esa lista, con **dos intervalos**: sorteando grabaciones
+  (como `evaluar.py`) y **sorteando autores**.
+- **No toca `evaluar.py`** (es de David): lee las predicciones que ese script ya dejó.
+
+**Medido con BirdNET (19 dic, 12:45):**
+
+| | Calle completa (394) | Calle con tope (269) |
+|---|---|---|
+| Top-1 | 83,8 % | 84,0 % |
+| IC 95 %, sorteando grabaciones | 80,2 a 87,3 % | 79,9 a 88,1 % |
+| IC 95 %, sorteando autores | 81,0 a 89,7 % | 80,3 a 89,2 % |
+| F1 macro | 0,788 | 0,797 |
+
+**En BirdNET el tope casi no cambia la cifra**, y el intervalo por autores sale algo más ancho. La concentración era un
+riesgo y **se midió: para BirdNET no distorsiona**. Para nuestro modelo se mide igual a las 2:45. Si ahí sí cambia, se
+reportan las dos.
+
+## 1c. "No la conozco" en la calle: `data/calle_desconocidas.csv` y `src/rechazo_calle.py`
+
+**El hueco:** las 3 desconocidas del plan (barranquero, guacharaca y tucán) tienen **0 audios de calle**. El "no la
+conozco" solo se podía medir con Xeno-canto.
+
+**Lo que se hizo:** se contaron 27 aves más de Bogotá. Las 7 que **no están en el modelo** y tienen 10 o más audios de
+calle con licencia libre se usan **como desconocidas de la calle, sin entrenarlas**:
+
+| Ave nunca vista | Nombre común | Audios |
+|---|---|---:|
+| *Rupornis magnirostris* | gavilán caminero | 52 |
+| *Buteo platypterus* | gavilán aliancho | 22 |
+| *Systellura longirostris* | guardacaminos | 19 |
+| *Contopus virens* | pibí oriental | 16 |
+| *Chrysomus icterocephalus* | monjita | 13 |
+| *Sturnella magna* | chirlobirlo | 11 |
+| *Grallaria ruficapilla* | compra pan | 10 |
+
+- **Total: 143 audios.** Se quitaron 10 sin licencia y 4 que coinciden en autor y fecha con Xeno-canto.
+- Quedaron fuera las que tenían menos de 10: colibrí menor (6), periquito (7), canario (3) y otras con 0-4.
+- `src/rechazo_calle.py --final` mide **qué parte rechaza** con el umbral que ya escogió `evaluar.py` en validación, con
+  un intervalo sorteando autores, y **con qué ave confunde** a las que no rechaza.
+- Tiene la misma guarda que el examen: **sin `--final` no corre, y no se repite**.
+- **Comprobado sin mirar el resultado:** con un tono sintético de 3 kHz, el modelo carga en CPU y responde `sin_ave`.
+
+**¿Por qué no se entrenan estas 7 como aves nuevas?** Se puede: tienen de sobra en Xeno-canto (gavilán caminero 624,
+compra pan 338, pibí 311, guardacaminos 143, monjita 95). Pero eso obliga a rehacer la descarga, los trozos y R1-R4, la
+app y las fichas antes de las 2:45. Y **como desconocidas valen más**: son lo único que mide el "no la conozco" en la
+calle [INFERIDO; la decisión es de David, que tiene el entrenamiento].
 
 ## 2. BirdNET como comparación: `src/comparar_birdnet.py`
 
