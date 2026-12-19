@@ -33,6 +33,7 @@
     <canvas id="espectro" width="1252" height="300" role="img" aria-label="Espectrograma del canto"></canvas>
     <div class="aguja" id="aguja" hidden></div>
     <p class="aviso" id="aviso" role="status">Preparando el modelo…</p>
+    <button type="button" class="quien" id="quien" hidden></button>
   </div>
   <p class="ejes" aria-hidden="true"><span>grave abajo, agudo arriba</span><span>5 segundos</span></p>
   <div class="dos">
@@ -63,13 +64,15 @@
 </section>
 
 <section role="tabpanel" id="resultados" aria-labelledby="t-resultados" hidden>
-  <div id="cifras"></div>
   <div class="hallazgo tarjeta">
     <div><h2>Con ruido, la diferencia se abre</h2>
+      <div class="duelo" id="duelo"></div>
+      <p class="pie" id="pieDuelo"></p>
       <p>Entrenamos dos modelos: uno oyó los cantos mezclados con ruido de fondo, el otro no. Después les subimos el ruido a los dos, con audios que nunca habían oído.</p>
       <p class="nota" id="notaRuido"></p></div>
     <figure id="grafica"></figure>
   </div>
+  <div id="cifras"></div>
 </section>
 
 <section role="tabpanel" id="las-aves" aria-labelledby="t-aves" hidden>

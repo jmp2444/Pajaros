@@ -113,3 +113,68 @@ summary{cursor:pointer;padding:8px 0}
 @media(max-width:860px){.dos,.hallazgo,#historia section{grid-template-columns:minmax(0,1fr)}.hallazgo{gap:16px}}
 @media(max-width:600px){.marco{padding:10px 14px 32px}nav{margin-inline:-14px;padding:0 6px}[role=tab]{padding:16px 10px 13px;font-size:1rem}.portada{margin-bottom:18px}.portada img{border-radius:16px}.titulo{position:relative;left:auto;bottom:auto;max-width:none;margin:-34px 12px 0;padding:14px 18px 16px}.tarjeta,#historia section{padding:18px}.carta,.hechos{grid-template-columns:minmax(0,1fr);gap:16px}.vacia{min-height:200px}.pruebas{grid-template-columns:minmax(0,1fr);gap:10px}.aves{grid-template-columns:1fr 1fr;gap:18px 12px}th,td{padding-right:10px;font-size:.92rem}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+
+/* Ronda de dirección de arte: el canto se enciende mientras suena y el ave aparece. */
+.portada img{height:clamp(220px,28vw,360px)}
+.lienzo{height:clamp(170px,20vw,260px);border-radius:16px;background:radial-gradient(70% 130% at 50% 112%,rgba(184,60,58,.3),transparent 70%) var(--noche);box-shadow:0 22px 44px -26px rgba(20,17,15,.85)}
+.aguja{box-shadow:0 0 14px 3px rgba(255,214,150,.75)}
+.aguja::after{content:"";position:absolute;top:0;bottom:0;left:2px;width:100vw;background:rgba(14,11,10,.68)}
+.aviso{font-family:var(--serif);font-size:clamp(1.15rem,2.2vw,1.5rem);text-shadow:0 1px 10px #14110F}
+.quien{position:absolute;left:14px;bottom:14px;max-width:calc(100% - 28px);display:flex;gap:12px;align-items:baseline;font:700 clamp(1.15rem,2.4vw,1.7rem)/1.15 var(--serif);color:#FFF6E5;background:rgba(14,11,10,.8);border:1px solid rgba(255,246,229,.4);border-radius:999px;padding:10px 20px;cursor:pointer;text-align:left}
+.quien .num{font:600 .95rem var(--sans);color:#F2C48A}
+.quien:focus-visible{outline-color:#FFF6E5;outline-offset:2px}
+.quien.entra{animation:sube .6s .15s cubic-bezier(.2,.7,.2,1) both}
+#respuesta{scroll-margin-top:70px}
+
+.carta.entra{animation:none}
+.carta.entra figure{animation:abre .85s cubic-bezier(.2,.7,.2,1) both}
+.carta.entra h2{animation:sube .6s .25s cubic-bezier(.2,.7,.2,1) both}
+.carta.entra .cientifico{animation:sube .6s .38s cubic-bezier(.2,.7,.2,1) both}
+.carta.entra .opciones li{animation:sube .5s .5s both}
+.carta.entra .opciones li:nth-child(2){animation-delay:.62s}
+.carta.entra .opciones li:nth-child(3){animation-delay:.74s}
+.carta.entra .alerta,.carta.entra .datos,.carta.entra .corta,.carta.entra .nota{animation:sube .6s .95s both}
+.entra .opciones b{transform-origin:0 50%;animation:crece 1s .6s cubic-bezier(.2,.7,.2,1) both}
+@keyframes abre{from{clip-path:inset(0 100% 0 0);opacity:.3}to{clip-path:inset(0)}}
+@keyframes sube{from{opacity:0;transform:translateY(14px)}}
+@keyframes crece{from{transform:scaleX(0)}}
+.carta h2,.hechos h3{font-size:clamp(2.1rem,3.6vw,3rem);letter-spacing:-.02em}
+.opciones li:first-child{font-size:1.1rem}
+.opciones li:first-child .num{color:var(--verde)}
+.opciones li:first-child i{height:10px;border-radius:5px}
+
+.hallazgo{margin-top:4px;padding:clamp(20px,3.4vw,40px)}
+.hallazgo h2{font-size:clamp(1.9rem,3vw,2.5rem)}
+.duelo{display:flex;flex-wrap:wrap;gap:8px clamp(20px,3.5vw,48px);margin:18px 0 2px}
+.duelo p{margin:0;font-weight:600}
+.duelo strong{display:block;white-space:nowrap;font:700 clamp(3.3rem,6.4vw,5.6rem)/1 var(--serif);letter-spacing:-.03em}
+.gana{color:var(--verde)}
+.pierde{color:var(--terracota)}
+.pie{color:var(--suave);font-size:.93rem;margin:8px 0 18px}
+#cifras{margin-top:52px}
+
+.aves{gap:28px 20px}
+.aves strong{font:700 1.12rem/1.2 var(--serif);margin-top:10px}
+.aves img{border-radius:14px}
+
+#historia{gap:0}
+#historia section{background:none;border:0;border-top:1px solid var(--linea);border-radius:0;padding:36px 0 22px}
+#historia section:first-child{border-top:0;padding-top:10px}
+#historia h2{font-size:clamp(1.7rem,2.6vw,2.2rem)}
+
+@media(max-width:600px){
+.portada{margin-bottom:10px}
+.portada img{height:164px}
+.titulo{margin:-30px 10px 0;padding:12px 16px 14px}
+h1{font-size:2.1rem}
+.titulo p{font-size:.98rem;margin-top:4px}
+nav{margin-bottom:14px;padding:0 4px}
+[role=tablist]{gap:0;justify-content:space-between}
+[role=tab]{padding:15px 7px 12px;font-size:.93rem}
+.lienzo{height:176px}
+.ejes{margin-bottom:12px;font-size:.82rem}
+legend{margin-bottom:10px}
+.fila button{padding:12px 6px;min-height:48px}
+.quien{left:10px;bottom:10px;padding:8px 16px}
+#historia section{padding:26px 0 14px}
+}

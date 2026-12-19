@@ -72,7 +72,15 @@ function carta(r) {
   }
   c.append(texto);
   caja.replaceChildren(c);
+  // El nombre también aparece sobre el espectrograma, para verlo en el celular sin bajar.
+  const q = $("quien");
+  q.replaceChildren(...(r.estado === "ave" ? [el("span", { textContent: mayus(nombre(r.lista[0][0])) }), el("span", { className: "num", textContent: entero(r.lista[0][1]) })]
+    : [el("span", { textContent: r.estado === "sin_ave" ? "No oigo ningún ave" : "No la conozco" })]));
+  q.classList.remove("entra"); q.hidden = false; void q.offsetWidth; q.classList.add("entra");
+  // La entrada se ve una sola vez: sin esto se repite cada vez que se vuelve a la pestaña.
+  setTimeout(() => { c.classList.remove("entra"); if (caja.firstChild === c) q.classList.remove("entra"); }, 2400);
 }
+$("quien").onclick = () => $("respuesta").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth", block: "start" });
 
 async function oir(datos, tipo, alFinal) {
   const mio = ++turno;
@@ -100,7 +108,7 @@ async function oir(datos, tipo, alFinal) {
     if (mio === turno) { $("aviso").textContent = "No pude leer ese audio. Prueba con un MP3 o un WAV."; vacia("Sube otro audio o elige un canto."); }
   }
 }
-const vacia = t => $("respuesta").replaceChildren(el("div", { className: "vacia" }, el("p", { textContent: t })));
+const vacia = t => ($("quien").hidden = true, $("respuesta").replaceChildren(el("div", { className: "vacia" }, el("p", { textContent: t }))));
 const marcar = b => document.querySelectorAll("#cantos button").forEach(x => x.setAttribute("aria-pressed", x === b));
 
 // ---------- foto
@@ -119,6 +127,8 @@ async function mirar(f) {
         const b = el("b"); b.style.width = q * 100 + "%";
         return el("li", {}, el("span", { textContent: mayus(aves[n].comun) }), el("span", { className: "num", textContent: entero(q) }), el("i", {}, b));
       })))));
+    const h = $("respuestaFoto").firstChild;
+    setTimeout(() => h.classList.remove("entra"), 2400);
     $("notaFoto").textContent = `En su examen, este modelo acertó ${pct(fotos.examen.top1)} de ${fotos.examen.n} fotos. Puede equivocarse.`;
   } catch (x) { console.error(x); $("notaFoto").textContent = "No pude leer esa foto. Prueba con un JPG o un PNG."; $("respuestaFoto").replaceChildren(el("div", { className: "vacia" }, el("p", { textContent: "Prueba con otra foto." }))); }
 }
@@ -159,6 +169,10 @@ function grafica({ con, sin, final }) {
   ${linea(sin, "#A8452F")}${linea(con, "#1F4D3A")}${fin(con, "#1F4D3A", "con ruido")}${fin(sin, "#A8452F", "sin ruido")}
   <text x="${I}" y="${H - 32}" fill="#5B5547">sin ruido</text><text x="${W - D}" y="${H - 32}" text-anchor="end" fill="#5B5547">ruido más fuerte que el canto</text>
   <text x="${I}" y="${H - 8}" fill="#5B5547">Porcentaje de aciertos a la primera</text></svg>`;
+  $("duelo").replaceChildren(
+    el("p", { className: "gana" }, el("strong", { className: "num", textContent: entero(con.at(-1)[1]) }), "entrenó con ruido"),
+    el("p", { className: "pierde" }, el("strong", { className: "num", textContent: entero(sin.at(-1)[1]) }), "entrenó sin ruido"));
+  $("pieDuelo").textContent = "Aciertos a la primera, con el ruido más fuerte que el canto.";
   $("notaRuido").textContent = "Medido con 244 grabaciones de validación, de personas que los modelos nunca oyeron. Los dos aprendieron con los mismos audios: solo cambia el ruido. En el examen, sin ruido añadido, también ganó el que oyó ruido: 75,7 % contra 67,4 %."
     + (final ? ` El modelo de esta página aprendió además con el doble de cantos y, con el ruido más fuerte, acierta ${entero(final.at(-1)[1])}.` : "");
 }
