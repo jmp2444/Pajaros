@@ -1,0 +1,40 @@
+{
+  "modelo": "R3-sin-ruido",
+  "tipo": "sonido",
+  "descripcion": "EfficientNet-B0, ajuste fino sin ruido de ciudad",
+  "pruebas": {
+    "validacion": {
+      "top1": 0.7541,
+      "top3": 0.8607,
+      "f1_macro": 0.7369,
+      "ic95_top1": [
+        0.7008,
+        0.8034
+      ],
+      "n": 244
+    },
+    "examen": {
+      "top1": null,
+      "top3": null,
+      "f1_macro": null,
+      "ic95_top1": null,
+      "n": null
+    },
+    "calle": {
+      "top1": null,
+      "top3": null,
+      "f1_macro": null,
+      "ic95_top1": null,
+      "n": null
+    }
+  },
+  "no_la_conozco": {
+    "umbral": 0.2172,
+    "rechaza_desconocidas": null,
+    "n": null
+  },
+  "figuras": [
+    "runs/R3-sin-ruido/curvas.png",
+    "runs/evaluacion/valida/R3-sin-ruido/confusion.png"
+  ]
+}

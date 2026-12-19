@@ -1,0 +1,40 @@
+{
+  "modelo": "R4-cnn-camilo",
+  "tipo": "sonido",
+  "descripcion": "CNN pequeña de Camilo, desde cero",
+  "pruebas": {
+    "validacion": {
+      "top1": 0.2869,
+      "top3": 0.4754,
+      "f1_macro": 0.233,
+      "ic95_top1": [
+        0.2336,
+        0.3443
+      ],
+      "n": 244
+    },
+    "examen": {
+      "top1": null,
+      "top3": null,
+      "f1_macro": null,
+      "ic95_top1": null,
+      "n": null
+    },
+    "calle": {
+      "top1": null,
+      "top3": null,
+      "f1_macro": null,
+      "ic95_top1": null,
+      "n": null
+    }
+  },
+  "no_la_conozco": {
+    "umbral": 0.0873,
+    "rechaza_desconocidas": null,
+    "n": null
+  },
+  "figuras": [
+    "runs/R4-cnn-camilo/curvas.png",
+    "runs/evaluacion/valida/R4-cnn-camilo/confusion.png"
+  ]
+}
