@@ -3,14 +3,16 @@
 Qué se hizo, cómo se reproduce y lo que hay que saber antes de leer las cifras. Manda `PLAN.md`; este archivo solo
 detalla el puesto 2.
 
-**Estado (19 dic, 12:55)** · **Demos a las 4:00 p. m.** (confirmado por Luis)
+**Estado (19 dic, 13:40)** · **Demos a las 4:00 p. m.** (confirmado por Luis)
 
 | Tarea del `PLAN.md` | Estado |
 |---|---|
 | 1. `data/calle.csv` desde iNaturalist | **Hecha:** 394 audios, de 76 autores |
 | 2. `src/evaluar.py` | **Ya la escribió David** (commit `49c49c5`). No se duplica. Lee `data/calle.csv` tal cual queda aquí |
 | 3. Umbral de "no la conozco" | **Va dentro del `evaluar.py` de David:** acepta el 90 % de las aves de validación y se mide con las 3 desconocidas |
-| 4. `app/fichas.json` | Sigue |
+| 4. `app/fichas.json` | **Hecha:** 23 fichas, 2 datos curiosos cada una con su fuente, categoría UICN con enlace a su ficha oficial. Probada con `app/fichas.py` (23 de 23 con 2 datos visibles) y las pruebas de la app |
+| Pedido de Juan Manuel · `resultados/<modelo>.json` | **Hecho:** `src/resultados_app.py` los arma desde `runs/evaluacion/`. Hoy trae validación y umbral; examen, calle y desconocidas salen `null` ("pendiente") hasta las 2:45. **Se vuelve a correr después del examen y la calle** |
+| Pedido de Juan Manuel · umbral | **0,2546** para R1 (`runs/evaluacion/valida/R1-ajuste-ruido/umbral.json`). La app tiene 0,40 provisional en `app/config.json`: lo cambia Juan Manuel |
 | 5. BirdNET como comparación | `src/comparar_birdnet.py` (cifras abajo) |
 | 6. Hora de las demos y reloj | **Demos a las 4:00 p. m.** El `PLAN.md` suponía 3:30, así que todo se corre 30 min: **modelo congelado a las 2:45** (75 min antes) y **repo congelado a las 3:30** (30 min antes). Avisos de Luis: 2:15 y 2:35 (modelo), 3:00 y 3:20 (repo) |
 | Nuevo · tope por autor | `src/calle_tope.py` → `data/calle_tope5.csv` (269 audios) |
@@ -26,6 +28,7 @@ python src/evaluar.py --parte examen --final
 python src/evaluar.py --parte calle --final
 python src/calle_tope.py --predicciones runs/evaluacion/calle/R1-ajuste-ruido/predicciones.csv
 python src/rechazo_calle.py --final       # el "no la conozco" en la calle
+python src/resultados_app.py              # llena los resultados/*.json que lee la app
 ```
 
 Los tres últimos no escogen nada: solo miden. `calle_tope.py` ni siquiera vuelve a correr el modelo: filtra las
@@ -200,3 +203,32 @@ El detalle por ave está en `evaluacion/birdnet/calle/resumen.md`.
   `uv pip install birdnet`. No cambió `numpy` (sigue en 2.5.5).
 - **ffmpeg** en el PATH, para convertir los audios de iNaturalist.
 - **Sin GPU:** todo lo de este puesto corre en CPU.
+
+## 4. Las fichas: `app/fichas.json`
+
+- **Formato:** el que pidió Juan Manuel. La clave es el nombre científico, cada dato curioso es `{"texto", "fuente"}`, y
+  `categoria_uicn` lleva `fuente_uicn` (la ficha de la especie en iucnredlist.org).
+- **De dónde salen los datos:** del resumen de Wikipedia de cada especie, en español o en inglés, bajado hoy por su API.
+  **Cada dato tiene su URL.** No se escribió ningún dato de memoria.
+- **La UICN:** sale de iNaturalist, que trae el enlace a la evaluación de la UICN de cada especie. **Cucarachero de pantano:
+  EN; tingua bogotana: VU; las otras 21: LC.**
+- **`categoria_colombia` va vacía:** la app muestra "Colombia: por verificar". El anexo de la Resolución 0126 de 2024 es
+  un PDF escaneado y no se pudo leer.
+- **`por_verificar`** (la app nunca lo muestra) anota tres cuidados:
+  - el **cucarachero**: la página de *T. aedon* ya describe al de Norteamérica, así que los datos salen de *T. musculus*;
+  - el **petirrojo**: el de Bogotá podría ser *P. obscurus*;
+  - el **alcaraván**: los nombres que da el dato son del sur del continente.
+- **Para verificar antes de la demo:** abrir la ficha UICN del cucarachero de pantano y de la tingua (los enlaces están en
+  el JSON) y confirmar EN y VU.
+
+## 5. La regla de "no la conozco": app contra `evaluar.py`
+
+Juan Manuel pidió medir la misma regla que aplica la app. **Coinciden en lo que importa:**
+- la app responde "no oigo ningún ave" si gana `sin_ave`, y "no la conozco" si la primera probabilidad es menor que el umbral;
+- `evaluar.py` le pone confianza 0 cuando gana `sin_ave`, así que ese caso también cuenta como no respondido;
+- **"Responde" en `evaluar.py` es lo mismo que "la app muestra un ave"**.
+
+**Una diferencia pequeña [INFERIDO]:**
+- en validación y examen, `evaluar.py` usa los trozos que preparó `datos.py` (filtra los silenciosos);
+- `predecir()`, que es lo que usa la app, toma los 6 trozos de más energía del audio;
+- en la calle, los dos usan `predecir()`, así que ahí la cifra es exactamente la de la app.
