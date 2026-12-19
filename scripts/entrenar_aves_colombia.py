@@ -30,6 +30,8 @@ def parse_args():
     parser.add_argument("--max-classes", type=int, default=None)
     parser.add_argument("--max-per-class", type=int, default=None)
     parser.add_argument("--augment-copies", type=int, default=0)
+    parser.add_argument("--no-augment", action="store_true")
+    parser.add_argument("--no-evaluate-degraded", action="store_true")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--force-extract", action="store_true")
     return parser.parse_args()
@@ -85,20 +87,64 @@ def decode_and_resize(path, label, image_size):
     return image, label
 
 
-def augment_image(image):
+def jpeg_compress(image, quality):
+    image = tf.clip_by_value(image, 0.0, 255.0) / 255.0
+    return tf.image.adjust_jpeg_quality(image, quality) * 255.0
+
+
+def random_low_resolution(image, image_size):
+    scale = tf.random.uniform([], 0.35, 0.85)
+    small_size = tf.maximum(24, tf.cast(tf.round(image_size * scale), tf.int32))
+    image = tf.image.resize(image, [small_size, small_size], method="bilinear")
+    return tf.image.resize(image, [image_size, image_size], method="bilinear")
+
+
+def augment_image(image, image_size):
     image = tf.image.random_flip_left_right(image)
-    image = tf.image.random_brightness(image, 12.0)
-    image = tf.image.random_contrast(image, 0.90, 1.10)
-    return tf.clip_by_value(image, 0.0, 255.0)
+    image = tf.cond(
+        tf.random.uniform([]) < 0.70,
+        lambda: random_low_resolution(image, image_size),
+        lambda: image,
+    )
+    image = tf.image.random_brightness(image, 18.0)
+    image = tf.image.random_contrast(image, 0.75, 1.25)
+    quality = tf.random.uniform([], 25, 91, dtype=tf.int32)
+    image = tf.cond(
+        tf.random.uniform([]) < 0.65,
+        lambda: jpeg_compress(image, quality),
+        lambda: image,
+    )
+
+    def add_noise(value):
+        stddev = tf.random.uniform([], 1.0, 8.0)
+        return value + tf.random.normal(tf.shape(value), stddev=stddev)
+
+    image = tf.cond(tf.random.uniform([]) < 0.50, lambda: add_noise(image), lambda: image)
+    image = tf.clip_by_value(image, 0.0, 255.0)
+    return tf.ensure_shape(image, [image_size, image_size, 3])
 
 
-def make_dataset(samples, image_size, batch_size, preprocess_input, augment=False):
+def fixed_degradation(image, image_size):
+    small_size = max(24, int(round(image_size * 0.55)))
+    image = tf.image.resize(image, [small_size, small_size], method="bilinear")
+    image = tf.image.resize(image, [image_size, image_size], method="bilinear")
+    image = tf.image.adjust_contrast(image, 0.90)
+    image = jpeg_compress(image, 55)
+    image = tf.clip_by_value(image, 0.0, 255.0)
+    return tf.ensure_shape(image, [image_size, image_size, 3])
+
+
+def make_dataset(samples, image_size, batch_size, preprocess_input, degradation="none"):
     paths = [sample[0] for sample in samples]
     labels = [sample[1] for sample in samples]
     dataset = tf.data.Dataset.from_tensor_slices((paths, labels))
     dataset = dataset.map(lambda path, label: decode_and_resize(path, label, image_size), num_parallel_calls=AUTOTUNE)
-    if augment:
-        dataset = dataset.map(lambda image, label: (augment_image(image), label), num_parallel_calls=AUTOTUNE)
+    if degradation == "random":
+        dataset = dataset.map(lambda image, label: (augment_image(image, image_size), label), num_parallel_calls=AUTOTUNE)
+    elif degradation == "fixed":
+        dataset = dataset.map(lambda image, label: (fixed_degradation(image, image_size), label), num_parallel_calls=AUTOTUNE)
+    elif degradation != "none":
+        raise ValueError(f"Degradación no reconocida: {degradation}")
     dataset = dataset.map(lambda image, label: (preprocess_input(image), label), num_parallel_calls=AUTOTUNE)
     return dataset.batch(batch_size).prefetch(AUTOTUNE)
 
@@ -114,20 +160,19 @@ def create_backbone(image_size):
     return backbone, keras.applications.mobilenet_v3.preprocess_input
 
 
-def extract_features(samples, split, backbone, preprocess_input, args):
+def extract_features(samples, split, backbone, preprocess_input, args, degradation="none"):
     if not samples:
         return (
             np.empty((0, backbone.output_shape[-1]), dtype=np.float32),
             np.empty((0,), dtype=np.int64),
             np.empty((0,), dtype=np.str_),
         )
-    repetitions = 1 + (args.augment_copies if split == "train" else 0)
+    repetitions = 1 + (args.augment_copies if split == "train" and degradation == "random" else 0)
     all_features = []
     all_labels = []
     all_paths = []
     for repetition in range(repetitions):
-        augment = repetition > 0
-        dataset = make_dataset(samples, args.image_size, args.extract_batch_size, preprocess_input, augment=augment)
+        dataset = make_dataset(samples, args.image_size, args.extract_batch_size, preprocess_input, degradation=degradation)
         features = []
         labels = []
         total_batches = int(np.ceil(len(samples) / args.extract_batch_size))
@@ -138,7 +183,7 @@ def extract_features(samples, split, backbone, preprocess_input, args):
             labels.append(batch_labels.numpy())
             if batch_number % 50 == 0 or batch_number == total_batches:
                 print(
-                    f"extracción {split} copia {repetition}: lote {batch_number}/{total_batches} "
+                    f"extracción {split}/{degradation} copia {repetition}: lote {batch_number}/{total_batches} "
                     f"({time.time() - started:.1f}s)",
                     flush=True,
                 )
@@ -158,44 +203,54 @@ def cache_fingerprint(samples_by_split, class_names, args):
         "counts": {split: len(samples) for split, samples in samples_by_split.items()},
         "image_size": args.image_size,
         "augment_copies": args.augment_copies,
+        "train_augmentation": "none" if args.no_augment else "low_quality_v1",
+        "evaluate_degraded": not args.no_evaluate_degraded,
         "backbone": "MobileNetV3Small",
     }
 
 
 def load_or_extract_embeddings(samples_by_split, class_names, backbone, preprocess_input, args):
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    suffix = f"_aug{args.augment_copies}" if args.augment_copies else ""
-    cache_path = args.output_dir / f"embeddings_mobilenetv3small_{args.image_size}{suffix}.npz"
+    suffix = "clean" if args.no_augment else "lowq"
+    cache_path = args.output_dir / f"embeddings_mobilenetv3small_{args.image_size}_{suffix}.npz"
     fingerprint = cache_fingerprint(samples_by_split, class_names, args)
+    base_splits = ["train", "validation", "test"]
+    degraded_splits = ["validation_degraded", "test_degraded"] if not args.no_evaluate_degraded else []
+    cached_splits = base_splits + degraded_splits
     if cache_path.exists() and not args.force_extract:
         cached = np.load(cache_path, allow_pickle=False)
         cached_fingerprint = json.loads(str(cached["fingerprint"]))
-        if cached_fingerprint == fingerprint:
+        if cached_fingerprint == fingerprint and all(f"x_{split}" in cached for split in cached_splits):
             print(f"Usando embeddings cacheados: {cache_path}", flush=True)
             return {
                 split: (cached[f"x_{split}"], cached[f"y_{split}"], cached[f"paths_{split}"].astype(str))
-                for split in ["train", "validation", "test"]
+                for split in cached_splits
             }
         print("La caché de embeddings no coincide con el dataset actual; se recalculará.", flush=True)
 
     extracted = {}
-    for split in ["train", "validation", "test"]:
+    train_degradation = "none" if args.no_augment else "random"
+    print(f"Extrayendo embeddings de train ({train_degradation})...", flush=True)
+    extracted["train"] = extract_features(
+        samples_by_split["train"], "train", backbone, preprocess_input, args, degradation=train_degradation
+    )
+    for split in ["validation", "test"]:
         print(f"Extrayendo embeddings de {split}...", flush=True)
         extracted[split] = extract_features(samples_by_split[split], split, backbone, preprocess_input, args)
+    if not args.no_evaluate_degraded:
+        for split in ["validation", "test"]:
+            degraded_name = f"{split}_degraded"
+            print(f"Extrayendo embeddings degradados de {split}...", flush=True)
+            extracted[degraded_name] = extract_features(
+                samples_by_split[split], split, backbone, preprocess_input, args, degradation="fixed"
+            )
 
-    np.savez_compressed(
-        cache_path,
-        fingerprint=json.dumps(fingerprint),
-        x_train=extracted["train"][0],
-        y_train=extracted["train"][1],
-        paths_train=extracted["train"][2],
-        x_validation=extracted["validation"][0],
-        y_validation=extracted["validation"][1],
-        paths_validation=extracted["validation"][2],
-        x_test=extracted["test"][0],
-        y_test=extracted["test"][1],
-        paths_test=extracted["test"][2],
-    )
+    arrays = {"fingerprint": json.dumps(fingerprint)}
+    for split, (features, labels, paths) in extracted.items():
+        arrays[f"x_{split}"] = features
+        arrays[f"y_{split}"] = labels
+        arrays[f"paths_{split}"] = paths
+    np.savez_compressed(cache_path, **arrays)
     print(f"Embeddings guardados en {cache_path}", flush=True)
     return extracted
 
