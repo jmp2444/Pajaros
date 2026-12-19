@@ -6,11 +6,11 @@
 
 ## 1. Pitch de 30 segundos
 
-**AvesIA** es un sistema de inteligencia artificial que identifica especies de aves a partir de su canto, de una fotografía o combinando ambas fuentes de información.
+**AvesIA** es un sistema de inteligencia artificial que identifica **23 especies de aves de Bogotá** a partir de su canto, de una fotografía o combinando ambas fuentes de información. Además incluye una clase de `sin_ave` para reconocer ruido de ciudad y tres especies externas reservadas para probar cuándo el sistema debe responder “no la conozco”.
 
 La innovación del proyecto está en convertir el canto del ave en un **espectrograma Mel**, es decir, una imagen del sonido. Eso permite usar redes neuronales convolucionales tanto para analizar audio como para analizar fotografías.
 
-Nuestro prototipo demuestra cómo la IA puede apoyar la educación ambiental, la observación de aves y el monitoreo de biodiversidad mediante una solución modular, escalable y accesible.
+Nuestro prototipo demuestra cómo la IA puede apoyar la educación ambiental, la observación de aves y el monitoreo de biodiversidad urbana mediante una solución modular, medible y accesible.
 
 ---
 
@@ -92,7 +92,7 @@ AvesIA se diferencia porque:
 3. **es interpretable:** el espectrograma permite visualizar qué tipo de señal está analizando la red;
 4. **es escalable:** se pueden agregar nuevas especies sin cambiar la arquitectura general;
 5. **usa transfer learning:** aprovecha modelos preentrenados para obtener buenos resultados con menos datos;
-6. **es viable dentro de una hackatón:** el MVP puede limitarse a pocas especies y ampliarse después.
+6. **es viable dentro de una hackatón:** el MVP se acota a 23 especies de Bogotá y puede ampliarse después.
 
 ---
 
@@ -112,13 +112,46 @@ AvesIA se diferencia porque:
 
 El MVP se centra en:
 
-- clasificar entre 3 y 5 especies de aves;
-- usar audios organizados por especie;
-- convertir audios a espectrogramas Mel;
-- entrenar una CNN sencilla para audio;
-- usar transfer learning con ResNet50 para imágenes;
-- combinar las probabilidades mediante fusión tardía;
-- mostrar una demostración con audio, imagen y ambas entradas.
+- clasificar **23 especies de aves de Bogotá**, más una clase `sin_ave` para ruido de ciudad;
+- usar audios de Xeno-canto/GBIF organizados por especie y separados por autor;
+- convertir audios a espectrogramas Mel de 5 segundos;
+- entrenar un modelo propio de audio con aumentación y ruido urbano;
+- usar transfer learning para imágenes, con fotos de iNaturalist/GBIF separadas por fotógrafo;
+- entrenar el modelo de imágenes también con degradaciones de baja calidad —baja resolución, compresión JPEG, ruido y cambios de iluminación— para hacerlo más útil en fotografías cotidianas;
+- medir audio e imagen por separado antes de considerar cualquier fusión;
+- mostrar una demostración con audio, imagen y respuesta “no la conozco”.
+
+### Aves objetivo del MVP
+
+| Zona | Nombre común | Nombre científico |
+|---|---|---|
+| Calle | mirla patinaranja | *Turdus fuscater* |
+| Calle | copetón | *Zonotrichia capensis* |
+| Calle | torcaza | *Zenaida auriculata* |
+| Calle | colibrí chillón | *Colibri coruscans* |
+| Calle | paloma | *Columba livia* |
+| Calle | cucarachero | *Troglodytes aedon* |
+| Calle | sirirí | *Tyrannus melancholicus* |
+| Calle | chamón | *Molothrus bonariensis* |
+| Calle | golondrina | *Orochelidon murina* |
+| Calle | jilguero aliblanco | *Spinus psaltria* |
+| Barrio y cerros | picaflor negro | *Diglossa humeralis* |
+| Barrio y cerros | picaflor canela | *Diglossa sittoides* |
+| Barrio y cerros | sinsonte | *Mimus gilvus* |
+| Barrio y cerros | petirrojo | *Pyrocephalus rubinus* |
+| Barrio y cerros | alcaraván | *Vanellus chilensis* |
+| Barrio y cerros | azulejo | *Thraupis episcopus* |
+| Sabana | chamicero | *Synallaxis subpudica* |
+| Sabana | elaenia montañera | *Elaenia frantzii* |
+| Sabana | piranga abejera | *Piranga rubra* |
+| Sabana | chisga andina | *Spinus spinescens* |
+| Con historia | toche | *Icterus chrysater* |
+| Con historia | tingua bogotana | *Rallus semiplumbeus* |
+| Con historia | cucarachero de pantano | *Cistothorus apolinari* |
+
+La tingua bogotana (*Rallus semiplumbeus*) está categorizada como vulnerable y el cucarachero de pantano (*Cistothorus apolinari*) como en peligro. Por eso la demo puede mostrar una alerta de conservación sin enviar datos automáticamente.
+
+Para probar el rechazo de especies no conocidas se reservan tres aves que **nunca se entrenan**: barranquero (*Momotus aequatorialis*), guacharaca colombiana (*Ortalis columbiana*) y tucán (*Ramphastos ambiguus*).
 
 ### Prioridades del desarrollo
 
@@ -370,45 +403,30 @@ Este mecanismo es fácil de explicar y demuestra razonamiento de producto: el si
 
 ## 15. Datos necesarios
 
-El dataset puede organizarse así:
+El dataset se organiza por modalidad y conserva autor, licencia y enlace de cada recurso:
 
 ```text
 data/
-└── birds/
-    ├── audio/
-    │   ├── train/
-    │   │   ├── especie_1/
-    │   │   ├── especie_2/
-    │   │   └── especie_3/
-    │   ├── validation/
-    │   └── test/
-    └── images/
-        ├── train/
-        │   ├── especie_1/
-        │   ├── especie_2/
-        │   └── especie_3/
-        ├── validation/
-        └── test/
+├── audio/                  # audios por especie, descargados de Xeno-canto/GBIF
+├── birds/images/           # fotos por especie, descargadas de iNaturalist/GBIF
+│   ├── train/
+│   ├── validation/
+│   └── test/
+├── manifiesto.csv          # audios: autor, licencia, URL y archivo
+├── trozos.csv              # partición de audios por autor
+└── fotos.csv               # fotos: fotógrafo, licencia, URL y archivo
 ```
 
-### Posibles fuentes
+### Fuentes usadas
 
-- Xeno-canto para audios de aves;
-- CUB-200-2011 para imágenes;
-- NABirds para imágenes;
-- grabaciones o fotografías propias.
+- Xeno-canto, consultado mediante GBIF, para audios;
+- iNaturalist research-grade, consultado mediante GBIF, para imágenes;
+- ESC-50 para ejemplos de `sin_ave` y ruido urbano;
+- grabaciones o fotografías propias solo si se documentan autor y licencia.
 
 ### Regla importante
 
-Las carpetas de audio e imagen deben usar los mismos nombres de especies. Por ejemplo:
-
-```text
-cardenal
-mirlo
-colibri
-```
-
-Si una fuente usa nombres comunes y otra nombres científicos, hay que crear una tabla de equivalencias.
+Las carpetas y los manifiestos usan el **nombre científico** como etiqueta común entre audio e imagen. El reparto recomendado es 70 % entrenamiento, 15 % validación y 15 % prueba, separando por autor o fotógrafo para evitar fuga de datos.
 
 ---
 
@@ -418,12 +436,15 @@ No basta con mostrar accuracy. Para convencer al jurado hay que demostrar que en
 
 Métricas recomendadas:
 
-- accuracy general;
+- accuracy general y top-3 accuracy;
 - precision por especie;
 - recall por especie;
-- F1-score;
+- F1-score macro y weighted;
 - matriz de confusión;
-- comparación entre audio, imagen y fusión.
+- comparación entre audio, imagen y fusión;
+- comparación train/validation/test para detectar overfitting;
+- accuracy en imágenes degradadas para medir robustez en fotografías cotidianas;
+- tasa de acierto y rechazo en las especies nunca entrenadas.
 
 
 ### Gráficos recomendados para la demo
@@ -524,7 +545,9 @@ Después de la hackatón, el proyecto puede crecer en varias direcciones:
 
 | Riesgo | Impacto | Mitigación |
 |---|---|---|
-| Pocos datos por especie | Bajo rendimiento | Empezar con 3–5 especies y usar transfer learning |
+| Pocos datos por especie | Bajo rendimiento | Usar transfer learning, aumentación y reportar métricas por especie |
+| Overfitting | Train alto y validation/test bajos | Dropout, weight decay, early stopping, aumentación y reparto por autor |
+| Fotos de baja calidad | Fallos en uso cotidiano | Entrenar con baja resolución, JPEG, ruido y cambios de iluminación |
 | Ruido en audios | Predicciones incorrectas | Normalizar, recortar silencio y aplicar aumentación |
 | Especies visualmente parecidas | Confusión del modelo | Combinar imagen con audio |
 | Cantos parecidos | Confusión acústica | Usar más datos y augmentación específica |
@@ -541,7 +564,7 @@ Durante la exposición conviene repetir estas ideas:
 1. **“Convertimos el canto de las aves en una imagen que la red neuronal sí puede entender.”**
 2. **“El sistema no obliga al usuario a elegir entre foto o audio: puede usar cualquiera de los dos, o ambos.”**
 3. **“La combinación de modalidades hace el sistema más robusto en condiciones reales.”**
-4. **“El MVP es pequeño, pero la arquitectura está diseñada para escalar a más especies y regiones.”**
+4. **“El MVP se enfoca en 23 aves de Bogotá, pero la arquitectura está diseñada para escalar a más especies y regiones.”**
 5. **“No solo mostramos un modelo: mostramos un caso de uso ambiental, educativo y social.”**
 
 ---
@@ -566,7 +589,7 @@ Mostrar audio, espectrograma, imagen y predicción final. Esta parte debe ser vi
 
 ### Minuto 5 — Impacto y cierre
 
-“El prototipo usa pocas especies, pero la arquitectura puede escalar. El sistema tiene aplicaciones en educación, ecoturismo, ciencia ciudadana y monitoreo ambiental. Nuestro objetivo es convertir el canto y la imagen de las aves en datos útiles para entender y proteger la biodiversidad.”
+“El prototipo usa 23 especies de Bogotá, pero la arquitectura puede escalar. El sistema tiene aplicaciones en educación, ecoturismo, ciencia ciudadana y monitoreo ambiental. Nuestro objetivo es convertir el canto y la imagen de las aves en datos útiles para entender y proteger la biodiversidad.”
 
 ---
 
@@ -592,7 +615,7 @@ Frase final sugerida:
 |---|---|
 | Innovación | Une audio e imagen en un mismo sistema de clasificación |
 | Impacto | Aplicaciones ambientales, educativas y científicas |
-| Viabilidad técnica | MVP acotado a pocas especies y modelos conocidos |
+| Viabilidad técnica | MVP acotado a 23 especies y modelos conocidos |
 | Calidad técnica | CNN, transfer learning, validación y métricas |
 | Demo | Predicciones visuales y comprensibles para el público |
 | Escalabilidad | Arquitectura preparada para más especies y nuevas modalidades |
@@ -640,7 +663,7 @@ El prototipo es pequeño, pero la idea es escalable: más especies, más regione
 
 ## 27. Checklist antes de exponer
 
-- [ ] Tener 3–5 especies seleccionadas.
+- [ ] Verificar que las 23 especies objetivo estén documentadas y balanceadas.
 - [ ] Preparar audios cortos y limpios para la demo.
 - [ ] Preparar imágenes claras para la demo.
 - [ ] Ejecutar previamente todas las celdas del notebook.
@@ -659,8 +682,7 @@ Antes de la presentación final hay que completar:
 
 - nombre oficial del equipo;
 - integrantes y roles;
-- especies seleccionadas;
-- fuente exacta del dataset;
-- métricas obtenidas;
+- fuentes exactas y citas finales del dataset;
+- métricas obtenidas en validation, test y fotos degradadas;
 - capturas o enlaces de la demo;
 - limitaciones observadas durante las pruebas.
