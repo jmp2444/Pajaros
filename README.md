@@ -141,4 +141,6 @@ La víspera se armó un plan inicial, se instaló el entorno y se hizo un ensayo
 - **Juan Manuel Triviño:** app y diseño.
 - **Camilo Márquez:** modelo de fotos.
 
+Usamos Claude Code como apoyo para programar. Los modelos los entrenamos nosotros.
+
 Los autores de cada grabación están en [CREDITOS.md](CREDITOS.md).
