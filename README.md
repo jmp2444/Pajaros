@@ -10,9 +10,42 @@ La pregunta que nos hicimos no fue solo cuánto acierta. Fue **cuánto aguanta c
 
 ## Resultados
 
-<!-- RESULTADOS -->
+### Modelo de sonido
 
-Todas las cifras son por grabación, solo con aves, y de personas que el modelo nunca oyó al entrenar. Entre paréntesis va el intervalo del 95 %.
+| Prueba | Grabaciones | Acierta a la primera | Entre las 3 primeras | F1 macro |
+|---|---|---|---|---|
+| Validación, para escoger el modelo | 244 | 82,8 % (77,9 a 87,3) | 91,0 % | 0,798 |
+| **Examen, mirado una sola vez** | 267 | **78,6 %** (73,8 a 83,5) | 89,5 % | 0,757 |
+| **La calle, celulares en Bogotá** | 394 | **65,0 %** (58,5 a 69,7) | 83,5 % | 0,565 |
+
+BirdNET, el modelo de la Universidad de Cornell, acierta el 83,8 % en los mismos audios de la calle. Aprendió con muchísimos más datos y pudo haber oído algunos. Es una referencia, no un modelo nuestro.
+
+### Qué aportó cada decisión, en el examen
+
+| Modelo | Acierta a la primera | F1 macro |
+|---|---|---|
+| **R6: fine-tuning, ruido y el doble de audios (el elegido)** | **78,6 %** | **0,757** |
+| R1: fine-tuning con ruido | 75,7 % | 0,733 |
+| R3: fine-tuning sin ruido | 67,4 % | 0,638 |
+| R2: desde cero, con ruido | 65,5 % | 0,597 |
+| R4: CNN pequeña, desde cero | 25,5 % | 0,228 |
+
+### El hallazgo: entrenar con ruido
+
+R1 y R3 aprendieron con los mismos audios. Solo cambia que R1 los oyó mezclados con ruido de fondo. En validación limpia quedan cerca: 78,3 % y 75,4 %. Con el ruido más fuerte que el canto, R1 acierta el 71 % y R3 el 34 %.
+
+![Curva de ruido](runs/evaluacion/valida/ruido.png)
+
+### «No la conozco»
+
+Con aves que nunca oyó, el modelo se abstiene en el 46,7 % de las grabaciones de Xeno-canto (90) y en el 61,5 % de las de la calle (143). Es su punto más débil: todavía confunde muchas aves nuevas con alguna de las suyas.
+
+### Modelo de fotos
+
+Acierta a la primera el 70,3 % (67,9 a 85,2) de 468 fotos de examen y el 77,0 % en validación. Una primera versión, que solo entrenaba la última capa, dio 60,0 % en ese mismo examen. La segunda se entrenó después de ver ese número; se escogió solo con validación.
+
+
+Las cifras de sonido son por grabación, solo con aves, y de personas que el modelo nunca oyó al entrenar. Entre paréntesis va el intervalo del 95 %.
 
 ## Cómo funciona
 
@@ -53,7 +86,7 @@ python src/datos.py                           # trozos de 5 s y reparto por auto
 Entrenar y medir:
 
 ```
-python src/entrenar.py --nombre R1-ajuste-ruido
+python src/entrenar.py --nombre R6-b0-mas-datos
 python src/evaluar.py                          # validación
 python src/ruido.py                            # curva de ruido
 python src/evaluar.py --parte examen --final   # una sola vez
@@ -66,6 +99,12 @@ python src/predecir.py canto.wav
 python app/app.py
 ```
 
+Armar la página pública (necesita `npm pack onnxruntime-web` descomprimido en `web/package`):
+
+```
+python web/construir.py --corrida R6-b0-mas-datos
+```
+
 ## Qué hay en cada carpeta
 
 | Carpeta | Contenido |
@@ -73,7 +112,9 @@ python app/app.py
 | `src/` | Descarga, preparación, entrenamiento y evaluación del modelo de sonido |
 | `pesos/` | Pesos del modelo final |
 | `runs/` | Configuración, métricas por época, curvas y evaluación de cada corrida |
-| `scripts/` | Modelo de fotos |
+| `imagen/` | Modelo de fotos: entrenamiento, lista con autores y resultados |
+| `notebooks/`, `scripts/` | Descarga, reparto y primera versión del modelo de fotos |
+| `web/` | Página pública: los dos modelos corren en el navegador |
 | `app/` | Demo en Gradio |
 | `data/` | Listas de audios con autor, licencia y reparto |
 
