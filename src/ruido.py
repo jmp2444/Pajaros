@@ -71,7 +71,7 @@ def main():
             mezcla = mezclar(x, ruido, db, np.random.default_rng(1000 + rep))
             for n, (red, especies) in modelos.items():
                 y = np.array([especies.index(f["especie"]) for f in aves])
-                p = predecir_trozos(red, mel, mezcla, np.arange(len(x)), dev, dev == "cuda").softmax(1).numpy()
+                p = predecir_trozos(red, mel, mezcla, np.arange(len(x)), dev, False).softmax(1).numpy()
                 _, prob, real = por_grabacion(p, grab, y)
                 acumulado.setdefault((n, db), []).append((medidas(prob, real), intervalo_top1(prob, real)))
 

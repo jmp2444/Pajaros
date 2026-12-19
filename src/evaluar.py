@@ -63,7 +63,7 @@ def datos_de(parte, filas, trozos):
 
 def predecir_todo(red, mel, trozos, grab, especie, especies, dev):
     """Probabilidades por grabacion. real = -1 si la especie no esta en el modelo."""
-    logits = predecir_trozos(red, mel, trozos, np.arange(len(trozos)), dev, dev == "cuda")
+    logits = predecir_trozos(red, mel, trozos, np.arange(len(trozos)), dev, False)  # fp32: fp16 se desborda en B2
     y = np.array([especies.index(x) if x in especies else -1 for x in especie])
     return por_grabacion(logits.softmax(1).numpy(), grab, y)
 
