@@ -4,6 +4,9 @@
 
 BACKPROP Hackathon 2026 · Reto AI for Science · 19 de diciembre de 2026
 
+- **Pruébalo:** https://quiencanta.davidbajonero.com
+- **Modelos en Hugging Face:** https://huggingface.co/RicardoDRBC/quien-canta
+
 Colombia es el país con más especies de aves del mundo, y muchas se oyen antes de verse. Este modelo oye un audio y dice qué ave canta. Si no está seguro, responde "no la conozco".
 
 La pregunta que nos hicimos no fue solo cuánto acierta. Fue **cuánto aguanta cuando sale del laboratorio**: con ruido de fondo, con celulares de otras personas y con aves que nunca oyó.
