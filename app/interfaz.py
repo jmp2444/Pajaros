@@ -6,6 +6,7 @@ os.environ.setdefault("GRADIO_ANALYTICS_ENABLED", "False")
 import gradio as gr  # noqa: E402
 
 import acciones  # noqa: E402
+import resultados  # noqa: E402
 import tarjetas  # noqa: E402
 
 NOTA_EJEMPLOS = "Ejemplos escogidos para mostrar cada caso. El acierto real está en Resultados."
@@ -45,7 +46,19 @@ def construir(estado: acciones.Estado) -> gr.Blocks:
                         tarjeta_foto = gr.HTML(tarjetas.tarjeta_vacia("foto"))
                 foto.change(lambda r: acciones.analizar_foto(estado, r), foto, tarjeta_foto)
             with gr.Tab("Resultados"):
-                gr.HTML('<p class="pendiente">pendiente</p>')
+                def leer_resultados():
+                    estado.recargar()
+                    html = resultados.html_resultados(resultados.cargar_resultados(),
+                                                      estado.config["modelo_principal"])
+                    return html, resultados.figuras()
+
+                html_resultados, galeria_datos = leer_resultados()
+                tabla = gr.HTML(html_resultados)
+                galeria = gr.Gallery(galeria_datos, label="Curvas y figuras", columns=3, height="auto",
+                                     object_fit="contain", interactive=False, visible=bool(galeria_datos))
+                recargar = gr.Button("Recargar", size="sm")
+                recargar.click(lambda: (lambda h, g: (h, gr.update(value=g, visible=bool(g))))(*leer_resultados()),
+                               None, [tabla, galeria])
             with gr.Tab("Hackatón"):
                 gr.HTML('<p class="pendiente">Pendiente: aquí va cómo se hizo el proyecto.</p>')
         gr.HTML(tarjetas.pie([estado.sonido, estado.foto]))

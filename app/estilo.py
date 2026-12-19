@@ -94,10 +94,25 @@ CSS = f"""
 .pie .modelos {{ margin: 0; padding-left: 1.1rem; }}
 .pendiente {{ color: {TINTA_SUAVE}; font-size: 1.1rem; padding: 32px 8px; }}
 
+.resultados section {{ margin-bottom: 28px; }}
+.resultados h2 {{ font-family: {", ".join(SERIF)}; font-size: 1.7rem; margin: 0 0 14px; }}
+.resultados h3 {{ font-size: 1rem; color: {TINTA_SUAVE}; margin: 0 0 6px; font-weight: 600; }}
+.pruebas {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }}
+.prueba {{ background: {PAPEL_2}; border: 1px solid {LINEA}; border-radius: 14px; padding: 18px 20px; }}
+.prueba .valor {{ font-family: {", ".join(SERIF)}; font-size: 56px; line-height: 1.05; font-weight: 700; color: {VERDE}; }}
+.prueba .valor.pendiente {{ font-size: 1.5rem; padding: 14px 0; color: {TINTA_SUAVE}; font-weight: 400; }}
+.prueba .ic {{ color: {TINTA_SUAVE}; font-size: 1.1rem; min-height: 1.4em; }}
+.prueba small {{ display: block; color: {TINTA_SUAVE}; margin-bottom: 8px; }}
+.nlc {{ margin: 14px 2px 0; font-size: 1.1rem; }}
+.corridas table {{ width: 100%; border-collapse: collapse; font-size: 1.05rem; }}
+.corridas th, .corridas td {{ text-align: left; padding: 8px 10px; border-bottom: 1px solid {LINEA}; }}
+.corridas th {{ color: {TINTA_SUAVE}; font-weight: 600; }}
+
 @media (max-width: 700px) {{
   .encabezado h1 {{ font-size: 2rem; }}
   .principal {{ grid-template-columns: 1fr; }}
   .porcentaje {{ font-size: 56px; }}
   .tarjeta {{ padding: 16px; }}
+  .pruebas {{ grid-template-columns: 1fr; }}
 }}
 """
