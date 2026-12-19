@@ -13,10 +13,12 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 EVAL = RAIZ / "runs" / "evaluacion"
 DESCRIPCION = {
-    "R1-ajuste-ruido": "EfficientNet-B0, ajuste fino con ruido de ciudad",
-    "R2-desde-cero": "EfficientNet-B0 desde cero, con ruido de ciudad",
-    "R3-sin-ruido": "EfficientNet-B0, ajuste fino sin ruido de ciudad",
+    "R1-ajuste-ruido": "EfficientNet-B0, ajuste fino con ruido de fondo",
+    "R2-desde-cero": "EfficientNet-B0 desde cero, con ruido de fondo",
+    "R3-sin-ruido": "EfficientNet-B0, ajuste fino sin ruido de fondo",
     "R4-cnn-camilo": "CNN pequeña de Camilo, desde cero",
+    "R5-b2": "EfficientNet-B2, ajuste fino con ruido de fondo",
+    "R6-b0-mas-datos": "EfficientNet-B0, ruido de fondo y el doble de audios (el elegido)",
 }
 PARTES = {"validacion": "valida", "examen": "examen", "calle": "calle"}
 

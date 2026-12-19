@@ -1,0 +1,34 @@
+{
+  "nombre": "R6-b0-mas-datos",
+  "predicciones": "runs\\evaluacion\\calle\\R6-b0-mas-datos\\predicciones.csv",
+  "grabaciones": 269,
+  "autores": 76,
+  "aves": 20,
+  "top1": 0.6208,
+  "top1_ic_grabaciones": [
+    0.5651,
+    0.6729
+  ],
+  "top1_ic_autores": [
+    0.5667,
+    0.6952
+  ],
+  "top3": 0.8178,
+  "top3_ic_grabaciones": [
+    0.7732,
+    0.8625
+  ],
+  "top3_ic_autores": [
+    0.7733,
+    0.8633
+  ],
+  "f1": 0.5723,
+  "f1_ic_grabaciones": [
+    0.4967,
+    0.661
+  ],
+  "f1_ic_autores": [
+    0.4994,
+    0.6907
+  ]
+}

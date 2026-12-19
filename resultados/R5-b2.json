@@ -1,0 +1,46 @@
+{
+  "modelo": "R5-b2",
+  "tipo": "sonido",
+  "descripcion": "EfficientNet-B2, ajuste fino con ruido de fondo",
+  "pruebas": {
+    "validacion": {
+      "top1": 0.791,
+      "top3": 0.8975,
+      "f1_macro": 0.7688,
+      "ic95_top1": [
+        0.7418,
+        0.8402
+      ],
+      "n": 244
+    },
+    "examen": {
+      "top1": 0.7678,
+      "top3": 0.8689,
+      "f1_macro": 0.7191,
+      "ic95_top1": [
+        0.7154,
+        0.8165
+      ],
+      "n": 267
+    },
+    "calle": {
+      "top1": 0.5838,
+      "top3": 0.7919,
+      "f1_macro": 0.4971,
+      "ic95_top1": [
+        0.5392,
+        0.6701
+      ],
+      "n": 394
+    }
+  },
+  "no_la_conozco": {
+    "umbral": 0.2714,
+    "rechaza_desconocidas": 0.4222,
+    "n": 90
+  },
+  "figuras": [
+    "runs/R5-b2/curvas.png",
+    "runs/evaluacion/calle/R5-b2/confusion.png"
+  ]
+}

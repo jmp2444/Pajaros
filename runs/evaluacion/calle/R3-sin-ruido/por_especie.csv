@@ -1,0 +1,21 @@
+especie,n,aciertos,f1,la_confunde_con
+Spinus spinescens,2,0,0.0,Spinus psaltria
+Orochelidon murina,1,1,0.118,
+Molothrus bonariensis,7,1,0.167,Columba livia
+Thraupis episcopus,6,1,0.25,Colibri coruscans
+Cistothorus apolinari,1,1,0.286,
+Diglossa humeralis,3,1,0.333,Columba livia
+Diglossa sittoides,2,1,0.4,Colibri coruscans
+Piranga rubra,4,1,0.4,Columba livia
+Turdus fuscater,23,8,0.4,Columba livia
+Mimus gilvus,35,10,0.417,Icterus chrysater
+Spinus psaltria,8,3,0.429,Columba livia
+Elaenia frantzii,8,4,0.533,Colibri coruscans
+Troglodytes aedon,59,23,0.535,sin_ave
+Synallaxis subpudica,10,5,0.556,sin_ave
+Icterus chrysater,67,38,0.633,Columba livia
+Zonotrichia capensis,62,30,0.645,sin_ave
+Colibri coruscans,42,30,0.674,Orochelidon murina
+Tyrannus melancholicus,12,8,0.762,Cistothorus apolinari
+Rallus semiplumbeus,14,12,0.774,Orochelidon murina
+Vanellus chilensis,28,20,0.8,sin_ave

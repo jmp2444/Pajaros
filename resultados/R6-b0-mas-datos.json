@@ -1,0 +1,57 @@
+{
+  "modelo": "R6-b0-mas-datos",
+  "tipo": "sonido",
+  "descripcion": "EfficientNet-B0, ruido de fondo y el doble de audios (el elegido)",
+  "pruebas": {
+    "validacion": {
+      "top1": 0.8279,
+      "top3": 0.9098,
+      "f1_macro": 0.7981,
+      "ic95_top1": [
+        0.7787,
+        0.873
+      ],
+      "n": 244
+    },
+    "examen": {
+      "top1": 0.7865,
+      "top3": 0.8951,
+      "f1_macro": 0.7575,
+      "ic95_top1": [
+        0.7378,
+        0.8352
+      ],
+      "n": 267
+    },
+    "calle": {
+      "top1": 0.6497,
+      "top3": 0.835,
+      "f1_macro": 0.5646,
+      "ic95_top1": [
+        0.5845,
+        0.6974
+      ],
+      "n": 394
+    },
+    "calle_tope5": {
+      "top1": 0.6208,
+      "top3": 0.8178,
+      "f1_macro": 0.5723,
+      "ic95_top1": [
+        0.5667,
+        0.6952
+      ],
+      "n": 269
+    }
+  },
+  "no_la_conozco": {
+    "umbral": 0.2734,
+    "rechaza_desconocidas": 0.4667,
+    "n": 90,
+    "calle": "evaluacion/rechazo_calle/R6-b0-mas-datos/resumen.md"
+  },
+  "figuras": [
+    "runs/R6-b0-mas-datos/curvas.png",
+    "runs/evaluacion/calle/R6-b0-mas-datos/confusion.png"
+  ]
+}

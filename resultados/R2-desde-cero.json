@@ -1,7 +1,7 @@
 {
   "modelo": "R2-desde-cero",
   "tipo": "sonido",
-  "descripcion": "EfficientNet-B0 desde cero, con ruido de ciudad",
+  "descripcion": "EfficientNet-B0 desde cero, con ruido de fondo",
   "pruebas": {
     "validacion": {
       "top1": 0.7664,
@@ -14,27 +14,33 @@
       "n": 244
     },
     "examen": {
-      "top1": null,
-      "top3": null,
-      "f1_macro": null,
-      "ic95_top1": null,
-      "n": null
+      "top1": 0.6554,
+      "top3": 0.8202,
+      "f1_macro": 0.5974,
+      "ic95_top1": [
+        0.5993,
+        0.7116
+      ],
+      "n": 267
     },
     "calle": {
-      "top1": null,
-      "top3": null,
-      "f1_macro": null,
-      "ic95_top1": null,
-      "n": null
+      "top1": 0.5051,
+      "top3": 0.7005,
+      "f1_macro": 0.4475,
+      "ic95_top1": [
+        0.45,
+        0.5796
+      ],
+      "n": 394
     }
   },
   "no_la_conozco": {
-    "umbral": 0.2418,
-    "rechaza_desconocidas": null,
-    "n": null
+    "umbral": 0.242,
+    "rechaza_desconocidas": 0.4444,
+    "n": 90
   },
   "figuras": [
     "runs/R2-desde-cero/curvas.png",
-    "runs/evaluacion/valida/R2-desde-cero/confusion.png"
+    "runs/evaluacion/calle/R2-desde-cero/confusion.png"
   ]
 }

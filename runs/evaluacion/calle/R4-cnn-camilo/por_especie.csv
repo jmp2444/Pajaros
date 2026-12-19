@@ -1,0 +1,21 @@
+especie,n,aciertos,f1,la_confunde_con
+Cistothorus apolinari,1,0,0.0,sin_ave
+Diglossa humeralis,3,0,0.0,Columba livia
+Diglossa sittoides,2,0,0.0,Columba livia
+Mimus gilvus,35,0,0.0,Columba livia
+Molothrus bonariensis,7,0,0.0,Columba livia
+Piranga rubra,4,0,0.0,Cistothorus apolinari
+Spinus psaltria,8,0,0.0,Columba livia
+Spinus spinescens,2,0,0.0,Cistothorus apolinari
+Thraupis episcopus,6,0,0.0,Columba livia
+Troglodytes aedon,59,0,0.0,Columba livia
+Turdus fuscater,23,0,0.0,Columba livia
+Icterus chrysater,67,2,0.052,Columba livia
+Orochelidon murina,1,1,0.105,
+Elaenia frantzii,8,1,0.111,Columba livia
+Rallus semiplumbeus,14,1,0.133,Columba livia
+Zonotrichia capensis,62,6,0.158,Columba livia
+Colibri coruscans,42,8,0.262,Columba livia
+Synallaxis subpudica,10,2,0.286,Cistothorus apolinari
+Tyrannus melancholicus,12,3,0.3,Columba livia
+Vanellus chilensis,28,16,0.711,Columba livia

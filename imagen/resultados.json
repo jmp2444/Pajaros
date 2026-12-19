@@ -1,0 +1,43 @@
+{
+  "modelo": "fotos-efficientnet-b0",
+  "tipo": "foto",
+  "descripcion": "EfficientNet-B0 ajustada completa, 23 aves, reparto por fotógrafo",
+  "pruebas": {
+    "validacion": {
+      "top1": 0.7703081232492998,
+      "top3": 0.8935574229691877,
+      "f1_macro": 0.7679204323261628,
+      "ic95_top1": [
+        0.7039,
+        0.8142
+      ],
+      "n": 357
+    },
+    "examen": {
+      "top1": 0.7029914529914529,
+      "top3": 0.8589743589743589,
+      "f1_macro": 0.6917873699912306,
+      "ic95_top1": [
+        0.6792,
+        0.8522
+      ],
+      "n": 468
+    },
+    "calle": {
+      "top1": null,
+      "top3": null,
+      "f1_macro": null,
+      "ic95_top1": null,
+      "n": null
+    }
+  },
+  "no_la_conozco": {
+    "umbral": 0.2895,
+    "rechaza_desconocidas": 0.4388888888888889,
+    "n": 360
+  },
+  "figuras": [
+    "imagen/curvas.png",
+    "imagen/confusion.png"
+  ]
+}

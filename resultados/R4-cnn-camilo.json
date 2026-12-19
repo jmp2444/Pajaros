@@ -4,37 +4,43 @@
   "descripcion": "CNN pequeña de Camilo, desde cero",
   "pruebas": {
     "validacion": {
-      "top1": 0.2869,
+      "top1": 0.2828,
       "top3": 0.4754,
-      "f1_macro": 0.233,
+      "f1_macro": 0.2235,
       "ic95_top1": [
-        0.2336,
-        0.3443
+        0.2335,
+        0.3402
       ],
       "n": 244
     },
     "examen": {
-      "top1": null,
-      "top3": null,
-      "f1_macro": null,
-      "ic95_top1": null,
-      "n": null
+      "top1": 0.2547,
+      "top3": 0.4382,
+      "f1_macro": 0.2277,
+      "ic95_top1": [
+        0.2022,
+        0.3071
+      ],
+      "n": 267
     },
     "calle": {
-      "top1": null,
-      "top3": null,
-      "f1_macro": null,
-      "ic95_top1": null,
-      "n": null
+      "top1": 0.1015,
+      "top3": 0.1954,
+      "f1_macro": 0.1059,
+      "ic95_top1": [
+        0.0647,
+        0.1869
+      ],
+      "n": 394
     }
   },
   "no_la_conozco": {
     "umbral": 0.0873,
-    "rechaza_desconocidas": null,
-    "n": null
+    "rechaza_desconocidas": 0.1667,
+    "n": 90
   },
   "figuras": [
     "runs/R4-cnn-camilo/curvas.png",
-    "runs/evaluacion/valida/R4-cnn-camilo/confusion.png"
+    "runs/evaluacion/calle/R4-cnn-camilo/confusion.png"
   ]
 }

@@ -1,11 +1,11 @@
 {
   "modelo": "R1-ajuste-ruido",
   "tipo": "sonido",
-  "descripcion": "EfficientNet-B0, ajuste fino con ruido de ciudad",
+  "descripcion": "EfficientNet-B0, ajuste fino con ruido de fondo",
   "pruebas": {
     "validacion": {
       "top1": 0.7828,
-      "top3": 0.9057,
+      "top3": 0.9016,
       "f1_macro": 0.7447,
       "ic95_top1": [
         0.7295,
@@ -14,27 +14,33 @@
       "n": 244
     },
     "examen": {
-      "top1": null,
-      "top3": null,
-      "f1_macro": null,
-      "ic95_top1": null,
-      "n": null
+      "top1": 0.7566,
+      "top3": 0.8989,
+      "f1_macro": 0.7331,
+      "ic95_top1": [
+        0.7041,
+        0.8052
+      ],
+      "n": 267
     },
     "calle": {
-      "top1": null,
-      "top3": null,
-      "f1_macro": null,
-      "ic95_top1": null,
-      "n": null
+      "top1": 0.5812,
+      "top3": 0.7563,
+      "f1_macro": 0.4821,
+      "ic95_top1": [
+        0.5107,
+        0.6448
+      ],
+      "n": 394
     }
   },
   "no_la_conozco": {
-    "umbral": 0.2546,
-    "rechaza_desconocidas": null,
-    "n": null
+    "umbral": 0.2551,
+    "rechaza_desconocidas": 0.4111,
+    "n": 90
   },
   "figuras": [
     "runs/R1-ajuste-ruido/curvas.png",
-    "runs/evaluacion/valida/R1-ajuste-ruido/confusion.png"
+    "runs/evaluacion/calle/R1-ajuste-ruido/confusion.png"
   ]
 }

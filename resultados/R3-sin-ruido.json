@@ -1,7 +1,7 @@
 {
   "modelo": "R3-sin-ruido",
   "tipo": "sonido",
-  "descripcion": "EfficientNet-B0, ajuste fino sin ruido de ciudad",
+  "descripcion": "EfficientNet-B0, ajuste fino sin ruido de fondo",
   "pruebas": {
     "validacion": {
       "top1": 0.7541,
@@ -14,27 +14,33 @@
       "n": 244
     },
     "examen": {
-      "top1": null,
-      "top3": null,
-      "f1_macro": null,
-      "ic95_top1": null,
-      "n": null
+      "top1": 0.6742,
+      "top3": 0.8652,
+      "f1_macro": 0.6381,
+      "ic95_top1": [
+        0.6141,
+        0.7267
+      ],
+      "n": 267
     },
     "calle": {
-      "top1": null,
-      "top3": null,
-      "f1_macro": null,
-      "ic95_top1": null,
-      "n": null
+      "top1": 0.5025,
+      "top3": 0.7157,
+      "f1_macro": 0.4556,
+      "ic95_top1": [
+        0.4579,
+        0.6102
+      ],
+      "n": 394
     }
   },
   "no_la_conozco": {
-    "umbral": 0.2172,
-    "rechaza_desconocidas": null,
-    "n": null
+    "umbral": 0.217,
+    "rechaza_desconocidas": 0.5111,
+    "n": 90
   },
   "figuras": [
     "runs/R3-sin-ruido/curvas.png",
-    "runs/evaluacion/valida/R3-sin-ruido/confusion.png"
+    "runs/evaluacion/calle/R3-sin-ruido/confusion.png"
   ]
 }
