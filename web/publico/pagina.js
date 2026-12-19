@@ -221,7 +221,10 @@ try {
   $("cantos").querySelector(".fila").append(...d.cantos.map((c, i) => {
     const b = el("button", { type: "button", textContent: `Canto ${i + 1}` });
     b.setAttribute("aria-pressed", "false");
-    b.onclick = async () => { marcar(b); const r = await fetch(c.archivo); oir(await r.arrayBuffer(), "audio/mpeg"); };
+    b.onclick = async () => { marcar(b); const r = await fetch(c.archivo); oir(await r.arrayBuffer(), "audio/mpeg", () => {
+      vacia("¿Cuál crees que es?");                      // unos segundos para adivinar antes de la respuesta
+      return new Promise(s => setTimeout(s, 4000));
+    }); };
     return b;
   }));
   grafica(d.ruido); cifras(d.resultados, d); aves(d);
