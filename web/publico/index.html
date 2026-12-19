@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>¿Quién canta? Aves de Bogotá por su canto</title>
+<meta name="description" content="Un modelo que reconoce 23 aves de Bogotá por su canto. Se entrenó en un día y corre en tu navegador.">
+<meta property="og:title" content="¿Quién canta?">
+<meta property="og:description" content="Pon un canto y descubre qué ave de Bogotá es.">
+<meta property="og:image" content="https://quiencanta.davidbajonero.com/fotos/Rallus_semiplumbeus.jpg">
+<meta name="theme-color" content="#14110F">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231F4D3A'/%3E%3Cpath d='M7 18v-4m5 8V10m5 15V7m5 13v-8' stroke='%23F6F1E7' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="noche">
+  <div class="marco">
+    <p class="sitio">Bogotá, 19 de diciembre de 2026</p>
+    <h1>¿Quién canta?</h1>
+    <p class="bajada">Pon un canto y este modelo te dice cuál de 23 aves de Bogotá es. Lo entrenamos en un día y corre en tu navegador.</p>
+
+    <div class="escucha" id="escucha">
+      <div class="lienzo">
+        <canvas id="espectro" width="1252" height="384" role="img" aria-label="Espectrograma del canto"></canvas>
+        <div class="aguja" id="aguja" hidden></div>
+        <p class="aviso" id="aviso" role="status">Preparando el modelo…</p>
+      </div>
+      <div class="ejes" aria-hidden="true"><span>grave abajo, agudo arriba</span><span>5 segundos</span></div>
+    </div>
+
+    <div class="controles">
+      <fieldset id="cantos" disabled><legend>Adivina primero. Después, pregúntale al modelo.</legend><div class="fila"></div></fieldset>
+      <div class="propio">
+        <button id="grabar" class="principal" disabled>Grabar 8 segundos</button>
+        <label class="boton" id="subir" aria-disabled="true">Subir un audio<input type="file" id="archivo" accept="audio/*,.mp3,.wav,.m4a,.ogg" disabled></label>
+        <p>Tu audio no sale de este dispositivo.</p>
+      </div>
+    </div>
+    <audio id="audio" controls hidden></audio>
+  </div>
+</header>
+
+<main>
+  <section class="marco respuesta" id="respuesta" aria-live="polite" hidden></section>
+
+  <section class="marco porfoto">
+    <div>
+      <h2>¿La viste pero no cantó?</h2>
+      <p class="corta">Otro modelo, también entrenado por nosotros, la busca por foto. Que el ave salga grande y centrada.</p>
+      <label class="boton oscuro" id="subirFoto" aria-disabled="true"><span>Tomar o subir una foto</span><input type="file" id="foto" accept="image/*" disabled></label>
+      <p class="nota" id="notaFoto" role="status">Tu foto tampoco sale de este dispositivo.</p>
+    </div>
+    <div id="respuestaFoto" aria-live="polite"></div>
+  </section>
+
+  <section class="marco hallazgo">
+    <div>
+      <h2>En silencio parecen iguales. Con ruido, no.</h2>
+      <p>Entrenamos dos modelos: uno oyó los cantos mezclados con ruido de fondo, el otro no. Después les subimos el ruido a los dos, con audios que nunca habían oído.</p>
+      <p class="nota" id="notaRuido"></p>
+    </div>
+    <figure id="grafica"></figure>
+  </section>
+
+  <section class="marco cifras" id="cifras"></section>
+
+  <section class="marco">
+    <h2>Las 23 aves</h2>
+    <p class="corta">Si canta otra, el modelo puede responder «no la conozco».</p>
+    <ul class="aves" id="aves"></ul>
+  </section>
+
+  <section class="marco como">
+    <h2>Cómo aprendió</h2>
+    <div class="pasos">
+      <p>Cada canto se corta en trozos de 5 segundos y se convierte en una imagen del sonido, como la que ves arriba.</p>
+      <p>Una red neuronal mira la imagen, dice qué ave cree que es y mide su error. Con cada error corrige sus pesos.</p>
+      <p>La prueba usa grabaciones de personas que el modelo nunca oyó. Así no puede acertar por reconocer el micrófono.</p>
+    </div>
+    <h3>Lo que todavía no hace</h3>
+    <p class="corta">Da una sola respuesta por audio, aunque canten varias aves. Puede equivocarse, sobre todo con aves de las que hay pocas grabaciones. No lo uses como única prueba para reportar una especie.</p>
+  </section>
+</main>
+
+<footer class="noche">
+  <div class="marco">
+    <p class="equipo">David Bajonero, Luis Ángel, Juan Manuel Triviño y Camilo Márquez</p>
+    <p>BACKPROP Hackathon 2026, reto AI for Science. <a href="https://github.com/jmp2444/Pajaros">Código y métodos en GitHub</a></p>
+    <details><summary>Créditos de cantos y fotos</summary><div id="creditos"></div></details>
+    <p class="nota">Proyecto académico, sin fines comerciales.</p>
+  </div>
+</footer>
+<script src="ort/ort.wasm.min.js"></script>
+<script type="module" src="pagina.js"></script>
+</body>
+</html>

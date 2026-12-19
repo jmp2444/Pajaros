@@ -21,3 +21,11 @@ runs/**/*.pt
 # Pruebas cortas
 runs/humo*/
 data50/
+
+# Pagina publica: lo pesado se genera con web/construir.py
+web/package/
+web/*.tgz
+web/publico/ort/
+web/publico/*.onnx
+web/.wrangler/
+!web/publico/cantos/*.mp3
