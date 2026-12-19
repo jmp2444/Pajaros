@@ -6,6 +6,7 @@ os.environ.setdefault("GRADIO_ANALYTICS_ENABLED", "False")
 import gradio as gr  # noqa: E402
 
 import acciones  # noqa: E402
+import hackaton  # noqa: E402
 import resultados  # noqa: E402
 import tarjetas  # noqa: E402
 
@@ -60,6 +61,14 @@ def construir(estado: acciones.Estado) -> gr.Blocks:
                 recargar.click(lambda: (lambda h, g: (h, gr.update(value=g, visible=bool(g))))(*leer_resultados()),
                                None, [tabla, galeria])
             with gr.Tab("Hackatón"):
-                gr.HTML('<p class="pendiente">Pendiente: aquí va cómo se hizo el proyecto.</p>')
+                texto = gr.Markdown(hackaton.leer_hackaton(), elem_id="hackaton")
+                aves = gr.HTML(hackaton.cuadricula_aves(estado.fotos))
+                releer = gr.Button("Recargar", size="sm")
+
+                def leer_hackaton():
+                    estado.recargar()
+                    return hackaton.leer_hackaton(), hackaton.cuadricula_aves(estado.fotos)
+
+                releer.click(leer_hackaton, None, [texto, aves])
         gr.HTML(tarjetas.pie([estado.sonido, estado.foto]))
     return demo

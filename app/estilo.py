@@ -94,6 +94,17 @@ CSS = f"""
 .pie .modelos {{ margin: 0; padding-left: 1.1rem; }}
 .pendiente {{ color: {TINTA_SUAVE}; font-size: 1.1rem; padding: 32px 8px; }}
 
+.cuadricula h2, #hackaton h2 {{ font-family: {", ".join(SERIF)}; font-size: 1.7rem; margin: 26px 0 8px; }}
+#hackaton p, #hackaton li {{ font-size: 1.1rem; line-height: 1.55; }}
+#hackaton em {{ color: {TINTA_SUAVE}; }}
+#hackaton img {{ max-width: 100%; border-radius: 10px; }}
+.cuadricula .zona h3 {{ font-size: 1rem; color: {TINTA_SUAVE}; margin: 18px 0 8px; font-weight: 600; }}
+.aves {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }}
+.ave {{ margin: 0; }}
+.ave img {{ width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; display: block; }}
+.ave figcaption {{ display: grid; margin-top: 4px; font-size: 0.95rem; }}
+.ave figcaption i {{ color: {TINTA_SUAVE}; font-size: 0.85rem; }}
+
 .resultados section {{ margin-bottom: 28px; }}
 .resultados h2 {{ font-family: {", ".join(SERIF)}; font-size: 1.7rem; margin: 0 0 14px; }}
 .resultados h3 {{ font-size: 1rem; color: {TINTA_SUAVE}; margin: 0 0 6px; font-weight: 600; }}
