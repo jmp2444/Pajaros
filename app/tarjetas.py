@@ -4,6 +4,7 @@ Todo texto que viene de archivos pasa por html.escape. Los estilos viven en esti
 (las clases CSS de aquí son su contrato).
 """
 import math
+import re
 from html import escape
 from urllib.parse import quote
 
@@ -12,8 +13,8 @@ PREFIJO_ARCHIVOS = "/gradio_api/file="
 
 CATEGORIAS = {"VU": "vulnerable (VU)", "EN": "en peligro (EN)", "CR": "en peligro crítico (CR)"}
 CONTACTOS = (
-    ("318 712 5560", "tel:3187125560", " (también WhatsApp)"),
-    ("318 827 7733", "tel:3188277733", " (también WhatsApp)"),
+    ("318 712 5560", "tel:3187125560", ""),
+    ("318 827 7733", "tel:3188277733", " (ambos también por WhatsApp)"),
     ("601 377 8854", "tel:6013778854", ""),
     ("fauna@ambientebogota.gov.co", "mailto:fauna@ambientebogota.gov.co", ""),
 )
@@ -30,6 +31,18 @@ def porcentaje(p: float) -> str:
     if p < 0.005:
         return "<1 %"
     return f"{math.floor(p * 100 + 0.5)} %"
+
+
+def autor_limpio(texto: str) -> str:
+    """Deja solo el nombre: quita "(c) " y ", some rights reserved (CC ...)" que trae iNaturalist."""
+    texto = re.sub(r"^\(c\)\s*", "", texto.strip())
+    return re.sub(r",?\s*(some rights reserved|no rights reserved)?\s*\(?(CC[^)]*)?\)?$", "", texto).strip() or texto
+
+
+def licencia_legible(texto: str) -> str:
+    """cc-by-nc -> CC BY-NC, cc0 -> CC0."""
+    u = texto.upper()
+    return u.replace("-", " ", 1) if u.startswith("CC") else texto
 
 
 def _e(texto) -> str:
@@ -56,7 +69,7 @@ def _foto(ficha) -> str:
     if ficha.foto is None:
         return f'<div class="sin-foto"><span>{_e(ficha.comun)}</span></div>'
     f = ficha.foto
-    credito = f"Foto: {_e(f.autor)} · {_e(f.licencia)}"
+    credito = f"Foto: {_e(autor_limpio(f.autor))} · {_e(licencia_legible(f.licencia))}"
     if f.url and _enlace_seguro(f.url):
         credito = f'<a href="{_e(f.url)}">{credito}</a>'
     return (f'<figure class="foto"><img src="{PREFIJO_ARCHIVOS}{quote(str(f.ruta))}" alt="{_e(ficha.comun)}">'

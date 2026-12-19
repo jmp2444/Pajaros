@@ -57,10 +57,10 @@ def test_escapa_html():
 
 
 def test_dato_enlazado_y_credito_de_foto(tmp_path):
-    foto = Foto(tmp_path / "f.jpg", "Ana", "cc-by", "https://inat/1")
+    foto = Foto(tmp_path / "f.jpg", "(c) Ana, some rights reserved (CC BY)", "cc-by", "https://inat/1")
     f = lambda c: Ficha(c, "Mirla", (Dato("Canta", ("https://ebird.org/a",)),), None, False, "por verificar", foto)
     h = tarjeta(decidir(P, .4), f, None, REAL_SONIDO)
-    assert 'href="https://ebird.org/a"' in h and "Foto: Ana · cc-by" in h
+    assert 'href="https://ebird.org/a"' in h and "Foto: Ana · CC BY" in h
 
 
 def test_sin_foto_muestra_recuadro():

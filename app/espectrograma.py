@@ -24,7 +24,7 @@ def espectrograma(ruta: str, maximo: int = 6) -> np.ndarray:
     imagen = torch.cat(list(m), dim=1).numpy()                       # (128, trozos * 313)
     ancho = m.shape[2]
 
-    fig = Figure(figsize=(10, 2.6), dpi=100, facecolor=NOCHE)
+    fig = Figure(figsize=(10, 1.8), dpi=100, facecolor=NOCHE)
     FigureCanvasAgg(fig)
     ax = fig.add_axes([0, 0, 1, 1])
     ax.imshow(imagen, origin="lower", aspect="auto", cmap="magma", interpolation="nearest")

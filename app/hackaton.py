@@ -7,7 +7,7 @@ from urllib.parse import quote
 
 import config
 from especies import ZONAS, nombre_comun
-from tarjetas import PREFIJO_ARCHIVOS
+from tarjetas import PREFIJO_ARCHIVOS, autor_limpio, licencia_legible
 
 AYUDA = "> Ayuda:"
 SIN_ARCHIVO = "Pendiente: aquí va cómo se hizo el proyecto."
@@ -47,16 +47,21 @@ def leer_hackaton(ruta: Path = config.HACKATON_MD) -> str:
 
 def cuadricula_aves(fotos: dict) -> str:
     """Las 23 aves por zona, con foto y crédito, nombre común y nombre científico."""
-    bloques = []
+    bloques, creditos = [], []
     for zona, aves in ZONAS.items():
         celdas = []
         for c in aves:
             f = fotos.get(c)
             nombre = escape(nombre_comun(c))
             if f:
+                autor = f"{escape(autor_limpio(f.autor))} · {escape(licencia_legible(f.licencia))}"
+                enlace = f'<a href="{escape(f.url, quote=True)}">{autor}</a>' if f.url.startswith("http") else autor
+                creditos.append(f"<li><b>{nombre}</b>: {enlace}</li>")
                 imagen = (f'<img src="{PREFIJO_ARCHIVOS}{quote(str(f.ruta))}" alt="{nombre}" loading="lazy">')
             else:
                 imagen = f'<div class="sin-foto"><span>{nombre}</span></div>'
             celdas.append(f'<figure class="ave">{imagen}<figcaption><b>{nombre}</b><i>{escape(c)}</i></figcaption></figure>')
         bloques.append(f'<section class="zona"><h3>{escape(zona)}</h3><div class="aves">{"".join(celdas)}</div></section>')
-    return f'<div class="cuadricula"><h2>Las 23 aves</h2>{"".join(bloques)}</div>'
+    detalle = (f'<details class="creditos"><summary>Créditos de las fotos</summary><ul>{"".join(creditos)}</ul></details>'
+               if creditos else "")
+    return f'<div class="cuadricula"><h2>Las 23 aves</h2>{"".join(bloques)}{detalle}</div>'

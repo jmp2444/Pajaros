@@ -44,7 +44,7 @@ def tema() -> gr.themes.Base:
 CSS = f"""
 .gradio-container {{ max-width: 1240px !important; margin: 0 auto; }}
 .encabezado {{ padding: 8px 4px 4px; }}
-.encabezado h1 {{ font-family: {", ".join(SERIF)}; font-size: 2.6rem; line-height: 1.1; margin: 0; color: {TINTA}; }}
+.encabezado h1 {{ font-family: {", ".join(SERIF)}; font-size: 2.3rem; line-height: 1.1; margin: 0; color: {TINTA}; }}
 .encabezado p {{ margin: 4px 0 0; color: {TINTA_SUAVE}; font-size: 1.05rem; }}
 
 .tarjeta {{ background: {PAPEL_2}; border: 1px solid {LINEA}; border-radius: 14px; padding: 24px; color: {TINTA}; }}
@@ -81,7 +81,8 @@ CSS = f"""
 
 .alerta {{ background: #F7E4DD; border-left: 6px solid {TERRACOTA}; border-radius: 8px; padding: 14px 18px; margin-bottom: 18px; }}
 .alerta b {{ color: {TERRACOTA}; font-size: 1.15rem; }}
-.alerta p {{ margin: 6px 0 0; }}
+.alerta p {{ margin: 6px 0 0; font-size: 1rem; }}
+.alerta small {{ font-size: 0.95rem; }}
 .alerta a {{ color: {TINTA}; }}
 .aviso-prueba {{ background: {TERRACOTA}; color: #FFFFFF; border-radius: 8px; padding: 10px 16px; margin-bottom: 18px; font-size: 1.1rem; }}
 .aviso-prueba small {{ opacity: 0.85; }}
@@ -103,6 +104,9 @@ CSS = f"""
 .ave {{ margin: 0; }}
 .ave img {{ width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; display: block; }}
 .ave figcaption {{ display: grid; margin-top: 4px; font-size: 0.95rem; }}
+.creditos {{ margin-top: 18px; color: {TINTA_SUAVE}; font-size: 0.9rem; }}
+.creditos summary {{ cursor: pointer; }}
+.creditos ul {{ columns: 2; padding-left: 1.1rem; }}
 .ave figcaption i {{ color: {TINTA_SUAVE}; font-size: 0.85rem; }}
 
 .resultados section {{ margin-bottom: 28px; }}
@@ -115,11 +119,17 @@ CSS = f"""
 .prueba .ic {{ color: {TINTA_SUAVE}; font-size: 1.1rem; min-height: 1.4em; }}
 .prueba small {{ display: block; color: {TINTA_SUAVE}; margin-bottom: 8px; }}
 .nlc {{ margin: 14px 2px 0; font-size: 1.1rem; }}
-.corridas table {{ width: 100%; border-collapse: collapse; font-size: 1.05rem; }}
+.corridas table {{ width: 100%; border-collapse: collapse; font-size: 1.05rem; border: none; }}
+.corridas th, .corridas td {{ border-left: none !important; border-right: none !important; }}
 .corridas th, .corridas td {{ text-align: left; padding: 8px 10px; border-bottom: 1px solid {LINEA}; }}
 .corridas th {{ color: {TINTA_SUAVE}; font-weight: 600; }}
 
 @media (max-width: 700px) {{
+  .row {{ flex-direction: column !important; flex-wrap: nowrap !important; width: 100% !important; }}
+  .column {{ min-width: 0 !important; width: 100% !important; flex: none !important; }}
+  .gradio-container {{ padding-left: 8px !important; padding-right: 8px !important; }}
+  html, body {{ overflow-x: hidden; }}
+  .foto img, .sin-foto {{ aspect-ratio: 16 / 9; }}
   .encabezado h1 {{ font-size: 2rem; }}
   .principal {{ grid-template-columns: 1fr; }}
   .porcentaje {{ font-size: 56px; }}

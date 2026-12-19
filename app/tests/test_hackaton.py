@@ -44,3 +44,11 @@ def test_cuadricula():
     h = cuadricula_aves({})
     assert all(z in h for z in ["Calle", "Barrio y cerros", "Sabana", "Con historia"])
     assert all(nombre_comun(a) in h for a in AVES)
+
+
+def test_creditos_de_las_fotos(tmp_path):
+    from fichas import Foto
+    f = Foto(tmp_path / "a.jpg", "(c) Ana, some rights reserved (CC BY)", "cc-by", "https://inat/1")
+    h = cuadricula_aves({"Turdus fuscater": f})
+    assert "Créditos de las fotos" in h and "Ana" in h and "CC BY" in h and 'href="https://inat/1"' in h
+    assert "some rights reserved" not in h

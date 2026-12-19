@@ -31,9 +31,9 @@ def construir(estado: acciones.Estado) -> gr.Blocks:
                             gr.HTML(f'<p class="nota">{NOTA_EJEMPLOS}</p>')
                             elegido.input(lambda e: por_etiqueta.get(e), elegido, audio)
                     with gr.Column(scale=3):
-                        tarjeta_sonido = gr.HTML(tarjetas.tarjeta_vacia("sonido"))
                         espectro = gr.Image(label="Lo que oyó el modelo", elem_id="espectro",
                                             interactive=False, buttons=[], visible=False)
+                        tarjeta_sonido = gr.HTML(tarjetas.tarjeta_vacia("sonido"))
                 def sonido(ruta):
                     html, imagen = acciones.analizar_sonido(estado, ruta)
                     return html, gr.update(value=imagen, visible=imagen is not None)
