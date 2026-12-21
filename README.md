@@ -2,7 +2,7 @@
 
 # ¿Quién canta?
 
-**Reconocimiento de 23 aves de Bogotá por su canto y por foto, entrenado en un día y en un portátil.**
+**Sistema de clasificación bioacústica y visual de 23 especies de aves de Bogotá, desarrollado y entrenado en una jornada sobre hardware de consumo.**
 
 ![BACKPROP Hackathon 2026](https://img.shields.io/badge/BACKPROP_Hackathon-2026-1f6feb)
 ![Reto](https://img.shields.io/badge/Reto-AI_for_Science-2ea44f)
@@ -18,115 +18,116 @@
 
 ## Resumen
 
-Colombia es el país con más especies de aves del mundo, y muchas se oyen antes de verse. **¿Quién canta?** oye un audio, o mira una foto, y dice cuál de 23 aves de Bogotá es. Si no está seguro, responde **«no la conozco»**.
+Colombia alberga la mayor diversidad de aves del planeta, y una fracción considerable de ellas se detecta antes por su vocalización que por observación directa. **¿Quién canta?** es un sistema de clasificación multimodal que identifica, a partir de una grabación de audio o de una fotografía, a cuál de 23 especies de aves de Bogotá corresponde la muestra. El clasificador acústico incorpora un mecanismo de **rechazo por confianza** (*open-set recognition*): cuando la probabilidad máxima no supera un umbral calibrado, el sistema responde **«no la conozco»** en lugar de forzar una predicción.
 
-La pregunta del proyecto no fue solo cuánto acierta, sino **cuánto aguanta cuando sale del laboratorio**: con ruido de fondo, con celulares de otras personas y con aves que nunca oyó.
+El objetivo del proyecto no se limita a maximizar la exactitud en condiciones controladas, sino a **cuantificar la robustez del modelo ante cambio de dominio**: ruido ambiental, dispositivos de captura heterogéneos (teléfonos móviles de terceros) y especies ausentes del conjunto de entrenamiento.
 
 | | |
 |---|---|
 | **Evento** | BACKPROP Hackathon 2026 · 19 de diciembre de 2026 |
 | **Reto** | AI for Science |
-| **Especies** | 23 aves de Bogotá (+ clase «sin ave») · ver [`especies.csv`](especies.csv) |
-| **Datos** | 3.441 cantos de Xeno-canto · 394 audios de la calle (iNaturalist) · 2.968 fotos (iNaturalist) |
-| **Modelos** | EfficientNet-B0 para sonido (espectrogramas mel) y para fotos |
-| **Demo** | Web: los dos modelos corren en el navegador con ONNX · App local en Gradio |
+| **Clases** | 23 especies de aves de Bogotá (+ clase de fondo «sin ave») · ver [`especies.csv`](especies.csv) |
+| **Datos** | 3.441 grabaciones de Xeno-canto · 394 grabaciones de campo (iNaturalist) · 2.968 fotografías (iNaturalist) |
+| **Arquitectura** | EfficientNet-B0 preentrenada en ImageNet, ajustada por completo (*full fine-tuning*) para espectrogramas mel y para imágenes RGB |
+| **Despliegue** | Inferencia en el navegador mediante ONNX Runtime Web · aplicación local en Gradio |
 
 ## Contenido
 
 - [Resultados principales](#resultados-principales)
-- [Cómo funciona](#cómo-funciona)
-- [Cómo evitamos engañarnos](#cómo-evitamos-engañarnos)
+- [Arquitectura y pipeline](#arquitectura-y-pipeline)
+- [Protocolo de evaluación](#protocolo-de-evaluación)
 - [Demo](#demo)
-- [Reproducir](#reproducir)
+- [Reproducibilidad](#reproducibilidad)
 - [Estructura del repositorio](#estructura-del-repositorio)
 - [Limitaciones y trabajo futuro](#limitaciones-y-trabajo-futuro)
-- [Equipo](#equipo)
+- [Equipo y contribuciones](#equipo-y-contribuciones)
 - [Créditos y reconocimientos](#créditos-y-reconocimientos)
 
 ## Resultados principales
 
-> Cifras de sonido por grabación, solo con aves y de personas que el modelo nunca oyó al entrenar. Entre paréntesis, el intervalo de confianza del 95 %.
+> Métricas acústicas agregadas por grabación, restringidas a especies conocidas y calculadas sobre autores no vistos durante el entrenamiento. Entre paréntesis se indica el intervalo de confianza del 95 % estimado por *bootstrap*.
 
-### Modelo de sonido (R6, el elegido)
+### Modelo acústico (R6, configuración seleccionada)
 
-| Prueba | Grabaciones | Acierta a la primera | Entre las 3 primeras | F1 macro |
+| Partición | Grabaciones | Exactitud top-1 | Exactitud top-3 | F1 macro |
 |---|---|---|---|---|
-| Validación, para escoger el modelo | 244 | 82,8 % (77,9 a 87,3) | 91,0 % | 0,798 |
-| **Examen, mirado una sola vez** | 267 | **78,6 %** (73,8 a 83,5) | 89,5 % | 0,757 |
-| **La calle, celulares en Bogotá** | 394 | **65,0 %** (58,5 a 69,7) | 83,5 % | 0,565 |
+| Validación (selección de modelo) | 244 | 82,8 % (77,9 a 87,3) | 91,0 % | 0,798 |
+| **Prueba (evaluación única)** | 267 | **78,6 %** (73,8 a 83,5) | 89,5 % | 0,757 |
+| **Campo: grabaciones móviles en Bogotá** | 394 | **65,0 %** (58,5 a 69,7) | 83,5 % | 0,565 |
 
-Como referencia, BirdNET (Universidad de Cornell) acierta el 83,8 % en los mismos audios de la calle. Aprendió con muchísimos más datos y pudo haber oído algunos de ellos; no es un modelo nuestro.
+Como línea base externa, BirdNET (Cornell Lab of Ornithology) alcanza una exactitud top-1 del 83,8 % sobre el mismo conjunto de campo. Dicho modelo fue entrenado con un volumen de datos varios órdenes de magnitud mayor y no puede descartarse que parte de estas grabaciones forme parte de su conjunto de entrenamiento; se reporta únicamente como referencia.
 
-### Qué aportó cada decisión (examen)
+### Estudio de ablación (partición de prueba)
 
-| Corrida | Descripción | Acierta a la primera | F1 macro |
+| Corrida | Configuración | Exactitud top-1 | F1 macro |
 |---|---|---|---|
-| **R6** | **Fine-tuning, ruido y el doble de audios (el elegido)** | **78,6 %** | **0,757** |
-| R1 | Fine-tuning con ruido | 75,7 % | 0,733 |
-| R3 | Fine-tuning sin ruido | 67,4 % | 0,638 |
-| R2 | Desde cero, con ruido | 65,5 % | 0,597 |
-| R4 | CNN pequeña, desde cero | 25,5 % | 0,228 |
+| **R6** | **Fine-tuning + aumentación con ruido + conjunto de entrenamiento ampliado (seleccionada)** | **78,6 %** | **0,757** |
+| R1 | Fine-tuning + aumentación con ruido | 75,7 % | 0,733 |
+| R3 | Fine-tuning sin aumentación con ruido | 67,4 % | 0,638 |
+| R2 | Entrenamiento desde inicialización aleatoria, con ruido | 65,5 % | 0,597 |
+| R4 | CNN convolucional ligera (3 bloques), desde cero | 25,5 % | 0,228 |
 
-### El hallazgo: entrenar con ruido
+### Hallazgo principal: aumentación con ruido ambiental
 
-R1 y R3 aprendieron con los mismos audios; solo cambia que R1 los oyó mezclados con ruido de fondo. En validación limpia quedan cerca (78,3 % y 75,4 %). **Con el ruido más fuerte que el canto, R1 acierta el 71 % y R3 el 34 %.** En el examen, sin ruido añadido, R1 también gana: 75,7 % contra 67,4 %.
+R1 y R3 comparten datos, arquitectura e hiperparámetros; la única diferencia es que R1 se entrena con mezcla de ruido de fondo a una relación señal-ruido (SNR) aleatoria entre 0 y 20 dB. En validación sin ruido ambos modelos presentan un desempeño cercano (78,3 % y 75,4 %). **Bajo condiciones de SNR negativa (ruido de mayor energía que la vocalización), R1 conserva una exactitud del 71 %, mientras que R3 desciende al 34 %.** En la partición de prueba, sin ruido añadido, R1 también supera a R3: 75,7 % frente a 67,4 %.
 
-<p align="center"><img src="runs/evaluacion/valida/ruido.png" alt="Acierto de cada modelo a medida que sube el ruido" width="640"></p>
+<p align="center"><img src="runs/evaluacion/valida/ruido.png" alt="Exactitud de cada modelo en función del nivel de ruido" width="640"></p>
 
-### «No la conozco»
+### Rechazo de especies desconocidas
 
-Con aves que nunca oyó, el modelo se abstiene en el 46,7 % de las grabaciones de Xeno-canto (90) y en el 61,5 % de las de la calle (143). Es su punto más débil: todavía confunde muchas aves nuevas con alguna de las suyas.
+El umbral de rechazo se fija sobre la distribución de confianza de validación, de modo que acepte el 90 % de las grabaciones de especies conocidas. Con especies no vistas, el modelo se abstiene en el 46,7 % de las grabaciones de Xeno-canto (90) y en el 61,5 % de las de campo (143). Este es el componente con mayor margen de mejora: una proporción significativa de especies desconocidas sigue asignándose con alta confianza a alguna clase conocida.
 
-### Modelo de fotos
+### Modelo visual
 
-EfficientNet-B0 ajustada con 1.783 fotos, la mitad dañadas a propósito (baja resolución, compresión y cambios de luz) para que aguante fotos de celular.
+EfficientNet-B0 ajustada por completo con 1.783 fotografías a 224 × 224 px. La mitad de las imágenes de entrenamiento se degrada de forma sintética (reducción de resolución, compresión JPEG con calidad entre 20 y 70 y alteraciones de iluminación) para aproximar la distribución de fotografías tomadas con teléfonos móviles. Se complementa con `RandomResizedCrop`, volteo horizontal, `ColorJitter`, `RandomErasing`, mixup y *label smoothing* (0,05), con optimizador AdamW (lr = 4·10⁻⁴) y política OneCycle.
 
-| Versión | Examen (468 fotos) | Validación |
+| Versión | Prueba (468 fotografías) | Validación |
 |---|---|---|
-| **Red completa con aumentación de baja calidad** | **70,3 %** (67,9 a 85,2) | 77,0 % |
-| Primera versión, solo la última capa | 60,0 % | — |
+| **Red completa con aumentación de degradación** | **70,3 %** (67,9 a 85,2) | 77,0 % |
+| Primera versión, ajuste exclusivo de la capa de clasificación | 60,0 % | — |
 
-La segunda versión se entrenó después de ver el 60,0 %, pero se escogió solo con validación. Curvas y matriz de confusión en [`imagen/`](imagen/).
+La segunda versión se desarrolló tras observar el 60,0 % de la primera, pero su selección se realizó exclusivamente con la partición de validación. Las curvas de aprendizaje y la matriz de confusión están disponibles en [`imagen/`](imagen/).
 
-### Extra: 50 aves
+### Extensión: 50 especies
 
-Un modelo aparte, que partió del de 23 aves, reconoce 50 y acierta a la primera el 76,2 % (72,8 a 79,8) de 593 grabaciones de validación. No tiene examen y no es el de la demo.
+Un modelo independiente, inicializado a partir de los pesos del clasificador de 23 especies (*transfer learning* con nueva capa de salida), reconoce 50 especies y obtiene una exactitud top-1 del 76,2 % (72,8 a 79,8) sobre 593 grabaciones de validación. Este modelo no ha sido evaluado en la partición de prueba y no se utiliza en la demo.
 
-## Cómo funciona
+## Arquitectura y pipeline
 
 ```
-audio ──► trozos de 5 s ──► espectrograma mel ──► EfficientNet-B0 ──► promedio por grabación ──► ave o «no la conozco»
-foto  ──────────────────────────────────────────► EfficientNet-B0 ──────────────────────────────► ave
+audio ──► segmentos de 5 s ──► espectrograma log-mel ──► EfficientNet-B0 ──► agregación por grabación ──► especie o «no la conozco»
+imagen ─────────────────────────────────────────────────► EfficientNet-B0 ────────────────────────────► especie
 ```
 
-1. El audio se corta en trozos de 5 segundos.
-2. Cada trozo se convierte en un espectrograma mel: una imagen del sonido.
-3. Una EfficientNet, que partió de pesos de ImageNet, se ajustó completa con nuestros audios mezclados con ruido de ciudad (ESC-50).
-4. Se promedian las respuestas de los trozos y sale una sola por grabación. Si la confianza no supera el umbral medido en validación, responde «no la conozco».
+1. **Preprocesamiento.** El audio se remuestrea a 32 kHz en mono y se segmenta en ventanas de 5 s (160.000 muestras).
+2. **Representación.** Cada segmento se transforma en un espectrograma mel de 128 bandas (150–15.000 Hz, `n_fft` = 2048, `hop` = 512), convertido a dB con rango dinámico limitado a 80 dB y normalizado por segmento. El tensor resultante tiene dimensión 1 × 128 × 313.
+3. **Modelo.** EfficientNet-B0 (`timm`) inicializada con pesos de ImageNet y adaptada a un canal de entrada, con *dropout* de 0,3. Se ajusta la red completa durante 15 épocas con AdamW (lr = 5·10⁻⁴, *weight decay* = 10⁻²), política OneCycle, precisión mixta (FP16), entropía cruzada con *label smoothing* (0,05) y muestreo ponderado por clase (∝ 1/√n) para mitigar el desbalance.
+4. **Aumentación.** Desplazamiento circular temporal, mezcla con ruido ambiental de ESC-50 a SNR aleatoria (0–20 dB), mixup (β = 0,4) y SpecAugment (enmascaramiento en frecuencia y en tiempo).
+5. **Inferencia.** Las probabilidades *softmax* de los segmentos se promedian para obtener una única predicción por grabación. Si la confianza máxima no supera el umbral calibrado en validación, la muestra se rechaza como desconocida.
 
-El ciclo de entrenamiento es propio ([`src/entrenar.py`](src/entrenar.py)): loss, backprop, ajuste de pesos y validación en cada época.
+El ciclo de entrenamiento está implementado de forma explícita en [`src/entrenar.py`](src/entrenar.py): propagación hacia adelante, cálculo de la función de pérdida, retropropagación, actualización de parámetros y validación por época, con selección del mejor punto de control exclusivamente por la métrica de validación.
 
-<p align="center"><img src="runs/asi_ve_el_modelo.png" alt="Espectrogramas mel: así ve el modelo cada canto" width="720"></p>
+<p align="center"><img src="runs/asi_ve_el_modelo.png" alt="Espectrogramas mel: representación de entrada del modelo para cada especie" width="720"></p>
 
-## Cómo evitamos engañarnos
+## Protocolo de evaluación
 
-- **Reparto por autor.** Nadie que haya grabado o fotografiado queda a la vez en entrenamiento y en prueba. Si no, el modelo podría reconocer el micrófono o el lugar y no el ave.
-- **El examen se mira una sola vez.** El modelo y el umbral se escogen con validación. [`src/evaluar.py`](src/evaluar.py) no deja repetir el examen.
-- **La calle.** 394 audios grabados en Bogotá por 76 personas en iNaturalist, nunca usados para entrenar.
-- **Aves que nunca oyó.** El «no la conozco» se prueba con especies que no están en el modelo (barranquero, guacharaca colombiana, tucán, entre otras).
-- **Comparaciones.** El mismo modelo desde cero, sin ruido y contra una red pequeña.
-- **Margen de error siempre a la vista.** En la calle el intervalo se sortea por autor, porque una persona aportó casi la mitad de los audios.
+- **Partición agrupada por autor.** Ningún autor (grabador o fotógrafo) aparece simultáneamente en entrenamiento y en evaluación. Esto evita la fuga de información por características del dispositivo, del micrófono o del entorno de captura, que el modelo podría aprender en lugar de la especie.
+- **Evaluación única sobre la partición de prueba.** Tanto el modelo como el umbral de rechazo se seleccionan exclusivamente con validación. [`src/evaluar.py`](src/evaluar.py) impide ejecutar la evaluación final sobre prueba más de una vez.
+- **Conjunto de campo fuera de distribución.** 394 grabaciones realizadas en Bogotá por 76 autores de iNaturalist, nunca utilizadas durante el entrenamiento, que miden la generalización a condiciones reales.
+- **Evaluación de conjunto abierto.** El mecanismo de rechazo se valida con especies ausentes del modelo (barranquero, guacharaca colombiana, tucán, entre otras).
+- **Ablaciones controladas.** Se compara el mismo modelo entrenado desde cero, sin aumentación con ruido y frente a una arquitectura convolucional ligera.
+- **Cuantificación de la incertidumbre.** Todas las métricas se reportan con intervalos de confianza. En el conjunto de campo, el *bootstrap* se realiza por autor, dado que un único contribuyente aporta cerca de la mitad de las grabaciones.
 
 ## Demo
 
-- **Web pública:** [quiencanta.davidbajonero.com](https://quiencanta.davidbajonero.com). Los dos modelos corren en el navegador; ni el audio ni la foto salen del dispositivo.
-- **App local (Gradio):** muestra las tres aves más probables, su foto, datos curiosos con fuente y una alerta si la especie está amenazada (UICN). Ver [`app/LEEME.md`](app/LEEME.md).
+- **Aplicación web pública:** [quiencanta.davidbajonero.com](https://quiencanta.davidbajonero.com). Ambos modelos, exportados a ONNX, se ejecutan íntegramente en el navegador mediante ONNX Runtime Web; ni el audio ni la imagen abandonan el dispositivo del usuario.
+- **Aplicación local (Gradio):** presenta las tres especies más probables con sus probabilidades, una fotografía de referencia, información descriptiva con fuentes citadas y una alerta de estado de conservación según la Lista Roja de la UICN. Ver [`app/LEEME.md`](app/LEEME.md).
 
-## Reproducir
+## Reproducibilidad
 
 ### Entorno
 
-Requiere Python 3.12. Con GPU NVIDIA en Windows, instalar primero PyTorch con CUDA:
+Requiere Python 3.12. En Windows con GPU NVIDIA, se debe instalar primero PyTorch con soporte CUDA:
 
 ```bash
 uv venv --python 3.12 .venv
@@ -136,34 +137,34 @@ uv pip install -r requirements.txt
 
 ### Datos
 
-Los datos no están en el repositorio. Se descargan con su autor y su licencia:
+Los datos no se distribuyen con el repositorio. Los scripts los descargan conservando la autoría y la licencia de cada archivo:
 
 ```bash
-python src/descargar.py                       # primera tanda de cantos, sin clave
+python src/descargar.py                       # primer lote de grabaciones (sin clave de API)
 curl -L -o data/ruido/esc50.zip --create-dirs https://github.com/karolpiczak/ESC-50/archive/refs/heads/master.zip
-python src/descargar.py --max 220 --ampliar   # segunda tanda, solo para entrenar
-python src/datos.py                           # trozos de 5 s y reparto por autor
+python src/descargar.py --max 220 --ampliar   # segundo lote, exclusivo para entrenamiento
+python src/datos.py                           # segmentación en ventanas de 5 s y partición por autor
 ```
 
-### Entrenar y medir
+### Entrenamiento y evaluación
 
 ```bash
 python src/entrenar.py --nombre R6-b0-mas-datos
-python src/evaluar.py                          # validación
-python src/ruido.py                            # curva de ruido
-python src/evaluar.py --parte examen --final   # una sola vez
+python src/evaluar.py                          # validación y calibración del umbral
+python src/ruido.py                            # curva de robustez frente al ruido
+python src/evaluar.py --parte examen --final   # evaluación única sobre la partición de prueba
 ```
 
-### Usar el modelo entrenado (CPU, sin internet)
+### Inferencia con el modelo entrenado (CPU, sin conexión)
 
 ```bash
 python src/predecir.py canto.wav
 python app/app.py
 ```
 
-### Armar la página pública
+### Construcción de la aplicación web
 
-Necesita `npm pack onnxruntime-web` descomprimido en `web/package`:
+Requiere el paquete `onnxruntime-web` (obtenido con `npm pack onnxruntime-web`) descomprimido en `web/package`:
 
 ```bash
 python web/construir.py --corrida R6-b0-mas-datos
@@ -173,53 +174,53 @@ python web/construir.py --corrida R6-b0-mas-datos
 
 | Carpeta | Contenido |
 |---|---|
-| [`src/`](src/) | Descarga, preparación, entrenamiento y evaluación del modelo de sonido |
+| [`src/`](src/) | Adquisición de datos, preprocesamiento, entrenamiento y evaluación del modelo acústico |
 | [`pesos/`](pesos/) | Pesos del modelo final |
-| [`runs/`](runs/) | Configuración, métricas por época, curvas y evaluación de cada corrida |
-| [`imagen/`](imagen/) | Modelo de fotos: entrenamiento, lista con autores y resultados |
-| [`notebooks/`](notebooks/), [`scripts/`](scripts/) | Descarga, reparto y primera versión del modelo de fotos |
-| [`evaluacion/`](evaluacion/) | Prueba de la calle y comparación con BirdNET |
-| [`resultados/`](resultados/) | Resultados por modelo para la app |
-| [`web/`](web/) | Página pública: los dos modelos corren en el navegador |
-| [`app/`](app/) | Demo en Gradio |
-| [`data/`](data/) | Listas de audios con autor, licencia y reparto |
-| [`artes/`](artes/) | Guion de la presentación y QR de la demo |
+| [`runs/`](runs/) | Configuración, métricas por época, curvas de aprendizaje y evaluación de cada corrida |
+| [`imagen/`](imagen/) | Modelo visual: entrenamiento, inventario de imágenes con autoría y resultados |
+| [`notebooks/`](notebooks/), [`scripts/`](scripts/) | Adquisición y partición de imágenes, y primera versión del modelo visual |
+| [`evaluacion/`](evaluacion/) | Evaluación en campo y comparación con BirdNET |
+| [`resultados/`](resultados/) | Resultados por modelo consumidos por la aplicación |
+| [`web/`](web/) | Aplicación web pública con inferencia en el cliente |
+| [`app/`](app/) | Aplicación de demostración en Gradio |
+| [`data/`](data/) | Inventarios de grabaciones con autoría, licencia y partición asignada |
+| [`artes/`](artes/) | Guion de la presentación y código QR de la demo |
 
 ## Limitaciones y trabajo futuro
 
 **Limitaciones**
 
-- Reconoce 23 aves. En Bogotá hay muchas más.
-- Da una respuesta por audio. Si cantan varias aves a la vez, solo dice una.
-- Golondrina, chamicero, los dos picaflores y chisga andina tienen pocos audios, y sus cifras son menos seguras.
-- La prueba de la calle no tiene audios de paloma, petirrojo ni torcaza.
-- El ruido de entrenamiento viene de ESC-50: trae tráfico, pero también lluvia, perros y sonidos de casa.
+- La cobertura taxonómica se restringe a 23 especies, una fracción reducida de la avifauna de Bogotá.
+- El sistema es de etiqueta única por grabación: ante vocalizaciones simultáneas de varias especies, solo reporta una.
+- Golondrina, chamicero, los dos picaflores y chisga andina cuentan con pocas muestras, por lo que sus métricas presentan mayor varianza.
+- El conjunto de campo no contiene grabaciones de paloma, petirrojo ni torcaza.
+- El ruido de aumentación proviene de ESC-50, que incluye tráfico pero también lluvia, ladridos y sonidos domésticos, por lo que no representa de forma exclusiva el paisaje sonoro urbano.
 
 **Trabajo futuro**
 
-- Llevar el modelo de 50 aves a examen y a la demo.
-- Mejorar el «no la conozco».
-- Distinguir varias aves que cantan al mismo tiempo.
-- Analizar grabaciones largas de parques y humedales.
-- Llevar las observaciones confirmadas a eBird, siempre con la aprobación de la persona.
+- Evaluar el modelo de 50 especies sobre la partición de prueba e integrarlo en la demo.
+- Mejorar la detección de especies desconocidas (p. ej., calibración de temperatura, métodos basados en energía o en distancia en el espacio de *embeddings*).
+- Abordar la clasificación multietiqueta para vocalizaciones simultáneas.
+- Procesar grabaciones de larga duración en parques y humedales mediante detección temporal de eventos.
+- Integrar las observaciones confirmadas con eBird, siempre con el consentimiento explícito del usuario.
 
-## Equipo
+## Equipo y contribuciones
 
 <p align="center"><img src="app/hackaton/equipo.jpg" alt="El equipo en la hackatón" width="560"></p>
 
-| Integrante | GitHub | Aporte |
+| Integrante | GitHub | Contribución técnica |
 |---|---|---|
-| **David Bajonero** | [@davidricardobc](https://github.com/davidricardobc) | Modelo de sonido, entrenamientos y página web |
-| **Luis Ángel** | [@onls294](https://github.com/onls294) | Prueba de la calle, comparación con BirdNET y fichas de cada ave con sus fuentes |
-| **Juan Manuel Triviño** | [@jmp2444](https://github.com/jmp2444) | App de la demo y diseño visual |
-| **Juan Camilo Márquez** | [@Camilo-COL](https://github.com/Camilo-COL) | Modelo de fotos: propuso unir sonido e imagen, armó el dataset de fotos y la aumentación con fotos dañadas |
+| **David Bajonero** | [@davidricardobc](https://github.com/davidricardobc) | Diseño e implementación del pipeline acústico: adquisición de datos, extracción de espectrogramas mel, ciclo de entrenamiento, estrategia de aumentación, estudio de ablación y calibración del umbral de rechazo. Exportación de los modelos a ONNX y desarrollo de la aplicación web con inferencia en el navegador. |
+| **Luis Ángel** | [@onls294](https://github.com/onls294) | Construcción del conjunto de evaluación en campo a partir de iNaturalist, evaluación fuera de distribución, comparación con la línea base BirdNET y elaboración de las fichas descriptivas de cada especie con fuentes verificadas. |
+| **Juan Manuel Triviño** | [@jmp2444](https://github.com/jmp2444) | Desarrollo de la aplicación de demostración en Gradio: integración de los modelos, lógica de presentación de resultados y diseño de la interfaz de usuario. |
+| **Juan Camilo Márquez** | [@Camilo-COL](https://github.com/Camilo-COL) | Propuesta del enfoque multimodal (audio e imagen). Construcción del conjunto de imágenes, diseño de la aumentación por degradación sintética y entrenamiento del modelo visual. Autor de la arquitectura CNN ligera utilizada como referencia en la ablación. |
 
 ## Créditos y reconocimientos
 
-- **Cantos:** [Xeno-canto](https://xeno-canto.org). **Audios de la calle y fotos:** [iNaturalist](https://www.inaturalist.org). Los autores y licencias de cada archivo están en [CREDITOS.md](CREDITOS.md).
-- **Ruido de fondo:** [ESC-50](https://github.com/karolpiczak/ESC-50).
-- **Referencia:** [BirdNET](https://birdnet.cornell.edu), Universidad de Cornell.
+- **Grabaciones:** [Xeno-canto](https://xeno-canto.org). **Grabaciones de campo e imágenes:** [iNaturalist](https://www.inaturalist.org). La autoría y la licencia de cada archivo se detallan en [CREDITOS.md](CREDITOS.md).
+- **Ruido ambiental:** [ESC-50](https://github.com/karolpiczak/ESC-50).
+- **Línea base:** [BirdNET](https://birdnet.cornell.edu), Cornell Lab of Ornithology.
 
-**Qué se hizo antes del evento.** La víspera se armó un plan inicial, se instaló el entorno y se hizo un ensayo con audio sintético. Los datos, el código de este repositorio y los entrenamientos son del día del evento.
+**Trabajo previo al evento.** La víspera se elaboró un plan inicial, se configuró el entorno de desarrollo y se realizó una prueba de humo con audio sintético. La adquisición de datos, el código de este repositorio y los entrenamientos se realizaron durante el evento.
 
-Usamos Claude Code como apoyo para programar. Los modelos los entrenamos nosotros.
+Se utilizó Claude Code como herramienta de asistencia a la programación. El diseño experimental y el entrenamiento de los modelos fueron realizados por el equipo.
