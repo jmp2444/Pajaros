@@ -1,7 +1,7 @@
 """El examen no se puede colar en el entrenamiento: por persona, por identidad ni por dia y sitio."""
 import pytest
 
-from bajar_fotos import leer_lista
+from fotos import leer_lista
 from comun import DATOS, leer
 from limpieza import choca, limpiar
 from listar_sonido import parte_de, persona

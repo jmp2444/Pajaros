@@ -4,7 +4,7 @@ Por cada ventana de 5 s guarda los logits de las 11.131 especies, el vector de l
 que no es un ave. Trabaja por lotes de grabaciones: se puede cortar y volver a correr.
 
   .venv-gpu/Scripts/python mundo/escuchar.py --modelo birdnet             en la GPU
-  .venv/Scripts/python     mundo/escuchar.py --modelo birdnet,perch --liviano --al-reves --hilos 5
+  .venv/Scripts/python     mundo/escuchar.py --modelo birdnet,perch --liviano --cpu --al-reves --hilos 5
                            solo los vectores, en la CPU: ayuda empezando por el final de la misma lista
 
 Deja mundo/calculos/<nombre de la lista>/<modelo>/<lote>.npz con: id, ini, logits, vector, no_ave.
@@ -91,10 +91,11 @@ def main():
     ap.add_argument("--compacto", action="store_true")
     ap.add_argument("--valida", action="store_true", help="solo las personas de ajuste que no entrenan")
     ap.add_argument("--destino", default="", help="carpeta dentro de calculos; si no, la de la lista")
-    ap.add_argument("--liviano", action="store_true", help="solo los vectores, en la CPU, con --hilos grabaciones a la vez")
+    ap.add_argument("--liviano", action="store_true", help="solo los vectores, con --hilos grabaciones a la vez: gasta mucha menos memoria")
     ap.add_argument("--al-reves", action="store_true", help="empieza por el final: para ayudarle a otro proceso")
     args = ap.parse_args()
-    modelos, marca = args.modelo.split(","), "c" if args.liviano else ""
+    # cada proceso numera sus lotes por aparte: asi varios pueden repartirse la misma lista
+    modelos, marca = args.modelo.split(","), ("c" if args.cpu else "g") if args.liviano else ""
     numero = {x["nombre_cientifico"]: i for i, x in enumerate(aves())}
     filas = [x for x in leer(args.lista) if (not args.parte or x["parte"] == args.parte) and (not args.valida or para_validar(x["autor"]))]
     if args.al_reves:
@@ -104,7 +105,7 @@ def main():
         d.mkdir(parents=True, exist_ok=True)
     hechas = Hechas(destino)
     print(f"{args.modelo}: {len(filas)} en la lista, ya estaban {len(hechas.al_dia())}", flush=True)
-    oido = OidoLiviano(modelos) if args.liviano else Oido(tuple(modelos), gpu=not args.cpu, hilos=args.hilos)
+    oido = OidoLiviano(modelos, gpu=not args.cpu) if args.liviano else Oido(tuple(modelos), gpu=not args.cpu, hilos=args.hilos)
 
     def leer_y_oir(x):
         rid, v, ini = preparar((x, args.carpeta, args.maximo, args.salto))

@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from bajar_fotos import en_orden, leer_lista, pedir_foto, ruta_foto
+from fotos import en_orden, leer_lista, pedir_foto, ruta_foto
 from comun import CALCULOS, DATOS
 from ojo import Ojo, a_entrada, abrir, encuadrar
 

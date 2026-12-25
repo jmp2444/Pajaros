@@ -1,26 +1,27 @@
 """Entrena nuestra cabeza de sonido: una correccion sobre lo que ya dicen los modelos originales.
 
-  cada ventana:    s = a x BirdNET + c x Perch + W x vector + V x silu(A x vector + a0) + b
+  cada ventana:    s = a x BirdNET + c x Perch + V x silu(A x vector + a0) + W x vector + b
   la grabacion:    logaritmo del promedio de exp(s) entre ventanas (manda el mejor momento) + el lugar
 
-W es una correccion propia de cada especie. A y V son el "adaptador": mueven el vector de la misma manera para todas y
-lo vuelven a pasar por las cabezas originales, asi que tambien mejora a las especies que no tienen grabaciones para
-entrenar. Las dos partes arrancan en cero: el punto de partida es exactamente el de los modelos originales. En "doble"
-la parte de Perch arranca copiando su cabeza original (que pesa 360 MB) con una recta que la imita.
-Se entrena con la "escuela" (mundo/listar_escuela.py) y con parte de "ajuste"; se escoge con personas de "ajuste"
+Usa las dos redes sin sus cabezas pesadas, que es lo que cabe en un navegador: la cabeza de BirdNET es su recta original
+y la de Perch (360 MB) se cambia por una recta que la imita. A y V son el "adaptador": mueven el vector de la misma
+manera para todas las especies y lo vuelven a pasar por esas cabezas, asi que tambien mejora a las que no tienen
+grabaciones para entrenar. W es una correccion propia de cada especie, opcional. Todo arranca en cero: el punto de
+partida es exactamente el de los modelos originales.
+
+Se entrena con la "escuela" y con "comunes" (mundo/listar_escuela.py) y con parte de "ajuste"; se escoge con personas
 que no entrenan. El examen no se toca aqui.
 
-  python mundo/entrenar_oido.py navegador            BirdNET liviano: W se funde con su cabeza y no pesa mas
-  python mundo/entrenar_oido.py doble                BirdNET liviano + el vector de Perch: tambien cabe en el navegador
-  python mundo/entrenar_oido.py completo             BirdNET entero + Perch entero, en este computador
-  python mundo/entrenar_oido.py doble --tanteos "adapta=128;adapta=256,paso=0.001"      compara sin guardar
+  .venv-dml/Scripts/python mundo/entrenar_oido.py
+  .venv-dml/Scripts/python mundo/entrenar_oido.py --tanteos "adapta=512;adapta=1024,seco=0.5"      compara sin guardar
 
 Con .venv-dml usa la tarjeta grafica (PyTorch con DirectML); con .venv, la CPU, que tarda mucho mas.
-Deja mundo/calculos/oido_<nombre>.npz
+Deja mundo/calculos/oido.npz
 """
 import argparse
 import json
 import time
+from functools import lru_cache
 from types import SimpleNamespace
 
 import numpy as np
@@ -28,68 +29,69 @@ import torch
 import torch.nn.functional as F
 
 from comun import CALCULOS, DATOS, aves, leer
-from decidir import SIN_SALIDA, conoce, log_softmax
+from decidir import REDES, SIN_SALIDA, conoce, log_softmax
 from limpieza import limpiar, para_validar
+from listar_sonido import persona
 from lugar import Lugar
-from tarjeta import Adam, PasoPorEspecie, tarjeta
+from medidas import como_graba_la_gente
+from tarjeta import Adam, PasoPorEspecie, esperar, tarjeta
 
 S = len(aves())
 NUM = {x["nombre_cientifico"]: i for i, x in enumerate(aves())}
-MODELOS = {"navegador": ("birdnet",), "doble": ("birdnet", "perch"), "completo": ("birdnet", "perch")}
-LIVIANOS = ("navegador", "doble")                # parten de la cabeza lineal de BirdNET, no de los modelos enteros
-FONDO = {"birdnet": -14.0, "perch": -22.0}       # valor de las especies que no estan entre las 256 mayores
-VENT = 6
-# adapta: tamano del adaptador. paso: velocidad de la correccion propia de cada especie (0: sin ella). freno: cuanto se
-# encoge en cada paso. seco: parte del adaptador que se apaga al azar. tope: ventanas por grabacion en cada vuelta.
-OPCIONES = {"adapta": 256, "paso": 0.0, "paso_adapta": 0.0005, "freno": 1e-3, "freno_adapta": 0.05, "seco": 0.2, "seco_entra": 0.0,
-            "vueltas": 8, "lote": 256, "tope": 3}
+# (tabla, parte, carpeta de calculos)
+ENTRENA = [("prueba_sonido", "ajuste", "prueba_sonido"), ("nuevas_sonido", "entrena", "nuevas_sonido"), ("comunes_sonido", "entrena", "comunes_sonido"),
+           ("escuela_sonido", "entrena", "escuela_sonido")]
+VALIDA = [("prueba_sonido", "ajuste", "prueba_sonido_12"), ("comunes_sonido", "valida", "comunes_sonido")]
+# adapta: tamano del adaptador. seco: parte del adaptador que se apaga al azar; seco_entra: lo mismo con el vector.
+# paso_propia: velocidad de la correccion propia de cada especie (0: sin ella). freno: cuanto se encoge en cada paso.
+# tope: ventanas por grabacion en cada vuelta. parejo: que tanto se emparejan las especies (1: todas pesan igual).
+OPCIONES = {"adapta": 1024, "seco": 0.6, "seco_entra": 0.0, "paso": 0.0005, "freno": 0.05, "paso_propia": 0.0, "freno_propia": 1e-3,
+            "paso_mezcla": 0.003, "vueltas": 4, "lote": 256, "tope": 3, "parejo": 0.5}
 
 
-def ventanas_de(carpeta, modelo, ids, con_cifras, tope=VENT):
-    """{posicion: (k, v, vector)} con las ventanas de cada grabacion."""
+@lru_cache(maxsize=1)
+def validan():
+    """Las personas con que se valida. Nada suyo entrena, venga de la lista que venga."""
+    return {persona(x["autor"]) for lista, parte, _ in VALIDA for x in leer(DATOS / f"{lista}.csv") if x["parte"] == parte and para_validar(x["autor"])}
+
+
+def para_entrenar(x):
+    return persona(x["autor"]) not in validan()
+
+
+def ventanas_de(carpeta, modelo, ids, tope):
+    """{posicion: vectores} con las ventanas de cada grabacion."""
     pos, sale = {r: i for i, r in enumerate(ids)}, {}
     for p in sorted((CALCULOS / carpeta / modelo).glob("0*.npz")):
         with np.load(p) as z:
-            if "vector" not in z or con_cifras and "logits" not in z and "k" not in z:
+            if "vector" not in z:
                 continue
             quien, vec = z["id"], z["vector"]
-            if not con_cifras:
-                k = v = np.zeros((len(vec), 0))
-            elif "logits" in z:
-                x = z["logits"].astype(np.float32)
-                x = log_softmax(x) if modelo == "perch" else x
-                k = np.argpartition(-x, 256, 1)[:, :256]
-                v = np.take_along_axis(x, k, 1)
-            else:
-                k, v = z["k"].astype(np.int64), z["v"].astype(np.float32)
-                v = log_softmax(v) if modelo == "perch" else v      # las 256 mayores tienen casi toda la torta
         corte = np.flatnonzero(np.r_[True, quien[1:] != quien[:-1], True])
         for a, b in zip(corte[:-1], corte[1:]):
             i = pos.get(quien[a])
             if i is not None:
-                b = min(b, a + tope)
-                sale[i] = (k[a:b].astype(np.int32), v[a:b].astype(np.float16), vec[a:b])
+                sale[i] = vec[a:min(b, a + tope)]
     return sale
 
 
-def imitar_perch(listas, filtro, freno=30.0):
+def imitar_perch(freno=30.0):
     """(w, b): la recta que mejor imita, a partir del vector de Perch, el puntaje que Perch le da a cada especie.
     No usa las especies anotadas, solo lo que dice Perch, y nada de las personas que validan."""
     sirve, A, C = conoce("perch"), 0, 0
-    for lista, parte, carpeta in listas:
-        ids = {x["id"] for x in leer(DATOS / f"{lista}.csv") if x["parte"] == parte and filtro(x)}
+    for lista, parte, carpeta in ENTRENA:
+        ids = {x["id"] for x in leer(DATOS / f"{lista}.csv") if x["parte"] == parte and para_entrenar(x)}
         for p in sorted((CALCULOS / carpeta / "perch").glob("0*.npz")):
             with np.load(p) as z:
-                if "vector" not in z or "logits" not in z and "k" not in z:
+                if "logits" not in z and "k" not in z:
                     continue
                 q = np.array([i in ids for i in z["id"].tolist()])
                 v = z["vector"][q].astype(np.float32)
                 if "logits" in z:
                     y = log_softmax(z["logits"][q].astype(np.float32))
                 else:
-                    k = log_softmax(z["v"][q].astype(np.float32))
                     y = np.full((len(v), S), -16.0, np.float32)
-                    np.put_along_axis(y, z["k"][q].astype(np.int64), k, 1)
+                    np.put_along_axis(y, z["k"][q].astype(np.int64), log_softmax(z["v"][q].astype(np.float32)), 1)
             y = np.maximum(y[:, sirve], -16.0)
             x = np.concatenate([v, np.ones((len(v), 1), np.float32)], 1)
             A, C = A + x.T.astype(np.float64) @ x, C + x.T @ y
@@ -102,9 +104,9 @@ def imitar_perch(listas, filtro, freno=30.0):
 
 def cabeza_birdnet():
     """(w, b) de la cabeza lineal original, en el orden de nuestras especies."""
-    z = np.load(CALCULOS / "cabeza_original.npz")
-    w, b = np.zeros((S, z["w"].shape[1]), np.float32), np.full(S, SIN_SALIDA, np.float32)
-    w[z["especies"]], b[z["especies"]] = z["w"], z["b"]
+    with np.load(CALCULOS / "cabeza_original.npz") as z:
+        w, b = np.zeros((S, z["w"].shape[1]), np.float32), np.full(S, SIN_SALIDA, np.float32)
+        w[z["especies"]], b[z["especies"]] = z["w"], z["b"]
     return w, b
 
 
@@ -119,34 +121,32 @@ def a_byte(g):
 
 
 def de_byte(b):
-    """(logaritmo de la probabilidad, mascara de sin dato)"""
-    return ((b.float() - 1) / 254 - 1) * float(-np.log(1e-6)), b == 0
+    """(logaritmo de la probabilidad, 1 donde no hay dato)"""
+    return ((b.float() - 1) / 254 - 1) * float(-np.log(1e-6)), (b == 0).float()
 
 
 class Datos:
-    """Grabaciones con todas sus ventanas, su especie y su lugar. listas: [(tabla, parte, carpeta de calculos)]"""
+    """Grabaciones con todas sus ventanas, su especie y su lugar."""
 
-    def __init__(self, listas, modelos, con_cifras, filtro=lambda x: True, tope=VENT):
-        self.filas, self.modelos, self.con_cifras = [], modelos, con_cifras
-        partes = {m: [] for m in modelos}
+    def __init__(self, listas, filtro, tope):
+        self.filas, self.lista, partes, ya = [], [], {m: [] for m in REDES}, set()
         examen = [x for x in leer(DATOS / "prueba_sonido.csv") if x["parte"] == "examen"]
-        for lista, parte, carpeta in listas:
-            f = [x for x in leer(DATOS / f"{lista}.csv") if x["parte"] == parte and filtro(x) and x["especie"] in NUM]
+        for k, (lista, parte, carpeta) in enumerate(listas):
+            f = [x for x in leer(DATOS / f"{lista}.csv") if x["parte"] == parte and filtro(x) and x["especie"] in NUM and x["id"] not in ya]
             f = limpiar(f, examen)                     # ni el mismo pajaro el mismo dia en el mismo sitio
-            g = {m: ventanas_de(carpeta, m, [x["id"] for x in f], con_cifras, tope) for m in modelos}
-            hay = [i for i in range(len(f)) if all(i in g[m] for m in modelos)]
+            g = {m: ventanas_de(carpeta, m, [x["id"] for x in f], tope) for m in REDES}
+            hay = [i for i in range(len(f)) if all(i in g[m] for m in REDES)]
             self.filas += [f[i] for i in hay]
-            for m in modelos:
+            ya |= {f[i]["id"] for i in hay}            # una grabacion puede estar en dos listas
+            self.lista += [k] * len(hay)
+            for m in REDES:
                 partes[m] += [g[m][i] for i in hay]
-        n = np.array([min(len(partes[m][i][2]) for m in modelos) for i in range(len(self.filas))])
-        self.ini = np.r_[0, np.cumsum(n)]
+        n = np.array([min(len(partes[m][i]) for m in REDES) for i in range(len(self.filas))])
+        self.ini, self.lista = np.r_[0, np.cumsum(n)], np.array(self.lista)
         self.y = torch.tensor([NUM[x["especie"]] for x in self.filas])
         # las otras aves que la persona dijo que se oyen de fondo: ni son la respuesta ni cuentan como error al entrenar
         self.fondo = [[NUM[n] for n in x.get("fondo", "").split("|") if n in NUM and n != x["especie"]] for x in self.filas]
-        junta = lambda m, j: torch.from_numpy(np.concatenate([t[j][:q] for t, q in zip(partes[m], n)]))
-        self.k = {m: junta(m, 0) for m in modelos} if con_cifras else {}
-        self.v = {m: junta(m, 1) for m in modelos} if con_cifras else {}
-        self.vec = {m: junta(m, 2) for m in modelos}
+        self.vec = {m: torch.from_numpy(np.concatenate([t[:q] for t, q in zip(partes[m], n)])) for m in REDES}
         lat = np.array([float(x["lat"] or "nan") for x in self.filas])
         lon = np.array([float(x["lon"] or "nan") for x in self.filas])
         ok, lugar = np.flatnonzero(~np.isnan(lat) & ~np.isnan(lon)), Lugar()
@@ -165,87 +165,59 @@ class Datos:
         j = np.full((len(van), max(map(len, van))), -1)
         for n, w in enumerate(van):
             j[n, :len(w)] = w
-        q = torch.from_numpy(np.maximum(j, 0)).reshape(-1)
-        t = {"hay": torch.from_numpy(j >= 0).float().to(donde), "y": self.y[i].to(donde), "g": torch.from_numpy(self.g[i.numpy()]).float().to(donde)}
-        for m in self.modelos:
-            t[m] = self.vec[m][q].float().to(donde)
-            if self.con_cifras:
-                t["cifras", m] = torch.full((len(q), S), FONDO[m]).scatter_(1, self.k[m][q].long(), self.v[m][q].float()).to(donde)
-        tapa = torch.zeros(len(i), S)
+        q, tapa = torch.from_numpy(np.maximum(j, 0)).reshape(-1), torch.zeros(len(i), S)
         for n, r in enumerate(i.tolist()):
             tapa[n, self.fondo[r]] = -1e4
-        t["tapa"] = tapa.to(donde)
-        return t
+        lg, nada = de_byte(torch.from_numpy(self.g[i.numpy()]))
+        t = {"hay": torch.from_numpy(j >= 0).float(), "y": self.y[i], "lugar": lg, "sin_lugar": nada, "tapa": tapa,
+             "x": torch.cat([self.vec[m][q].float() for m in REDES], 1)}
+        return {k: v.to(donde) for k, v in t.items()}
 
 
 class Oido(torch.nn.Module):
-    """La mezcla de los modelos originales mas la correccion. bases: {modelo: (w, b)} sobre el vector crudo."""
+    """La mezcla de los modelos originales mas la correccion. bases: {red: (w, b)} sobre el vector crudo."""
 
-    def __init__(self, nombre, d, bases, adapta=256, seco=0.2, propia=True, seco_entra=0.0):
+    def __init__(self, vec, bases, adapta=512, seco=0.5, seco_entra=0.0, propia=False):
         super().__init__()
-        self.modelos, self.liviano, self.adapta, self.propia = d.modelos, nombre in LIVIANOS, adapta, propia
-        self.seco, self.seco_entra = seco, seco_entra
+        self.seco, self.seco_entra, self.propia = seco, seco_entra, propia
         P = lambda x: torch.nn.Parameter(torch.tensor(float(x)))
-        self.peso = torch.nn.ParameterDict({m: P(np.log(0.15 if m == "perch" else 0.85)) for m in d.modelos if m in bases or not self.liviano})
-        self.neutro = torch.nn.ParameterDict({} if self.liviano else {m: P(-8.0) for m in d.modelos})
+        self.peso = torch.nn.ParameterList([P(np.log(0.85)), P(np.log(0.15))])
         self.lugar_peso, self.lugar_piso, self.lugar_nada = P(np.log(0.5)), P(np.log(1e-4)), P(np.log(0.02))
-        # cada numero del vector se centra y se escala: la correccion aprende parejo en los dos modelos
-        centro, escala, self.largo = [], [], [d.vec[m].shape[1] for m in d.modelos]
-        for m in d.modelos:
-            q = d.vec[m][torch.randperm(len(d.vec[m]))[:20000]].float()
-            centro.append(q.mean(0))
-            escala.append(1 / (q.std(0).clamp_min(1e-4) * q.shape[1] ** 0.5))
+        # cada numero del vector se centra y se escala: la correccion aprende parejo en las dos redes
+        muestra = [vec[m][torch.randperm(len(vec[m]))[:20000]].float() for m in REDES]
+        self.largo = [q.shape[1] for q in muestra]
         n = sum(self.largo)
-        self.register_buffer("centro", torch.cat(centro))
-        self.register_buffer("escala", torch.cat(escala))
-        nada = lambda m, l: (np.zeros((S, l), np.float32), np.zeros(S, np.float32))
-        juntas = [bases.get(m) or nada(m, l) for m, l in zip(d.modelos, self.largo)]
-        self.register_buffer("base", torch.from_numpy(np.concatenate([w for w, _ in juntas], 1)))
-        for m, (_, b) in zip(d.modelos, juntas):
-            self.register_buffer(f"sesgo_{m}", torch.from_numpy(b))
-            self.register_buffer(f"sabe_{m}", torch.from_numpy(conoce(m)).float())
+        self.register_buffer("centro", torch.cat([q.mean(0) for q in muestra]))
+        self.register_buffer("escala", torch.cat([1 / (q.std(0).clamp_min(1e-4) * q.shape[1] ** 0.5) for q in muestra]))
+        self.register_buffer("crudo", torch.cat([q.std(0).clamp_min(1e-4) for q in muestra]))
+        self.register_buffer("base", torch.from_numpy(np.concatenate([bases[m][0] for m in REDES], 1)))
+        self.register_buffer("sesgo", torch.from_numpy(np.stack([bases[m][1] for m in REDES], 1)))
+        self.baja, self.sube = torch.nn.Linear(n, adapta), torch.nn.Linear(adapta, n, bias=False)
+        torch.nn.init.zeros_(self.sube.weight)
         if propia:
             self.w, self.b = torch.nn.Parameter(torch.zeros(S, n)), torch.nn.Parameter(torch.zeros(S, 1))
-        if adapta:
-            self.baja, self.sube = torch.nn.Linear(n, adapta), torch.nn.Linear(adapta, n, bias=False)
-            torch.nn.init.zeros_(self.sube.weight)
 
     def mezcla(self):
-        return [*self.peso.parameters(), *self.neutro.parameters(), self.lugar_peso, self.lugar_piso, self.lugar_nada]
-
-    def a_crudo(self):
-        """Lo que hay que multiplicar para volver de la escala pareja a la de los vectores de cada modelo."""
-        return torch.cat([1 / (e * l ** 0.5) for e, l in zip(self.escala.split(self.largo), self.largo)])
+        return [*self.peso, self.lugar_peso, self.lugar_piso, self.lugar_nada]
 
     def forward(self, t, fuerza=1.0):
         """(grabaciones, especies), sin el lugar. fuerza 0: los modelos originales; 1: la correccion completa."""
-        n, v = t["hay"].shape
-        x = torch.cat([t[m] for m in self.modelos], 1)
-        u, s = torch.zeros_like(x), 0
-        if self.liviano:
-            u = torch.cat([t[m] * self.peso[m].exp() if m in self.peso else t[m] * 0 for m in self.modelos], 1)
-            s = sum(p.exp() * getattr(self, f"sesgo_{m}") for m, p in self.peso.items())
+        (n, v), x = t["hay"].shape, t["x"]
+        u = torch.cat([p * a.exp() for p, a in zip(x.split(self.largo, 1), self.peso)], 1)
+        s = sum(self.sesgo[:, k] * a.exp() for k, a in enumerate(self.peso))
         if fuerza:
             z = (x - self.centro) * self.escala
+            h = F.silu(self.baja(F.dropout(z, self.seco_entra, self.training) * x.shape[1] ** 0.5))
+            u = u + fuerza * self.sube(F.dropout(h, self.seco, self.training)) * self.crudo
             if self.propia:
                 s = s + fuerza * (z @ self.w.T + self.b[:, 0])
-            if self.adapta:
-                h = F.silu(self.baja(F.dropout(z, self.seco_entra, self.training) * x.shape[1] ** 0.5))
-                u = u + fuerza * self.sube(F.dropout(h, self.seco, self.training)) * self.a_crudo()
-        if self.liviano or fuerza and self.adapta:
-            s = s + u @ self.base.T
-        if not self.liviano:
-            for m in self.modelos:
-                sabe = getattr(self, f"sabe_{m}")
-                s = s + self.peso[m].exp() * (t["cifras", m] * sabe + self.neutro[m].clamp(-14, -3) * (1 - sabe))
-        s = s.view(n, v, S) + (t["hay"][:, :, None] - 1) * 1e4
+        s = (s + u @ self.base.T).view(n, v, S) + (t["hay"][:, :, None] - 1) * 1e4
         m = s.detach().amax(1, keepdim=True)
         return m[:, 0] + (s - m).exp().sum(1).log() - t["hay"].sum(1, keepdim=True).log()
 
     def del_lugar(self, t):
-        nada = (t["g"] == 0).float()
-        lg = ((t["g"] - 1) / 254 - 1) * float(-np.log(1e-6))
-        return self.lugar_peso.exp() * (nada * self.lugar_nada.clamp(-7, -1.5) + (1 - nada) * torch.maximum(lg, self.lugar_piso.clamp(-13, -3)))
+        return self.lugar_peso.exp() * (t["sin_lugar"] * self.lugar_nada.clamp(-7, -1.5)
+                                        + (1 - t["sin_lugar"]) * torch.maximum(t["lugar"], self.lugar_piso.clamp(-13, -3)))
 
     def perdida(self, t, con_lugar, peso, fuerza=1.0):
         s = self(t, fuerza) + t["tapa"]
@@ -253,156 +225,167 @@ class Oido(torch.nn.Module):
         return -(peso * torch.log_softmax(s, 1).gather(1, t["y"][:, None])[:, 0]).mean()
 
     def para_usar(self, fuerza=1.0):
-        """La correccion lista para el vector crudo: s = w x vector + v x silu(baja x vector + baja_b) + b"""
+        """Las piezas listas para el vector crudo: s = w x vector + v x silu(baja x vector + baja_b) + b"""
         c = {k: q.detach().cpu() for k, q in self.state_dict().items()}
-        w, b = torch.zeros(S, len(c["centro"])), torch.zeros(S)
+        pesos = [float(a.detach().exp()) for a in self.peso]
+        w = torch.cat([p * a for p, a in zip(c["base"].split(self.largo, 1), pesos)], 1)
+        b = c["sesgo"] @ torch.tensor(pesos)
         if self.propia:
-            w = fuerza * c["w"] * c["escala"]
-            b = fuerza * c["b"][:, 0] - w @ c["centro"]
-        if self.liviano:                    # las cabezas originales, que miran el mismo vector, quedan sumadas en la misma matriz
-            for m, cols in zip(self.modelos, torch.arange(len(c["centro"])).split(self.largo)):
-                if m in self.peso:
-                    w[:, cols] += c[f"peso.{m}"].exp() * c["base"][:, cols]
-                    b = b + c[f"peso.{m}"].exp() * c[f"sesgo_{m}"]
-        sale = {"w": w, "b": b}
-        if self.adapta:
-            baja = c["baja.weight"] * c["escala"] * sum(self.largo) ** 0.5
-            sale |= {"baja": baja, "baja_b": c["baja.bias"] - baja @ c["centro"],
-                     "v": fuerza * c["base"] @ (c["sube.weight"] * self.a_crudo().cpu()[:, None])}
-        numeros = {"peso": {k: float(p.detach().exp()) for k, p in self.peso.items()},
-                   "neutro": {k: float(p.detach().clamp(-14, -3)) for k, p in self.neutro.items()}, "vectores": list(self.modelos),
-                   "lugar_peso": float(c["lugar_peso"].exp()), "lugar_piso": float(c["lugar_piso"].clamp(-13, -3).exp()),
-                   "lugar_desconocida": float(c["lugar_nada"].clamp(-7, -1.5).exp())}
-        return {k: q.numpy().astype(np.float32) for k, q in sale.items()}, numeros
+            propia = fuerza * c["w"] * c["escala"]
+            w, b = w + propia, b + fuerza * c["b"][:, 0] - propia @ c["centro"]
+        baja = c["baja.weight"] * c["escala"] * sum(self.largo) ** 0.5
+        sale = {"w": w, "b": b, "baja": baja, "baja_b": c["baja.bias"] - baja @ c["centro"],
+                "v": fuerza * c["base"] @ (c["sube.weight"] * c["crudo"][:, None])}
+        return {k: q.numpy().astype(np.float32) for k, q in sale.items()}, {
+            "peso": dict(zip(REDES, pesos)), "lugar_peso": float(c["lugar_peso"].exp()),
+            "lugar_piso": float(c["lugar_piso"].clamp(-13, -3).exp()), "lugar_desconocida": float(c["lugar_nada"].clamp(-7, -1.5).exp())}
 
 
 GRADOS = (0.7, 1.0, 1.4, 2.0)
 
 
-@torch.no_grad()
-def evaluar(red, d, donde, gente, vistas=None, fuerza=1.0):
-    """{con lugar: medidas} contra las 11.131 especies. vistas: especies con ejemplos para entrenar; las demas se miden
-    aparte, para saber si la correccion ayuda de verdad o solo empuja hacia lo que ya vio. El error es el de la mejor
-    temperatura, porque la temperatura se ajusta despues."""
-    red.eval()
-    notas, orden = {False: [], True: []}, torch.from_numpy(np.argsort(np.diff(d.ini), kind="stable"))
-    for i in orden.split(64):
-        t = d.lote(i, donde)
-        s = red(t, fuerza)
-        for l in (False, True):
-            q = s + red.del_lugar(t) if l else s
-            o = q.topk(5, 1).indices.cpu()
-            e = [-torch.log_softmax(q / g, 1).gather(1, t["y"][:, None])[:, 0].cpu() for g in GRADOS]
-            y = d.y[i]
-            notas[l].append(torch.stack([(o[:, 0] == y).float(), (o == y[:, None]).any(1).float(), *e]))
-    red.train()
-    y, gente = d.y[orden].numpy(), gente[orden.numpy()]
-    igual = 1 / np.bincount(y, minlength=S)[y]
-    p, sale = lambda v, w: float(np.average(v, weights=w)), {}
-    for l, t in notas.items():
-        a1, a5, *nll = torch.cat(t, 1).numpy()
-        sale[l] = {"especie": p(a1, igual), "especie5": p(a5, igual), "gente": p(a1, gente), "gente5": p(a5, gente),
-                   "error": min((p(e, igual) + p(e, gente)) / 2 for e in nll)}
-        if vistas is not None:
-            nuevas = ~np.isin(y, vistas)
-            sale[l] |= {"nuevas": p(a1[nuevas], igual[nuevas]) if nuevas.any() else float("nan"), "cuantas_nuevas": int(nuevas.sum())}
-    return sale
+class Examinador:
+    """Mide contra las 11.131 especies con las personas que no entrenan, en dos sentidos: "especie", cada especie pesa
+    igual, y "gente", tal como graba la gente. El error es el de la mejor temperatura, que se ajusta despues."""
+
+    def __init__(self, d, vistas):
+        self.d, self.orden = d, torch.from_numpy(np.argsort(np.diff(d.ini), kind="stable"))
+        y, lista = d.y.numpy(), d.lista
+        self.igual = np.where(lista == 0, 1 / np.maximum(np.bincount(y[lista == 0], minlength=S), 1)[y], 0.0)
+        # "comunes" ya viene en la proporcion en que graba la gente; si aun no hay, se pesa la prueba para que se parezca
+        self.gente = (lista == 1).astype(float) if (lista == 1).sum() > 300 else como_graba_la_gente(d.filas)
+        # especies sin ejemplos para entrenar: dicen si la correccion ayuda de verdad o solo empuja hacia lo que ya vio
+        self.nuevas = np.where(np.isin(y, vistas), 0.0, self.igual)
+
+    @torch.no_grad()
+    def medir(self, red, donde, fuerza=1.0):
+        red.eval()
+        notas = {False: [], True: []}
+        for i in self.orden.split(64):
+            t = self.d.lote(i, donde)
+            s, y = red(t, fuerza), self.d.y[i]
+            for l in (False, True):
+                q = s + red.del_lugar(t) if l else s
+                o = q.topk(5, 1).indices.cpu()
+                e = [-torch.log_softmax(q / g, 1).gather(1, t["y"][:, None])[:, 0].cpu() for g in GRADOS]
+                notas[l].append(torch.stack([(o[:, 0] == y).float(), (o == y[:, None]).any(1).float(), *e]))
+        red.train()
+        k, sale = self.orden.numpy(), {}
+        p = lambda v, w: float(np.average(v, weights=w[k])) if w.any() else float("nan")
+        for l, t in notas.items():
+            a1, a5, *nll = torch.cat(t, 1).numpy()
+            sale["con_lugar" if l else "sin_lugar"] = {
+                "especie": p(a1, self.igual), "especie5": p(a5, self.igual), "gente": p(a1, self.gente), "gente5": p(a5, self.gente),
+                "nuevas": p(a1, self.nuevas), "error": min((p(e, self.igual) + p(e, self.gente)) / 2 for e in nll)}
+        return sale
 
 
 def texto(m):
-    return (f"por especie {m['especie']:.1%} (top-5 {m['especie5']:.1%})  gente {m['gente']:.1%} (top-5 {m['gente5']:.1%})  "
-            f"error {m['error']:.3f}" + (f"  sin ejemplos {m['nuevas']:.1%} (n {m['cuantas_nuevas']})" if "nuevas" in m else ""))
+    return " | ".join(f"{k.replace('_', ' ')}: especie {q['especie']:.1%} (5: {q['especie5']:.1%}) gente {q['gente']:.1%} (5: {q['gente5']:.1%}) "
+                      f"sin ejemplos {q['nuevas']:.1%} error {q['error']:.3f}" for k, q in m.items())
 
 
-def entrenar(nombre, d, val, bases, donde, gente, o, mezclas):
-    """Devuelve (lo que se guarda, los numeros). o: las opciones, ver OPCIONES. mezclas: recuerda la mezcla inicial,
-    que solo depende de los datos, para no repetirla en cada tanteo."""
-    torch.manual_seed(0)
-    azar = np.random.default_rng(0)
-    red = Oido(nombre, d, bases, o.adapta, o.seco, o.paso > 0, o.seco_entra).to(donde)
+def entrenar(d, juez, bases, donde, o, recuerda, semilla=0):
+    """Devuelve {estado, vuelta, fuerza, medidas} de la mejor vuelta. o: las opciones. recuerda: la mezcla inicial solo
+    depende de los datos y no se repite."""
+    torch.manual_seed(semilla)
+    azar, inicio = np.random.default_rng(semilla), time.time()
+    red = Oido(d.vec, bases, o.adapta, o.seco, o.seco_entra, o.paso_propia > 0).to(donde)
     y = d.y.numpy()
     cuantas = np.bincount(y, minlength=S)
-    # cada especie pesa parecido, sin que las de una sola grabacion manden demasiado
-    peso = 1 / cuantas[y] ** 0.5
-    peso = torch.from_numpy(peso / peso.mean()).float()
-    vistas, inicio = np.flatnonzero(cuantas), time.time()
-    if nombre not in mezclas:
+    peso = torch.from_numpy(1 / cuantas[y] ** o.parejo).float()     # 1: todas las especies pesan igual; 0: como vengan
+    peso = peso / peso.mean()
+    if not recuerda:
         nuevas = np.flatnonzero([x["fecha"] >= "2026-04" for x in d.filas])     # se ajusta con lo que nadie ha oido
         opt = Adam([{"params": red.mezcla(), "paso": 0.05}])
         for paso in range(60):
             i = torch.from_numpy(azar.choice(nuevas, 192))
-            red.perdida(d.lote(i, donde, azar, 3), paso % 2 == 0, peso[i].to(donde), 0.0).backward()
+            e = red.perdida(d.lote(i, donde, azar, 3), paso % 2 == 0, peso[i].to(donde), 0.0)
+            e.backward()
             opt.dar()
-        mezclas[nombre] = [float(p) for p in red.mezcla()], evaluar(red, val, donde, gente, vistas, 0.0)
+            esperar(e)
+        recuerda |= {"mezcla": [float(p) for p in red.mezcla()], "antes": juez.medir(red, donde, 0.0)}
+        print(f"  original    {texto(recuerda['antes'])}  {time.time() - inicio:.0f} s", flush=True)
     with torch.no_grad():
-        for p, v in zip(red.mezcla(), mezclas[nombre][0]):
+        for p, v in zip(red.mezcla(), recuerda["mezcla"]):
             p.fill_(v)
-    antes = mezclas[nombre][1]
-    for l in (False, True):
-        print(f"  original, {'con' if l else 'sin'} lugar   {texto(antes[l])}  {time.time() - inicio:.0f} s", flush=True)
+    opt = Adam([{"params": red.mezcla(), "paso": o.paso_mezcla},
+                {"params": [*red.baja.parameters(), *red.sube.parameters()], "paso": o.paso, "freno": o.freno}])
     # la correccion propia solo se mueve en las especies que tienen ejemplos
-    propias = PasoPorEspecie([red.w, red.b], torch.from_numpy((cuantas > 0).astype(np.float32))[:, None].to(donde)) if o.paso else None
-    grupos = [{"params": red.mezcla(), "paso": 0.001}]
-    if o.adapta:
-        grupos.append({"params": [*red.baja.parameters(), *red.sube.parameters()], "paso": o.paso_adapta, "freno": o.freno_adapta})
-    opt = Adam(grupos)
+    propias = PasoPorEspecie([red.w, red.b], torch.from_numpy((cuantas > 0).astype(np.float32))[:, None].to(donde)) if o.paso_propia else None
     pasos, n, mejor = o.vueltas * -(-len(d.y) // o.lote), 0, None
     for vuelta in range(1, o.vueltas + 1):
         for i in torch.from_numpy(azar.permutation(len(d.y))).split(o.lote):
             ritmo = min(1, (n + 1) / 30) * max(0.03, 1 - n / pasos)
-            red.perdida(d.lote(i, donde, azar, o.tope), n % 2 == 0, peso[i].to(donde)).backward()
+            e = red.perdida(d.lote(i, donde, azar, o.tope), n % 2 == 0, peso[i].to(donde))
+            e.backward()
             if propias:
-                propias.dar(o.paso * ritmo, o.freno * ritmo)
+                propias.dar(o.paso_propia * ritmo, o.freno_propia * ritmo)
             opt.dar(ritmo)
+            esperar(e)
             n += 1
-        # menos correccion a veces acierta mas: se prueba con la mitad y con toda
+        # menos correccion a veces acierta mas: se prueba tambien con una parte
         for fuerza in (0.5, 0.75, 1.0) if vuelta == o.vueltas or vuelta % 3 == 0 else (1.0,):
-            m = evaluar(red, val, donde, gente, vistas, fuerza)
-            nota = m[True]["error"] + m[False]["error"]
-            print(f"  vuelta {vuelta} x{fuerza}  sin lugar {m[False]['especie']:.1%} / {m[False]['gente']:.1%}  con lugar {texto(m[True])}  "
-                  f"{time.time() - inicio:.0f} s", flush=True)
-            if mejor is None or nota < mejor[0]:
-                mejor = (nota, red.para_usar(fuerza), vuelta, fuerza, m)
-    _, (sale, numeros), vuelta, fuerza, m = mejor
-    for l in (False, True):
-        print(f"{'con' if l else 'sin'} lugar: antes   {texto(antes[l])}\n           despues {texto(m[l])}  (vuelta {vuelta}, x{fuerza})", flush=True)
-    nombres = {False: "sin_lugar", True: "con_lugar"}
-    return sale, numeros | {"vuelta": vuelta, "fuerza": fuerza, "opciones": vars(o), "sin_correccion": {nombres[k]: v for k, v in antes.items()},
-                            "con_correccion": {nombres[k]: v for k, v in m.items()}, "entrena": len(d.y), "valida": len(val.y)}
+            m = juez.medir(red, donde, fuerza)
+            print(f"  vuelta {vuelta} x{fuerza:<4} {texto(m)}  {time.time() - inicio:.0f} s", flush=True)
+            if mejor is None or nota(m) < nota(mejor["medidas"]):
+                mejor = {"estado": {k: v.detach().cpu().clone() for k, v in red.state_dict().items()}, "vuelta": vuelta, "fuerza": fuerza, "medidas": m}
+    print(f"  LO MEJOR    {texto(mejor['medidas'])}  (vuelta {mejor['vuelta']}, x{mejor['fuerza']})", flush=True)
+    return mejor
+
+
+def nota(m):
+    return m["con_lugar"]["error"] + m["sin_lugar"]["error"]
+
+
+def fundir(partes, d, bases, o):
+    """Varios entrenamientos en una sola red: sus adaptadores, uno al lado del otro, contestan el promedio."""
+    red, n = Oido(d.vec, bases, o.adapta * len(partes), propia=o.paso_propia > 0), len(partes)
+    e = [p["estado"] for p in partes]
+    junto = {k: sum(x[k] for x in e) / n for k in e[0]}
+    junto |= {"baja.weight": torch.cat([x["baja.weight"] for x in e]), "baja.bias": torch.cat([x["baja.bias"] for x in e]),
+              "sube.weight": torch.cat([x["sube.weight"] / n for x in e], 1)}
+    red.load_state_dict(junto)
+    return red
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("nombre", choices=list(MODELOS))
-    ap.add_argument("--sin-escuela", action="store_true", help="entrena solo con ajuste: mas rapido, para comparar ideas")
-    ap.add_argument("--tanteos", help='compara opciones sin guardar: "adapta=128;adapta=256,paso=0.001"')
+    ap.add_argument("--tanteos", help='compara opciones sin guardar: "adapta=512;adapta=1024,paso=0.001"')
+    ap.add_argument("--listas", default="", help="solo estas listas para entrenar, separadas por comas")
+    ap.add_argument("--miembros", type=int, default=3, help="cuantos entrenamientos se promedian en la version que se guarda")
     ap.add_argument("--cpu", action="store_true")
-    ap.add_argument("--hilos", type=int, default=6)
+    ap.add_argument("--hilos", type=int, default=3)
     for k, v in OPCIONES.items():
         ap.add_argument(f"--{k.replace('_', '-')}", type=type(v), default=v)
     args = ap.parse_args()
     torch.set_num_threads(args.hilos)
     donde, inicio = tarjeta(args.cpu), time.time()
-    modelos, cifras = MODELOS[args.nombre], args.nombre not in LIVIANOS
-    val = Datos([("prueba_sonido", "ajuste", "prueba_sonido_12")], modelos, cifras, lambda x: para_validar(x["autor"]), 12)
-    listas = [("prueba_sonido", "ajuste", "prueba_sonido")] + ([] if args.sin_escuela else [("escuela_sonido", "entrena", "escuela_sonido")])
-    entrena = lambda x: not para_validar(x["autor"])
-    d = Datos(listas, modelos, cifras, entrena)
-    from medidas import como_graba_la_gente
-    gente = como_graba_la_gente(val.filas)
-    print(f"{args.nombre}: entrena con {len(d.y)} grabaciones ({d.ini[-1]} ventanas) de {len(d.y.unique())} especies; valida con "
-          f"{len(val.y)} de {len(val.y.unique())} especies y {len({x['autor'] for x in val.filas})} personas. {donde}, "
-          f"datos listos en {time.time() - inicio:.0f} s", flush=True)
-    bases = {"birdnet": cabeza_birdnet()} | ({"perch": imitar_perch(listas, entrena)} if "perch" in modelos else {})
-    base, mezclas = {k: getattr(args, k) for k in OPCIONES}, {}
-    for t in (args.tanteos or "").split(";"):
-        cambia = {k: type(OPCIONES[k])(v) for k, v in (q.split("=") for q in t.split(",") if q)}
-        if args.tanteos:
+    listas = [x for x in ENTRENA if not args.listas or x[0] in args.listas.split(",")]
+    d = Datos(listas, para_entrenar, 6)
+    juez = Examinador(Datos(VALIDA, lambda x: para_validar(x["autor"]), 12), d.y.unique().numpy())
+    val = juez.d
+    print(f"entrena con {len(d.y)} grabaciones ({d.ini[-1]} ventanas) de {len(d.y.unique())} especies: "
+          f"{dict(zip([x[0] for x in listas], np.bincount(d.lista).tolist()))}; valida con {np.bincount(val.lista).tolist()} de "
+          f"{len(val.y.unique())} especies y {len({x['autor'] for x in val.filas})} personas, {(juez.nuevas > 0).sum()} de especies sin "
+          f"ejemplos. {donde}, {time.time() - inicio:.0f} s", flush=True)
+    bases = {"birdnet": cabeza_birdnet(), "perch": imitar_perch()}
+    base, recuerda = {k: getattr(args, k) for k in OPCIONES}, {}
+    if args.tanteos:
+        for t in args.tanteos.split(";"):
             print(f"== {t}", flush=True)
-        sale, numeros = entrenar(args.nombre, d, val, bases, donde, gente, SimpleNamespace(**base | cambia), mezclas)
-        if not args.tanteos:
-            np.savez(CALCULOS / f"oido_{args.nombre}.npz", numeros=json.dumps(numeros), **sale)
-            print(f"guardado oido_{args.nombre}.npz, vuelta {numeros['vuelta']}")
+            entrenar(d, juez, bases, donde, SimpleNamespace(**base | {k: type(OPCIONES[k])(v) for k, v in (q.split("=") for q in t.split(",") if q)}), recuerda)
+        return
+    o = SimpleNamespace(**base)
+    partes = [entrenar(d, juez, bases, donde, o, recuerda, k) for k in range(args.miembros)]
+    red = fundir(partes, d, bases, o).to(donde)
+    m, fuerza = min(((juez.medir(red, donde, f), f) for f in (0.5, 0.6, 0.75, 0.9, 1.0, 1.15)), key=lambda t: nota(t[0]))
+    print(f"LOS {len(partes)} JUNTOS  {texto(m)}  (x{fuerza})", flush=True)
+    piezas, numeros = red.para_usar(fuerza)
+    numeros |= {"vueltas": [p["vuelta"] for p in partes], "fuerza": fuerza, "opciones": vars(o), "antes": recuerda["antes"], "despues": m,
+                "entrena": len(d.y), "valida": len(val.y)}
+    np.savez(CALCULOS / "oido.npz", numeros=json.dumps(numeros), **piezas)
+    print("guardado oido.npz")
 
 
 if __name__ == "__main__":

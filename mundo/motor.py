@@ -4,9 +4,9 @@ Usa mundo/decidir.py y mundo/calibracion.json, lo mismo con lo que se midio.
 """
 import numpy as np
 
-from comun import DATOS, SEGUNDOS, SR, abrir_audio, leer, ventanas
-from decidir import (calibracion, con_lugar, decidir, es_ave, juntar, oir_ventanas, otra_cosa, puntaje_foto, seguridad, senales,
-                     senales_foto)
+from comun import SEGUNDOS, SR, abrir_audio, ventanas
+from decidir import (cabeza, calibracion, con_lugar, decidir, es_ave, juntar, oir_ventanas, otras_cosas, puntaje_foto, seguridad,
+                     senales, senales_foto)
 from lugar import Lugar
 
 MAX_AUDIO = 300           # segundos: hasta 5 minutos
@@ -14,7 +14,7 @@ MAX_AUDIO = 300           # segundos: hasta 5 minutos
 
 def disponible():
     c = calibracion()
-    return {"sonido": "sonido_completo" in c, "foto": "foto_completo" in c}
+    return {"sonido": "sonido" in c, "foto": "foto_completo" in c}
 
 
 class Motor:
@@ -42,37 +42,34 @@ class Motor:
 
 class MotorSonido(Motor):
     def __init__(self):
-        from oido import Oido
-        self.c = calibracion()["sonido_completo"]
-        self.oido = Oido()
-        self.otras = {int(x["salida"]): x["etiqueta"] for x in leer(DATOS / "etiquetas_birdnet_fuente.csv") if x["ave"] != "1"}
+        from oido import OidoLiviano
+        self.c, self.oido = calibracion()["sonido"], OidoLiviano()
 
     def responder(self, ruta, sitio=None):
         y = abrir_audio(ruta, MAX_AUDIO)
         if np.abs(y).max() < 1e-4:
             return {"estado": "vacio", "lista": [], "momentos": []}
         x, ini = ventanas(y, maximo=None)
-        r, g = self.oido.oir(x), self.lugar(sitio)
-        s = oir_ventanas("completo", {m: v["logits"] for m, v in r.items()}, {m: v["vector"] for m, v in r.items()})
+        v, g = {m: q["vector"] for m, q in self.oido.oir(x).items()}, self.lugar(sitio)
+        s = oir_ventanas(v)
         # cada tramo por separado, para la linea de tiempo
-        momentos = []
+        momentos, suena = [], otras_cosas(v)
+        p, c = self.seguro(s, g)
+        aves = es_ave(senales(s, suena.max(1)), self.c)
         for i in range(len(x)):
-            uno = {m: {k: v[i:i + 1] for k, v in q.items()} for m, q in r.items()}
-            p, c = self.seguro(s[i], g)
-            estado, k = decidir(p, c, es_ave(senales(s[i], otra_cosa("completo", uno)), self.c))
+            estado, k = decidir(p[i], c, aves[i])
             if estado in ("ave", "quiza"):
                 momentos.append({"ini": round(float(ini[i]), 2), "fin": round(float(ini[i]) + SEGUNDOS, 2), "i": int(k[0]),
-                                 "p": round(float(p[k[0]]), 4)})
-        # la respuesta de la grabacion usa los seis tramos con mas energia, igual que en la medicion
-        _, elegidos = ventanas(y, maximo=6)
+                                 "p": round(float(p[i, k[0]]), 4)})
+        # la respuesta de la grabacion usa los tramos con mas energia, igual que en la medicion
+        _, elegidos = ventanas(y, maximo=self.c["ventanas"])
         j = [int(np.abs(ini - t).argmin()) for t in elegidos]
-        todo, otra = juntar(s[j]), otra_cosa("completo", {m: {k: v[j] for k, v in q.items()} for m, q in r.items()})
+        todo = juntar(s[j])
         p, c = self.seguro(todo, g)
-        estado, k = decidir(p, c, es_ave(senales(todo, otra), self.c))
+        estado, k = decidir(p, c, es_ave(senales(todo, suena[j].max(1).mean()), self.c))
         sale = {"estado": estado, "lista": self.lista(k, p, g), "momentos": momentos, "segundos": round(len(y) / SR, 1)}
         if estado == "no_es_ave":
-            cual = r["birdnet"]["cual"][j]
-            sale["otra"] = self.otras.get(int(cual[r["birdnet"]["no_ave"][j].argmax()]), "")
+            sale["otra"] = str(cabeza()["otras"][suena[j].max(0).argmax()])
         return sale
 
 

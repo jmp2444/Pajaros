@@ -1,0 +1,154 @@
+"""Calibrar y medir una respuesta: lo que comparten el canto y la foto.
+
+Calibrar es fijar, con personas que no entrenaron, cuanto pesa el lugar, la temperatura (que "80 %" signifique acertar
+8 de cada 10), los cortes de "ave", "quiza" y "no la conozco", y la senal de "eso no es un ave".
+Medir es contestar con todo eso congelado y contar. El examen se mide una sola vez.
+"""
+import json
+
+import numpy as np
+
+from comun import RAIZ
+from decidir import RUTA, con_lugar, es_ave, log_softmax, seguridad
+from medidas import REGIONES, cinco_mejores, intervalo, linea, medidas, por_especie
+
+RESULTADOS = RAIZ / "mundo" / "resultados"
+MODOS = ("sin_lugar", "con_lugar")
+POR_VEZ = 500                # respuestas a la vez: los puntajes de todo el examen no caben en la memoria
+
+
+def error(q, real, peso):
+    return float(-np.average(log_softmax(q)[np.arange(len(q)), real], weights=peso))
+
+
+def temperatura(q, real, peso):
+    """La que hace mas creible la respuesta correcta."""
+    return round(min((error(q / t, real, peso), float(t)) for t in np.geomspace(0.5, 3.0, 25))[1], 3)
+
+
+def ajustar_lugar(s, g, real, peso):
+    """Peso y piso del lugar, y que se supone donde no hay dato. Se mueve un numero a la vez, dos rondas."""
+    c = {"lugar_peso": 0.7, "lugar_piso": 1e-4, "lugar_desconocida": 0.02}
+    opciones = {"lugar_peso": (0.3, 0.5, 0.7, 0.9, 1.1, 1.3), "lugar_piso": (1e-5, 1e-4, 1e-3, 3e-3), "lugar_desconocida": (3e-3, 0.02, 0.1)}
+    vale = lambda c: min(error(con_lugar(s, g, c) / t, real, peso) for t in (0.8, 1.2))
+    for _ in range(2):
+        for k, valores in opciones.items():
+            c[k] = min((vale(c | {k: x}), x) for x in valores)[1]
+    return c
+
+
+def umbrales(seguro, bien, peso):
+    """"ave": el corte mas bajo que deja 90 % de aciertos. "quiza": desde donde acierta al menos 4 de cada 10."""
+    k = np.argsort(-seguro)
+    acum = np.cumsum((bien * peso)[k]) / np.cumsum(peso[k])
+    sirve = np.flatnonzero(acum >= 0.90)
+    ave = float(seguro[k][sirve[-1]]) if len(sirve) else 0.9
+    quiza, tramos = 0.15, np.linspace(0.02, ave, 20)
+    for a, b in zip(tramos[:-1], tramos[1:]):
+        t = (seguro >= a) & (seguro < b)
+        if t.sum() > 25 and np.average(bien[t], weights=peso[t]) >= 0.4:
+            quiza = float(a)
+            break
+    return {"umbral_ave": round(ave, 3), "umbral_quiza": round(quiza, 3)}
+
+
+def ajustar_es_ave(si, no, perder=0.02):
+    """Regresion logistica de unas pocas senales. El corte deja pasar el 98 % de las aves con que se calibra."""
+    from sklearn.linear_model import LogisticRegression
+    x = np.concatenate([np.stack(list(q.values()), 1) for q in (si, no)])
+    y = np.r_[np.ones(len(x) - len(next(iter(no.values())))), np.zeros(len(next(iter(no.values()))))]
+    m = LogisticRegression(class_weight="balanced", C=1.0, max_iter=1000).fit(x, y)
+    c = {"ave_base": round(float(m.intercept_[0]), 4), "ave_pesos": {k: round(float(w), 4) for k, w in zip(si, m.coef_[0])}}
+    return c | {"umbral_no_ave": round(float(np.quantile(es_ave(si, c), perder)), 4)}
+
+
+def ajustar(s, g, real, peso, si, no):
+    """Todos los numeros de una vez. s: puntajes sin lugar; si, no: las senales de "aqui hay un ave" en aves y en lo demas."""
+    c = ajustar_lugar(s, g, real, peso) | ajustar_es_ave(si, no)
+    for modo in MODOS:
+        q = con_lugar(s, g if modo == "con_lugar" else None, c)
+        t = temperatura(q, real, peso)
+        p = seguridad(q, t)
+        c[modo] = {"temperatura": t} | umbrales(p.max(1), p.argmax(1) == real, peso)
+    return c
+
+
+def guardar(bloque, c):
+    todo = json.loads(RUTA.read_text(encoding="utf-8")) if RUTA.exists() else {}
+    RUTA.write_text(json.dumps(todo | {bloque: c}, indent=1, ensure_ascii=False), encoding="utf-8")
+
+
+def leer_calibracion(bloque):
+    return json.loads(RUTA.read_text(encoding="utf-8"))[bloque]
+
+
+class Respuestas:
+    """Contesta por partes y guarda solo lo necesario para contar: las cinco mejores y que tan seguro esta."""
+
+    def __init__(self, c):
+        self.c, self.partes = c, []
+
+    def sumar(self, s, senales, g=None):
+        fila = {"ave": es_ave(senales, self.c)}
+        for modo in MODOS if g is not None else MODOS[:1]:
+            q = con_lugar(s, g if modo == "con_lugar" else None, self.c)
+            fila[modo] = cinco_mejores(q)
+            fila[modo + "_seguro"] = seguridad(q, self.c[modo]["temperatura"]).max(1)
+        self.partes.append(fila)
+        return self
+
+    def __getitem__(self, k):
+        return np.concatenate([p[k] for p in self.partes])
+
+    def estados(self, modo):
+        """Lo que diria la app: cuantas veces cada cosa."""
+        c, p = self.c[modo], self[modo + "_seguro"]
+        e = np.where(self["ave"] < self.c["umbral_no_ave"], "no es un ave", np.where(
+            p >= c["umbral_ave"], "ave", np.where(p >= c["umbral_quiza"], "quiza", "no la conozco")))
+        return {str(k): int(n) for k, n in zip(*np.unique(e, return_counts=True))}
+
+
+def descalibrado(seguro, bien, peso):
+    """Distancia media entre lo que dice y lo que acierta, en 10 grupos."""
+    k = np.minimum((seguro * 10).astype(int), 9)
+    return sum(peso[k == j].sum() * abs(np.average(bien[k == j], weights=peso[k == j]) - np.average(seguro[k == j], weights=peso[k == j]))
+               for j in range(10) if (k == j).any()) / peso.sum()
+
+
+def informe(r, real, gente, personas, la, lo, otros):
+    """Cuenta e imprime. r: Respuestas de las aves; otros: {nombre: Respuestas} de lo que no es un ave."""
+    igual = 1 / np.bincount(real)[real]
+    igual /= igual.sum()
+    sale = {"muestras": len(real), "especies": len(set(real.tolist())), "personas": len(set(personas))}
+    print(f"{sale['muestras']} muestras de {sale['especies']} especies y {sale['personas']} personas")
+    for modo in MODOS:
+        cinco, seguro = r[modo], r[modo + "_seguro"]
+        bien, pasa = cinco[:, 0] == real, seguro >= r.c[modo]["umbral_ave"]
+        a, b = intervalo(bien, personas)
+        m = medidas(cinco, real, gente) | {"top1_ic95": [a, b], "descalibrado": descalibrado(seguro, bien, igual + gente), "estados": r.estados(modo)}
+        for k, w in (("gente", gente), ("especie", igual)):
+            m[f"dice_ave_{k}"] = np.average(pasa, weights=w)
+            m[f"acierta_si_dice_ave_{k}"] = np.average(bien[pasa], weights=w[pasa])
+        print(linea(modo.replace("_", " "), m))
+        print(f"    acierto simple {m['top1']:.1%} ({a:.1%} a {b:.1%}); lo que dice contra lo que acierta: {m['descalibrado']:.3f} de diferencia\n"
+              f"    dice \"ave\" en {m['dice_ave_gente']:.0%} de lo que hace la gente y acierta {m['acierta_si_dice_ave_gente']:.1%}; "
+              f"por especie, en {m['dice_ave_especie']:.0%} y acierta {m['acierta_si_dice_ave_especie']:.1%}")
+        sale[modo] = m
+    cinco = r["con_lugar"]
+    sale["por_especie"], sale["regiones"] = por_especie(cinco, real), {}
+    for k, f in REGIONES.items():
+        t = f(la, lo)
+        if t.sum() >= 30:
+            sale["regiones"][k] = medidas(cinco[t], real[t], gente[t])
+            print("    " + linea(f"{k} (n {t.sum()})", sale["regiones"][k]))
+    sale["no_ave"] = {"aves_rechazadas": float((r["ave"] < r.c["umbral_no_ave"]).mean())}
+    print(f"  aves que rechaza por error: {sale['no_ave']['aves_rechazadas']:.1%}")
+    for k, q in otros.items():
+        sale["no_ave"][k] = q.estados("sin_lugar")
+        print(f"  {k}: {sale['no_ave'][k]}")
+    return sale
+
+
+def guardar_resultado(nombre, sale):
+    RESULTADOS.mkdir(exist_ok=True)
+    (RESULTADOS / f"{nombre}.json").write_text(json.dumps(sale, indent=1, ensure_ascii=False, default=float), encoding="utf-8")

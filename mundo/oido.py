@@ -8,6 +8,7 @@ Los dos modelos llegan al mismo orden: las 11.131 especies de mundo/datos/especi
 """
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 
 import numpy as np
 import onnxruntime as ort
@@ -75,17 +76,17 @@ class Oido:
 
 
 class OidoLiviano:
-    """Solo los vectores, en la CPU y con un hilo por ventana: se puede llamar desde varios hilos a la vez."""
+    """Solo los vectores. En la CPU usa un hilo por ventana y se puede llamar desde varios hilos a la vez."""
 
-    def __init__(self, modelos=("birdnet", "perch"), hilos=4):
-        o = ort.SessionOptions()
-        o.log_severity_level, o.intra_op_num_threads, o.inter_op_num_threads = 3, 1, 1
-        self.sesiones = {m: ort.InferenceSession(str(LIVIANAS[m][0]), o, providers=["CPUExecutionProvider"]) for m in modelos}
-        self.hilos = hilos
+    def __init__(self, modelos=("birdnet", "perch"), gpu=False, hilos=4):
+        self.sesiones = {m: sesion(LIVIANAS[m][0], gpu, 1) for m in modelos}
+        en_gpu = any("Dml" in p for s in self.sesiones.values() for p in s.get_providers())
+        self.hilos, self.turno = hilos, threading.Lock() if en_gpu else nullcontext()
 
     def escuchar(self, m, x):
         _, ent, vec = LIVIANAS[m]
-        return {"vector": np.concatenate([self.sesiones[m].run([vec], {ent: x[i:i + 1]})[0] for i in range(len(x))])}
+        with self.turno:
+            return {"vector": np.concatenate([self.sesiones[m].run([vec], {ent: x[i:i + 1]})[0] for i in range(len(x))])}
 
     def oir(self, x):
         with ThreadPoolExecutor(self.hilos) as ex:

@@ -3,7 +3,7 @@
 El cubo es publico y esta hecho para esto (https://github.com/inaturalist/inaturalist-open-data). Se baja el
 tamano "medium" (500 px), unos 110 KB por foto. Se puede cortar y volver a correr.
 
-Uso: python mundo/bajar_fotos.py [--parte ajuste] [--hilos 32]
+Uso: python mundo/fotos.py [--parte ajuste] [--hilos 32]
 """
 import argparse
 import csv

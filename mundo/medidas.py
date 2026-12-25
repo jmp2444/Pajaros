@@ -51,10 +51,15 @@ def _peso(filas, todas):
     return w / w.sum()
 
 
-def medidas(puntaje, real, gente=None):
-    orden = np.argpartition(-puntaje, 5, 1)[:, :5]
-    orden = np.take_along_axis(orden, np.argsort(-np.take_along_axis(puntaje, orden, 1), 1), 1)
-    a1, a5 = orden[:, 0] == real, (orden == real[:, None]).any(1)
+def cinco_mejores(puntaje):
+    """(n, 5): las especies con mas puntaje, en orden."""
+    k = np.argpartition(-puntaje, 5, 1)[:, :5]
+    return np.take_along_axis(k, np.argsort(-np.take_along_axis(puntaje, k, 1), 1), 1)
+
+
+def medidas(cinco, real, gente=None):
+    """cinco: lo que da cinco_mejores. real: el numero de la especie correcta."""
+    a1, a5 = cinco[:, 0] == real, (cinco == real[:, None]).any(1)
     e, inv = np.unique(real, return_inverse=True)
     n = np.bincount(inv)
     por, por5 = np.bincount(inv, a1) / n, np.bincount(inv, a5) / n
@@ -79,13 +84,12 @@ def intervalo(aciertos, personas, veces=1000, semilla=0):
     return float(np.quantile(r, 0.025)), float(np.quantile(r, 0.975))
 
 
-def por_especie(puntaje, real):
+def por_especie(cinco, real):
     """{numero de especie: [muestras, aciertos, veces entre las cinco primeras]}: con esto se cuentan las especies probadas."""
-    cinco = np.argpartition(-puntaje, 5, 1)[:, :5]
-    uno, sale = puntaje.argmax(1), {}
-    for i, e in enumerate(real.tolist()):
-        x = sale.setdefault(int(e), [0, 0, 0])
+    sale = {}
+    for c, e in zip(cinco.tolist(), real.tolist()):
+        x = sale.setdefault(e, [0, 0, 0])
         x[0] += 1
-        x[1] += int(uno[i] == e)
-        x[2] += int(e in cinco[i])
+        x[1] += int(c[0] == e)
+        x[2] += int(e in c)
     return sale

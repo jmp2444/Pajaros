@@ -11,6 +11,9 @@ Uso: python mundo/listar_escuela.py [--por-especie 6]    -> mundo/datos/escuela_
      python mundo/listar_escuela.py --comunes            -> mundo/datos/comunes_sonido.csv
        una muestra al azar de lo que la gente subio desde abril de 2026, tal como lo subio: muchos mirlos y pocas
        rarezas. Ensena las aves comunes con muchos ejemplos y, con personas aparte, mide el uso real.
+     python mundo/listar_escuela.py --nuevas 20          -> mundo/datos/nuevas_sonido.csv
+       hasta 20 por especie de lo subido desde abril de 2026, de personas distintas. Los modelos base se publicaron
+       antes: con ellas se ven sus errores de verdad. Con las grabaciones viejas no, porque ya las habian oido.
 Antes: descargar https://api.biodiversitydata.nl/v2/specimen/dwca/getDataSet/wildlife-sounds-birds
        en modelos_base/xeno_dwca/archivo.zip
 """
@@ -79,13 +82,47 @@ def comunes(entrena=9000, valida=1500, por_persona=12, por_especie=80):
               f"personas; {dict(Counter(x['fuente'] for x in f))}")
 
 
+def recientes(por_especie, por_persona=2):
+    """Lo subido desde abril de 2026 por personas que no son del examen ni validan, por rondas: una de cada especie, luego
+    otra de cada una, y asi. Se empieza por personas distintas."""
+    especie_de = nombrador()
+    usadas = {x["id"] for t in ("prueba_sonido", "comunes_sonido") for x in leer(DATOS / f"{t}.csv")}
+    validan = {persona(x["autor"]) for x in leer(DATOS / "comunes_sonido.csv") if x["parte"] == "valida"} | {
+        persona(x["autor"]) for x in leer(DATOS / "prueba_sonido.csv") if x["parte"] == "ajuste" and para_validar(x["autor"])}
+    ya = {x["id"] for x in leer(DATOS / "escuela_sonido.csv")}             # las que ya se bajaron van primero
+    grupos = defaultdict(list)
+    for x in (x for f in ("inat", "xeno") for x in leer(CRUDO / f"{f}.csv")):
+        quien = persona(x["autor"])
+        if x["id"] in usadas or parte_de(x["autor"]) != "ajuste" or quien in validan or not x["licencia"] \
+                or "nd" in re.split(r"[-/ ]", x["licencia"].lower()):
+            continue
+        e = especie_de(x["especie_fuente"])
+        if e:
+            grupos[e].append((x["id"] not in ya, hashlib.sha256(f"nuevas-{x['id']}".encode()).digest(), quien, x))
+    sale = []
+    for e, filas in grupos.items():
+        van, orden = Counter(), []
+        for falta, azar, quien, x in sorted(filas, key=lambda t: t[:2]):
+            van[quien] += 1
+            if van[quien] <= por_persona:
+                orden.append((van[quien], falta, azar, x))
+        sale += [x | {"especie": e, "parte": "entrena", "puesto": k} for k, (*_, x) in enumerate(sorted(orden, key=lambda t: t[:3])[:por_especie])]
+    sale.sort(key=lambda x: x["puesto"])
+    escribir(DATOS / "nuevas_sonido.csv", sale, ["parte", "especie", "puesto", *CAMPOS])
+    print(f"nuevas: {len(sale)} grabaciones de {len(grupos)} especies y {len({persona(x['autor']) for x in sale})} personas; "
+          f"{dict(Counter(x['fuente'] for x in sale))}; ya estaban bajadas {sum(x['id'] in ya for x in sale)}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--por-especie", type=int, default=6)
     ap.add_argument("--comunes", action="store_true")
+    ap.add_argument("--nuevas", type=int, default=0)
     args = ap.parse_args()
     if args.comunes:
         return comunes()
+    if args.nuevas:
+        return recientes(args.nuevas)
     especie_de, prueba = nombrador(), {x["id"] for x in leer(DATOS / "prueba_sonido.csv")}
     fuera, grupos = Counter(), defaultdict(list)
     with zipfile.ZipFile(ZIP) as z:

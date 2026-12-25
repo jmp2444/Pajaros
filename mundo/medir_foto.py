@@ -9,17 +9,16 @@ de COCO y de otros grupos de iNaturalist. Escribe el bloque foto_<nombre> de mun
 mundo/resultados/foto_<nombre>.json.
 """
 import argparse
-import json
 from collections import defaultdict
 
 import numpy as np
 
-from bajar_fotos import leer_lista
+from fotos import leer_lista
+from calibrar import POR_VEZ, Respuestas, ajustar, error, guardar, guardar_resultado, informe, leer_calibracion
 from comun import CALCULOS, DATOS, aves
-from decidir import RUTA, S, con_lugar, es_ave, puntaje_foto, puntaje_ojo, seguridad, senales_foto
+from decidir import puntaje_foto, puntaje_ojo, senales_foto
 from lugar import Lugar
-from medidas import REGIONES, como_fotografia_la_gente, intervalo, linea, medidas
-from medir_sonido import RESULTADOS, ajustar_es_ave, calibracion_ok, temperatura, umbrales
+from medidas import como_fotografia_la_gente
 
 OJOS = {"completo": ("grande", "mediano"), "navegador": ("mediano",)}
 
@@ -27,14 +26,19 @@ OJOS = {"completo": ("grande", "mediano"), "navegador": ("mediano",)}
 def vistas(lista, ojos, parte):
     """({ojo: vectores}, filas) de las fotos que ya vieron todos los ojos pedidos."""
     fila = {int(x["foto"]): x for x in leer_lista(DATOS / f"{lista}.csv.gz", parte)}
-    por = {}
+    por = {o: {} for o in ojos}
     for o in ojos:
-        por[o] = {}
         for p in sorted((CALCULOS / lista / o).glob(f"{parte}-*.npz")):
             with np.load(p) as z:
                 por[o] |= {int(f): v for f, v in zip(z["foto"], z["vector"]) if int(f) in fila}
     ids = [f for f in fila if all(f in por[o] for o in ojos)]
     return {o: np.stack([por[o][f] for f in ids]) for o in ojos}, [fila[f] for f in ids]
+
+
+def lugares(filas):
+    red = Lugar()
+    return np.concatenate([red.probabilidad([float(x["lat"]) for x in t], [float(x["lon"]) for x in t], [x["fecha"] for x in t]).astype(np.float32)
+                           for t in (filas[i:i + 500] for i in range(0, len(filas), 500))])
 
 
 def pesos(v, real, peso):
@@ -43,28 +47,8 @@ def pesos(v, real, peso):
         return {o: 1.0 for o in v}
     a, b = v
     pa, pb = puntaje_ojo(v[a], a), puntaje_ojo(v[b], b)
-    mejor = (9e9, None)
-    for x in np.linspace(0, 1, 11):
-        s = x * pa + (1 - x) * pb
-        for t in (0.6, 0.8, 1.0, 1.3, 1.7):
-            q = s / t
-            m = q.max(1)
-            e = np.average(m + np.log(np.exp(q - m[:, None]).sum(1)) - q[np.arange(len(q)), real], weights=peso)
-            mejor = min(mejor, (float(e), round(float(x), 2)))
-    return {a: mejor[1], b: round(1 - mejor[1], 2)}
-
-
-def lugar_de_foto(s, g, real, peso):
-    """Peso y piso del lugar por busqueda sencilla."""
-    mejor = (9e9, None)
-    for w in (0.3, 0.5, 0.7, 0.9, 1.1):
-        for piso in (1e-5, 1e-4, 1e-3, 3e-3):
-            for nada in (3e-3, 0.02, 0.1):
-                q = con_lugar(s, g, {"lugar_peso": w, "lugar_piso": piso, "lugar_desconocida": nada})
-                m = q.max(1)
-                e = np.average(m + np.log(np.exp(q - m[:, None]).sum(1)) - q[np.arange(len(q)), real], weights=peso)
-                mejor = min(mejor, (float(e), {"lugar_peso": w, "lugar_piso": piso, "lugar_desconocida": nada}), key=lambda x: x[0])
-    return mejor[1]
+    x = min((min(error((x * pa + (1 - x) * pb) / t, real, peso) for t in (0.6, 1.0, 1.7)), float(x)) for x in np.linspace(0, 1, 11))[1]
+    return {a: round(x, 2), b: round(1 - x, 2)}
 
 
 def main():
@@ -72,72 +56,37 @@ def main():
     ap.add_argument("nombre", choices=list(OJOS))
     ap.add_argument("--final", action="store_true")
     args = ap.parse_args()
-    parte, numero = "examen" if args.final else "ajuste", {x["nombre_cientifico"]: i for i, x in enumerate(aves())}
+    parte, bloque = "examen" if args.final else "ajuste", f"foto_{args.nombre}"
+    numero = {x["nombre_cientifico"]: i for i, x in enumerate(aves())}
     v, filas = vistas("fotos_mundo", OJOS[args.nombre], parte)
-    real = np.array([numero[x["especie"]] for x in filas])
-    nv, nf = vistas("fotos_no_aves", OJOS[args.nombre], parte)
-    gente = como_fotografia_la_gente(filas)
-    igual = 1 / np.bincount(real, minlength=S)[real]
-    igual /= igual.sum()
-    peso = igual + gente
-    la, lo = (np.array([float(x[k] or "nan") for x in filas]) for k in ("lat", "lon"))
-    red, g = Lugar(), np.zeros((len(filas), S), np.float32)
-    for i in range(0, len(filas), 500):
-        g[i:i + 500] = red.probabilidad(la[i:i + 500], lo[i:i + 500], [x["fecha"] for x in filas[i:i + 500]])
-    print(f"{args.nombre}, {parte}: {len(filas)} fotos, {len(set(real.tolist()))} especies, {len({x['persona'] for x in filas})} personas; "
-          f"{len(nf)} fotos sin aves")
-    if args.final:
-        c = json.loads(RUTA.read_text(encoding="utf-8"))[f"foto_{args.nombre}"]
-    else:
-        c = {"peso": pesos(v, real, peso)}
-    s = puntaje_foto(v, c)
-    ns = puntaje_foto(nv, c)
+    real, gente = np.array([numero[x["especie"]] for x in filas]), como_fotografia_la_gente(filas)
+    nv, otras = vistas("fotos_no_aves", OJOS[args.nombre], parte)
     if not args.final:
-        c |= lugar_de_foto(s, g, real, peso)
-        c |= ajustar_es_ave(senales_foto(s, v), senales_foto(ns, nv))
-    sale = {"parte": parte, "fotos": len(filas), "especies": len(set(real.tolist())), "personas": len({x["persona"] for x in filas})}
-    for modo, q in (("sin_lugar", s), ("con_lugar", con_lugar(s, g, c))):
-        if not args.final:
-            c[modo] = {"temperatura": temperatura(q, real, peso)}
-        p = seguridad(q, c[modo]["temperatura"])
-        seguro, bien = p.max(1), p.argmax(1) == real
-        if not args.final:
-            c[modo]["umbral_ave"], c[modo]["umbral_quiza"] = umbrales(seguro, bien, peso)
-        m = medidas(q, real, gente)
-        pasa = seguro >= c[modo]["umbral_ave"]
-        a, b = intervalo(bien, [x["persona"] for x in filas])
-        m |= {"calibracion": calibracion_ok(seguro, bien, peso), "dice_ave_gente": np.average(pasa, weights=gente),
-              "acierta_si_dice_ave_gente": np.average(bien[pasa], weights=gente[pasa]), "dice_ave_especie": np.average(pasa, weights=igual),
-              "acierta_si_dice_ave_especie": np.average(bien[pasa], weights=igual[pasa]), "top1_ic95": [a, b]}
-        print(linea(modo, m))
-        print(f"    {json.dumps(c[modo])}  acierto simple {m['top1']:.1%} ({a:.1%} a {b:.1%})  error de calibracion {m['calibracion']:.3f}\n"
-              f"    dice 'ave' en {m['dice_ave_gente']:.0%} de lo que fotografia la gente y acierta {m['acierta_si_dice_ave_gente']:.1%}; "
-              f"por especie, en {m['dice_ave_especie']:.0%} y acierta {m['acierta_si_dice_ave_especie']:.1%}")
-        if modo == "con_lugar":
-            m["regiones"] = {}
-            for r, f in REGIONES.items():
-                t = f(la, lo)
-                if t.sum() >= 30:
-                    m["regiones"][r] = medidas(q[t], real[t], gente[t])
-                    print("    " + linea(f"{r} (n {t.sum()})", m["regiones"][r]))
-        sale[modo] = m
-    si, no = es_ave(senales_foto(s, v), c), es_ave(senales_foto(ns, nv), c)
-    seguro = seguridad(ns, c["sin_lugar"]["temperatura"]).max(1)
-    sale["no_ave"], grupos = {"aves_rechazadas": float((si < c["umbral_no_ave"]).mean())}, defaultdict(lambda: defaultdict(int))
-    for i, x in enumerate(nf):
-        grupos[x["grupo"]]["no es un ave" if no[i] < c["umbral_no_ave"] else "ave" if seguro[i] >= c["sin_lugar"]["umbral_ave"] else
-                           "quiza" if seguro[i] >= c["sin_lugar"]["umbral_quiza"] else "no la conozco"] += 1
-    sale["no_ave"] |= {"grupos": grupos, "avisa": float((no < c["umbral_no_ave"]).mean())}
-    print(f"  aves que rechaza por error: {sale['no_ave']['aves_rechazadas']:.1%}; fotos sin ave en que avisa: {sale['no_ave']['avisa']:.1%}")
-    for k, d in grupos.items():
-        print(f"    {k} (n {sum(d.values())}): {dict(d)}")
+        # con una parte alcanza para calibrar, y cabe en la memoria
+        k = np.random.default_rng(0).permutation(len(filas))[:6000]
+        igual = 1 / np.bincount(real[k])[real[k]]
+        peso, vk = igual / igual.sum() + gente[k] / gente[k].sum(), {o: x[k] for o, x in v.items()}
+        c = {"peso": pesos(vk, real[k], peso)}
+        s = puntaje_foto(vk, c)
+        c |= ajustar(s, lugares([filas[i] for i in k]), real[k], peso, senales_foto(s, vk), senales_foto(puntaje_foto(nv, c), nv))
+        guardar(bloque, c)
+        print(c)
+    c = leer_calibracion(bloque)
+    r, por, otros = Respuestas(c), defaultdict(list), {}
+    for i in range(0, len(filas), POR_VEZ):
+        t = {o: x[i:i + POR_VEZ] for o, x in v.items()}
+        s = puntaje_foto(t, c)
+        r.sumar(s, senales_foto(s, t), lugares(filas[i:i + POR_VEZ]))
+    for i, x in enumerate(otras):
+        por[x["grupo"]].append(i)
+    for grupo, i in por.items():
+        t = {o: x[i] for o, x in nv.items()}
+        s = puntaje_foto(t, c)
+        otros[grupo] = Respuestas(c).sumar(s, senales_foto(s, t))
+    la, lo = (np.array([float(x[k]) for x in filas]) for k in ("lat", "lon"))
+    sale = informe(r, real, gente, [x["persona"] for x in filas], la, lo, otros)
     if args.final:
-        RESULTADOS.mkdir(exist_ok=True)
-        (RESULTADOS / f"foto_{args.nombre}.json").write_text(json.dumps(sale, indent=1, ensure_ascii=False, default=float), encoding="utf-8")
-    else:
-        todo = json.loads(RUTA.read_text(encoding="utf-8")) if RUTA.exists() else {}
-        todo[f"foto_{args.nombre}"] = c
-        RUTA.write_text(json.dumps(todo, indent=1, ensure_ascii=False), encoding="utf-8")
+        guardar_resultado(bloque, sale)
 
 
 if __name__ == "__main__":

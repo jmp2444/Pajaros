@@ -1,15 +1,15 @@
-"""Arma el oido que corre en el navegador: una o dos redes livianas y encima nuestra cabeza, en un solo archivo.
+"""Arma el oido que corre en el navegador: dos redes livianas y encima nuestra cabeza, en un solo archivo.
 
   BirdNET liviano (podado oficial, 43 MB)  -> vector de 1.280 numeros --+
                                                                          +--> una salida por especie, y al final
   Perch 2 (solo el vector, 25 MB)          -> vector de 1.536 numeros --+     lo que no es un ave
-  (solo si la cabeza es "doble")
 
-La cabeza es la que entrena mundo/entrenar_oido.py; si todavia no existe, la original de BirdNET. Los pesos grandes
-se guardan en 8 bits con una escala por fila, y se comprueba que la respuesta sea la misma.
+La cabeza es la que entrena mundo/entrenar_oido.py. Los pesos grandes se guardan en 8 bits con una escala por fila, y se
+comprueba que la respuesta sea la misma.
 
 Deja en web/publico/mundo/: oido.onnx en partes de menos de 25 MB (limite de Cloudflare) y oido.json.
-Uso: python mundo/armar_navegador.py [doble | navegador | original] [--salida carpeta]
+Uso: python mundo/armar_navegador.py [--salida carpeta]
+     python mundo/armar_navegador.py --original       solo saca la cabeza original de BirdNET, que usa el entrenamiento
 """
 import argparse
 import json
@@ -48,24 +48,18 @@ def salidas():
 
 def guardar_original():
     """La cabeza original de BirdNET, ordenada por especie: es el punto de partida de la nuestra."""
-    filas, especies, _ = salidas()
+    filas, especies, otras = salidas()
     fuente = {i.name: i for i in onnx.load(FUENTE).graph.initializer if i.name.startswith("head.")}
     w = numpy_helper.to_array(fuente["head.weight"])[filas].astype(np.float16)
     b = numpy_helper.to_array(fuente["head.bias"])[filas].astype(np.float32)
     n = len(especies)
-    np.savez(CALCULOS / "cabeza_original.npz", w=w[:n], b=b[:n], especies=np.array(especies), w_otras=w[n:], b_otras=b[n:])
+    np.savez(CALCULOS / "cabeza_original.npz", w=w[:n], b=b[:n], especies=np.array(especies), w_otras=w[n:], b_otras=b[n:], otras=np.array(otras))
 
 
-def nuestra(nombre):
-    """(especies, piezas de la cabeza que va al navegador): w, b, w_otras, b_otras y, si tiene adaptador, baja, baja_b y v."""
-    with np.load(CALCULOS / "cabeza_original.npz") as z:
-        o = {k: z[k] for k in z}
-    if nombre == "original":
-        return o["especies"], {k: o[k].astype(np.float32) for k in ("w", "b", "w_otras", "b_otras")}
-    c = cabeza(nombre)
-    # quedan las que ya conocia BirdNET, las que copia de Perch y las que aprendio de la escuela
-    sirve = np.flatnonzero(c["conocia"] | conoce("perch") & (nombre == "doble") | (np.abs(c["w"]).max(1) > 1e-3))
-    return sirve, {k: c[k][sirve] if k in ("w", "b", "v") else c[k] for k in ("w", "b", "v", "baja", "baja_b", "w_otras", "b_otras") if k in c}
+def nuestra():
+    """(especies que conoce alguna de las dos redes, piezas de la cabeza)"""
+    c, sirve = cabeza(), np.flatnonzero(conoce("birdnet") | conoce("perch"))
+    return sirve, {k: c[k][sirve] if k in ("w", "b", "v") else c[k] for k in ("w", "b", "v", "baja", "baja_b", "w_otras", "b_otras")}
 
 
 def sin_fp16(m):
@@ -111,25 +105,22 @@ def con_prefijo(nodos, pesos, prefijo, cambios):
     return nuevos, pesos
 
 
-def armar(nombre):
-    especies, c = nuestra(nombre)
+def armar():
+    especies, c = nuestra()
     a = sin_fp16(onnx.load(PODADO))
     nodos, pesos = con_prefijo(*hasta(a, "embeddings"), "b/", {"input": "audio"})
-    vector = "b/embeddings"
-    if c["w"].shape[1] > 1280:
-        n, p = con_prefijo(*hasta(onnx.load(PERCH), "embedding"), "p/", {"inputs": "audio"})
-        nodos, pesos, vector = nodos + n, pesos + p, "vector"
-        nodos.append(helper.make_node("Concat", ["b/embeddings", "p/embedding"], [vector], axis=1))
-    pesos += [numpy_helper.from_array(np.ascontiguousarray(x, np.float32), f"cabeza.{k}") for k, x in c.items()]
-    recta = lambda x, w, b, sale: helper.make_node("Gemm", [x, f"cabeza.{w}", f"cabeza.{b}"], [sale], transB=1)
-    nodos += [recta("b/embeddings", "w_otras", "b_otras", "otras"), recta(vector, "w", "b", "aves.propia")]
-    aves_ = "aves.propia"
-    if "v" in c:
-        nodos += [recta(vector, "baja", "baja_b", "medio"), helper.make_node("Sigmoid", ["medio"], ["puerta"]),
-                  helper.make_node("Mul", ["medio", "puerta"], ["silu"]),
-                  helper.make_node("Gemm", ["silu", "cabeza.v", "aves.propia"], ["aves"], transB=1)]
-        aves_ = "aves"
-    nodos.append(helper.make_node("Concat", [aves_, "otras"], ["logits"], axis=1))
+    n, p = con_prefijo(*hasta(onnx.load(PERCH), "embedding"), "p/", {"inputs": "audio"})
+    pesos += p + [numpy_helper.from_array(np.ascontiguousarray(x, np.float32), f"cabeza.{k}") for k, x in c.items()]
+    recta = lambda x, w, b, sale: helper.make_node("Gemm", [x, w, b], [sale], transB=1)
+    nodos += n + [
+        helper.make_node("Concat", ["b/embeddings", "p/embedding"], ["vector"], axis=1),
+        recta("vector", "cabeza.w", "cabeza.b", "aves.base"),
+        recta("vector", "cabeza.baja", "cabeza.baja_b", "medio"),
+        helper.make_node("Sigmoid", ["medio"], ["puerta"]),
+        helper.make_node("Mul", ["medio", "puerta"], ["silu"]),
+        recta("silu", "cabeza.v", "aves.base", "aves"),
+        recta("b/embeddings", "cabeza.w_otras", "cabeza.b_otras", "otras"),
+        helper.make_node("Concat", ["aves", "otras"], ["logits"], axis=1)]
     g = helper.make_graph(nodos, "oido", [helper.make_tensor_value_info("audio", TensorProto.FLOAT, ["n", 160000])],
                           [helper.make_tensor_value_info("logits", TensorProto.FLOAT, ["n", len(especies) + len(c["w_otras"])])], pesos)
     m = helper.make_model(g, opset_imports=a.opset_import, ir_version=a.ir_version)
@@ -149,11 +140,13 @@ def partir(ruta):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("nombre", nargs="?", default="doble", choices=["doble", "navegador", "original"])
+    ap.add_argument("--original", action="store_true")
     ap.add_argument("--salida", type=Path, default=WEB)
     args = ap.parse_args()
     guardar_original()
-    m, especies = armar(args.nombre)
+    if args.original:
+        return
+    m, especies = armar()
     args.salida.mkdir(parents=True, exist_ok=True)
     ruta, entero = args.salida / "oido.onnx", args.salida / "oido_32.onnx"
     onnx.save(m, entero)
@@ -170,7 +163,7 @@ def main():
     total, partes = partir(ruta)
     ruta.unlink()
     (args.salida / "oido.json").write_text(json.dumps({
-        "partes": partes, "bytes": total, "sr": 32000, "muestras": 160000, "entrada": "audio", "cabeza": args.nombre,
+        "partes": partes, "bytes": total, "sr": 32000, "muestras": 160000, "entrada": "audio",
         "especies": [int(e) for e in especies], "otras": salidas()[2]}, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
     lista = aves()
     print(f"oido.onnx: {total / 1e6:.0f} MB en {len(partes)} partes, {sum(lista[e]['extinta'] == '0' for e in especies)} aves vivas de {S}")

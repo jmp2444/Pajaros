@@ -1,8 +1,8 @@
 """La cuenta que convierte lo que dicen los modelos en una respuesta. La usan la medicion, el servidor y la pagina.
 
 Canto
-  1. cada ventana de 5 s:  s = a x BirdNET + c x Perch + W x vectores + V x silu(A x vectores + a0) + b
-                           (la cabeza propia: entrenar_oido.py)
+  1. cada ventana de 5 s:  dos redes la vuelven un vector de 2.816 numeros, y nuestra cabeza (entrenar_oido.py) da
+                           s = W x vector + V x silu(A x vector + a0) + b
   2. la grabacion:         logaritmo del promedio de exp(s) entre ventanas; manda el mejor momento
   3. el lugar:             + peso x ln(probabilidad de estar ahi)
   4. seguridad = softmax(puntaje / temperatura)
@@ -22,6 +22,7 @@ from comun import CALCULOS, aves, mapa
 
 RUTA = Path(__file__).resolve().parent / "calibracion.json"
 TABLA = {"birdnet": "birdnet_fuente", "perch": "perch"}
+REDES = ("birdnet", "perch")
 S = 11131
 VENTANAS = 12               # cuantos tramos de 5 s deciden la respuesta: los de mas energia (un minuto)
 
@@ -47,15 +48,13 @@ def log_softmax(x):
 SIN_SALIDA = -12.0          # punto de partida de una especie que BirdNET no conoce: la decide nuestra cabeza
 
 
-@lru_cache(maxsize=4)
-def cabeza(nombre):
-    """La cabeza de sonido ya entrenada: 'completo' (este computador), 'doble' o 'navegador'."""
-    with np.load(CALCULOS / f"oido_{nombre}.npz") as z:
+@lru_cache(maxsize=1)
+def cabeza():
+    """La cabeza de sonido ya entrenada, la misma en este computador y en la pagina."""
+    with np.load(CALCULOS / "oido.npz") as z:
         c = {k: z[k] for k in z if k != "numeros"} | json.loads(str(z["numeros"]))
-    if nombre != "completo":
-        with np.load(CALCULOS / "cabeza_original.npz") as o:
-            c["conocia"] = np.isin(np.arange(S), o["especies"])
-            c["w_otras"], c["b_otras"] = o["w_otras"].astype(np.float32), o["b_otras"]
+    with np.load(CALCULOS / "cabeza_original.npz") as o:
+        c["w_otras"], c["b_otras"], c["otras"] = o["w_otras"].astype(np.float32), o["b_otras"], o["otras"]
     return c
 
 
@@ -63,23 +62,11 @@ def silu(x):
     return x / (1 + np.exp(-np.clip(x, -60, 60)))
 
 
-def corregir(c, vectores):
-    """La parte que sale de los vectores: (ventanas, especies)."""
-    x = np.concatenate([vectores[m].astype(np.float32) for m in c["vectores"]], 1)
-    s = x @ c["w"].T + c["b"]
-    return s + silu(x @ c["baja"].T + c["baja_b"]) @ c["v"].T if "v" in c else s
-
-
-def oir_ventanas(nombre, logits, vectores):
-    """Puntaje de cada especie en cada ventana: (ventanas, especies)."""
-    c = cabeza(nombre)
-    s = corregir(c, vectores)
-    if nombre == "completo":
-        for m, a in c["peso"].items():
-            x = logits[m].astype(np.float32)
-            x = log_softmax(x) if m == "perch" else x
-            s = s + a * np.where(conoce(m), x, c["neutro"][m])
-    return s
+def oir_ventanas(vectores, c=None):
+    """{red: (ventanas, largo)} -> puntaje de cada especie en cada ventana: (ventanas, especies)."""
+    c = c or cabeza()
+    x = np.concatenate([vectores[m].astype(np.float32) for m in REDES], 1)
+    return x @ c["w"].T + c["b"] + silu(x @ c["baja"].T + c["baja_b"]) @ c["v"].T
 
 
 def juntar(s):
@@ -128,12 +115,15 @@ def seguridad(puntajes, temperatura=1.0):
     return np.exp(log_softmax(puntajes / temperatura))
 
 
-def otra_cosa(nombre, r):
-    """Que tanto suena a algo que no es ave (rana, insecto, voz, motor): el promedio entre ventanas del mayor logit."""
-    if nombre == "completo":
-        return float(np.mean(r["birdnet"]["no_ave"].astype(np.float32)))
-    c = cabeza(nombre)
-    return float((r["birdnet"]["vector"].astype(np.float32) @ c["w_otras"].T + c["b_otras"]).max(1).mean())
+def otras_cosas(vectores):
+    """Que tanto suena cada ventana a cada cosa que no es un ave: ranas, insectos, mamiferos, voces, motores."""
+    c = cabeza()
+    return vectores["birdnet"].astype(np.float32) @ c["w_otras"].T + c["b_otras"]
+
+
+def otra_cosa(vectores):
+    """El promedio entre ventanas del mayor puntaje de lo que no es un ave."""
+    return float(otras_cosas(vectores).max(1).mean())
 
 
 def senales(s, otra):
