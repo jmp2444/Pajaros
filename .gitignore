@@ -34,6 +34,7 @@ web/.wrangler/
 modelos_base/
 huggingface/
 .venv-gpu/
+.venv-dml/
 mundo/datos/crudo/
 mundo/datos/*.npy
 mundo/calculos/

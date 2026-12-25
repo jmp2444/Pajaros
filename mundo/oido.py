@@ -19,6 +19,11 @@ MODELOS = {
     "perch": (BASE / "perch" / "perch_v2_no_dft.onnx", "label", "embedding", "perch"),
 }
 VACIO = {"birdnet": -30.0, "perch": -30.0}
+# las dos redes sin sus cabezas: lo unico que necesita la version "doble"
+LIVIANAS = {
+    "birdnet": (BASE / "zenodo" / "birdnet_fp16_pruned.onnx", "input", "embeddings"),
+    "perch": (BASE / "perch" / "vector_fp32.onnx", "inputs", "embedding"),
+}
 
 
 def sesion(ruta, gpu, hilos):
@@ -49,7 +54,8 @@ class Oido:
             f = leer(DATOS / f"etiquetas_{MODELOS[m][3]}.csv")
             self.no_ave[m] = np.array([int(x["salida"]) for x in f if x["ave"] != "1"])
 
-    def _correr(self, m, x):
+    def escuchar(self, m, x):
+        """Lo que oye un solo modelo."""
         s, (_, sal, vec, tabla) = self.sesiones[m], MODELOS[m]
         ent = s.get_inputs()[0].name
         partes = []
@@ -63,6 +69,25 @@ class Oido:
     def oir(self, x):
         """x: (n, 160000). Devuelve {modelo: {logits (n, 11131), vector, no_ave (n,)}}."""
         if len(self.modelos) == 1:
-            return {self.modelos[0]: self._correr(self.modelos[0], x)}
+            return {self.modelos[0]: self.escuchar(self.modelos[0], x)}
         with ThreadPoolExecutor(len(self.modelos)) as ex:
-            return dict(zip(self.modelos, ex.map(lambda m: self._correr(m, x), self.modelos)))
+            return dict(zip(self.modelos, ex.map(lambda m: self.escuchar(m, x), self.modelos)))
+
+
+class OidoLiviano:
+    """Solo los vectores, en la CPU y con un hilo por ventana: se puede llamar desde varios hilos a la vez."""
+
+    def __init__(self, modelos=("birdnet", "perch"), hilos=4):
+        o = ort.SessionOptions()
+        o.log_severity_level, o.intra_op_num_threads, o.inter_op_num_threads = 3, 1, 1
+        self.sesiones = {m: ort.InferenceSession(str(LIVIANAS[m][0]), o, providers=["CPUExecutionProvider"]) for m in modelos}
+        self.hilos = hilos
+
+    def escuchar(self, m, x):
+        _, ent, vec = LIVIANAS[m]
+        return {"vector": np.concatenate([self.sesiones[m].run([vec], {ent: x[i:i + 1]})[0] for i in range(len(x))])}
+
+    def oir(self, x):
+        with ThreadPoolExecutor(self.hilos) as ex:
+            tareas = {m: [ex.submit(self.escuchar, m, x[i:i + 1]) for i in range(len(x))] for m in self.sesiones}
+            return {m: {"vector": np.concatenate([t.result()["vector"] for t in ts])} for m, ts in tareas.items()}

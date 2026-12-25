@@ -21,7 +21,7 @@ import onnxruntime as ort
 from onnx import TensorProto, helper, numpy_helper
 
 from comun import BASE, CALCULOS, DATOS, RAIZ, abrir_audio, aves, leer, ventanas
-from decidir import S, SIN_SALIDA, cabeza
+from decidir import S, cabeza, conoce
 from liviano import a_fp16, a_int8, peso_mb
 
 PODADO = BASE / "zenodo" / "birdnet_fp16_pruned.onnx"
@@ -57,19 +57,15 @@ def guardar_original():
 
 
 def nuestra(nombre):
-    """(especies, {modelo: w}, b, w_otras, b_otras) de la cabeza que va al navegador."""
+    """(especies, piezas de la cabeza que va al navegador): w, b, w_otras, b_otras y, si tiene adaptador, baja, baja_b y v."""
     with np.load(CALCULOS / "cabeza_original.npz") as z:
         o = {k: z[k] for k in z}
     if nombre == "original":
-        return o["especies"], {"birdnet": o["w"].astype(np.float32)}, o["b"], o["w_otras"].astype(np.float32), o["b_otras"]
+        return o["especies"], {k: o[k].astype(np.float32) for k in ("w", "b", "w_otras", "b_otras")}
     c = cabeza(nombre)
-    w = {"birdnet": c["w"][:, :1280] + c["peso"]["birdnet"] * c["w0"]}
-    if nombre == "doble":
-        w["perch"] = c["w"][:, 1280:]
-    b = c["b"] + c["peso"]["birdnet"] * c["b0"]
-    # quedan las que ya conocia BirdNET y las que aprendio de la escuela
-    sirve = np.flatnonzero((c["b0"] > SIN_SALIDA) | (np.abs(c["w"]).max(1) > 1e-3))
-    return sirve, {m: x[sirve] for m, x in w.items()}, b[sirve], c["w_otras"], c["b_otras"]
+    # quedan las que ya conocia BirdNET, las que copia de Perch y las que aprendio de la escuela
+    sirve = np.flatnonzero(c["conocia"] | conoce("perch") & (nombre == "doble") | (np.abs(c["w"]).max(1) > 1e-3))
+    return sirve, {k: c[k][sirve] if k in ("w", "b", "v") else c[k] for k in ("w", "b", "v", "baja", "baja_b", "w_otras", "b_otras") if k in c}
 
 
 def sin_fp16(m):
@@ -116,26 +112,26 @@ def con_prefijo(nodos, pesos, prefijo, cambios):
 
 
 def armar(nombre):
-    especies, w, b, wo, bo = nuestra(nombre)
+    especies, c = nuestra(nombre)
     a = sin_fp16(onnx.load(PODADO))
     nodos, pesos = con_prefijo(*hasta(a, "embeddings"), "b/", {"input": "audio"})
-    vector = {"birdnet": "b/embeddings"}
-    if "perch" in w:
+    vector = "b/embeddings"
+    if c["w"].shape[1] > 1280:
         n, p = con_prefijo(*hasta(onnx.load(PERCH), "embedding"), "p/", {"inputs": "audio"})
-        nodos, pesos, vector["perch"] = nodos + n, pesos + p, "p/embedding"
-    t = lambda x, n: numpy_helper.from_array(np.ascontiguousarray(x, np.float32), n)
-    pesos += [t(w["birdnet"], "cabeza.b"), t(b, "cabeza.sesgo"), t(wo, "otras.w"), t(bo, "otras.sesgo")]
-    nodos += [helper.make_node("Gemm", ["b/embeddings", "cabeza.b", "cabeza.sesgo"], ["aves.b"], transB=1),
-              helper.make_node("Gemm", ["b/embeddings", "otras.w", "otras.sesgo"], ["otras"], transB=1)]
-    aves_ = "aves.b"
-    if "perch" in w:
-        pesos.append(t(w["perch"], "cabeza.p"))
-        nodos += [helper.make_node("Gemm", ["p/embedding", "cabeza.p"], ["aves.p"], transB=1),
-                  helper.make_node("Add", ["aves.b", "aves.p"], ["aves"])]
+        nodos, pesos, vector = nodos + n, pesos + p, "vector"
+        nodos.append(helper.make_node("Concat", ["b/embeddings", "p/embedding"], [vector], axis=1))
+    pesos += [numpy_helper.from_array(np.ascontiguousarray(x, np.float32), f"cabeza.{k}") for k, x in c.items()]
+    recta = lambda x, w, b, sale: helper.make_node("Gemm", [x, f"cabeza.{w}", f"cabeza.{b}"], [sale], transB=1)
+    nodos += [recta("b/embeddings", "w_otras", "b_otras", "otras"), recta(vector, "w", "b", "aves.propia")]
+    aves_ = "aves.propia"
+    if "v" in c:
+        nodos += [recta(vector, "baja", "baja_b", "medio"), helper.make_node("Sigmoid", ["medio"], ["puerta"]),
+                  helper.make_node("Mul", ["medio", "puerta"], ["silu"]),
+                  helper.make_node("Gemm", ["silu", "cabeza.v", "aves.propia"], ["aves"], transB=1)]
         aves_ = "aves"
     nodos.append(helper.make_node("Concat", [aves_, "otras"], ["logits"], axis=1))
     g = helper.make_graph(nodos, "oido", [helper.make_tensor_value_info("audio", TensorProto.FLOAT, ["n", 160000])],
-                          [helper.make_tensor_value_info("logits", TensorProto.FLOAT, ["n", len(especies) + len(wo)])], pesos)
+                          [helper.make_tensor_value_info("logits", TensorProto.FLOAT, ["n", len(especies) + len(c["w_otras"])])], pesos)
     m = helper.make_model(g, opset_imports=a.opset_import, ir_version=a.ir_version)
     onnx.checker.check_model(m)
     return m, especies

@@ -1,7 +1,8 @@
 """La cuenta que convierte lo que dicen los modelos en una respuesta. La usan la medicion, el servidor y la pagina.
 
 Canto
-  1. cada ventana de 5 s:  s = a x BirdNET + c x Perch + W x vectores + b      (la cabeza propia: entrenar_oido.py)
+  1. cada ventana de 5 s:  s = a x BirdNET + c x Perch + W x vectores + V x silu(A x vectores + a0) + b
+                           (la cabeza propia: entrenar_oido.py)
   2. la grabacion:         logaritmo del promedio de exp(s) entre ventanas; manda el mejor momento
   3. el lugar:             + peso x ln(probabilidad de estar ahi)
   4. seguridad = softmax(puntaje / temperatura)
@@ -22,6 +23,7 @@ from comun import CALCULOS, aves, mapa
 RUTA = Path(__file__).resolve().parent / "calibracion.json"
 TABLA = {"birdnet": "birdnet_fuente", "perch": "perch"}
 S = 11131
+VENTANAS = 12               # cuantos tramos de 5 s deciden la respuesta: los de mas energia (un minuto)
 
 
 @lru_cache(maxsize=1)
@@ -42,32 +44,41 @@ def log_softmax(x):
     return x - m - np.log(np.exp(x - m).sum(-1, keepdims=True))
 
 
+SIN_SALIDA = -12.0          # punto de partida de una especie que BirdNET no conoce: la decide nuestra cabeza
+
+
 @lru_cache(maxsize=4)
 def cabeza(nombre):
     """La cabeza de sonido ya entrenada: 'completo' (este computador), 'doble' o 'navegador'."""
     with np.load(CALCULOS / f"oido_{nombre}.npz") as z:
-        c = {"w": z["w"], "b": z["b"], **json.loads(str(z["numeros"]))}
+        c = {k: z[k] for k in z if k != "numeros"} | json.loads(str(z["numeros"]))
     if nombre != "completo":
         with np.load(CALCULOS / "cabeza_original.npz") as o:
-            c["w0"], c["b0"] = np.zeros((S, 1280), np.float32), np.full(S, SIN_SALIDA, np.float32)
-            c["w0"][o["especies"]], c["b0"][o["especies"]] = o["w"].astype(np.float32), o["b"]
+            c["conocia"] = np.isin(np.arange(S), o["especies"])
             c["w_otras"], c["b_otras"] = o["w_otras"].astype(np.float32), o["b_otras"]
     return c
 
 
-SIN_SALIDA = -12.0          # punto de partida de una especie que BirdNET no conoce: la decide nuestra cabeza
+def silu(x):
+    return x / (1 + np.exp(-np.clip(x, -60, 60)))
+
+
+def corregir(c, vectores):
+    """La parte que sale de los vectores: (ventanas, especies)."""
+    x = np.concatenate([vectores[m].astype(np.float32) for m in c["vectores"]], 1)
+    s = x @ c["w"].T + c["b"]
+    return s + silu(x @ c["baja"].T + c["baja_b"]) @ c["v"].T if "v" in c else s
 
 
 def oir_ventanas(nombre, logits, vectores):
     """Puntaje de cada especie en cada ventana: (ventanas, especies)."""
     c = cabeza(nombre)
-    s = np.concatenate([vectores[m].astype(np.float32) for m in c["vectores"]], 1) @ c["w"].T + c["b"]
-    if nombre != "completo":
-        return s + c["peso"]["birdnet"] * (vectores["birdnet"].astype(np.float32) @ c["w0"].T + c["b0"])
-    for m, a in c["peso"].items():
-        x = logits[m].astype(np.float32)
-        x = log_softmax(x) if m == "perch" else x
-        s = s + a * np.where(conoce(m), x, c["neutro"][m])
+    s = corregir(c, vectores)
+    if nombre == "completo":
+        for m, a in c["peso"].items():
+            x = logits[m].astype(np.float32)
+            x = log_softmax(x) if m == "perch" else x
+            s = s + a * np.where(conoce(m), x, c["neutro"][m])
     return s
 
 

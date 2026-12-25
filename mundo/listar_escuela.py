@@ -8,11 +8,15 @@ Reglas: ninguna persona del examen, ninguna grabacion de la prueba, y ninguna li
 derivadas (ND). Primero las de mejor calidad, sin otras especies de fondo y una por persona.
 
 Uso: python mundo/listar_escuela.py [--por-especie 6]    -> mundo/datos/escuela_sonido.csv
+     python mundo/listar_escuela.py --comunes            -> mundo/datos/comunes_sonido.csv
+       una muestra al azar de lo que la gente subio desde abril de 2026, tal como lo subio: muchos mirlos y pocas
+       rarezas. Ensena las aves comunes con muchos ejemplos y, con personas aparte, mide el uso real.
 Antes: descargar https://api.biodiversitydata.nl/v2/specimen/dwca/getDataSet/wildlife-sounds-birds
        en modelos_base/xeno_dwca/archivo.zip
 """
 import argparse
 import csv
+import hashlib
 import io
 import re
 import sys
@@ -21,6 +25,7 @@ from collections import Counter, defaultdict
 
 from comun import BASE, DATOS, escribir, leer
 from especies import AviList
+from limpieza import para_validar
 from listar_sonido import CAMPOS, CRUDO, parte_de, persona
 
 ZIP = BASE / "xeno_dwca" / "archivo.zip"
@@ -32,10 +37,8 @@ def tabla(z, nombre):
     return csv.DictReader(io.TextIOWrapper(z.open(nombre), encoding="utf-8-sig", newline=""))
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--por-especie", type=int, default=6)
-    args = ap.parse_args()
+def nombrador():
+    """Funcion que lleva cualquier nombre cientifico a nuestra lista, o a vacio."""
     avi = AviList(BASE / "avilist" / "avilist_2025.rda")
     nombres = [e["Scientific_name"] for e in avi.especies]
     pareja = {}
@@ -47,8 +50,43 @@ def main():
             i, _ = avi.buscar(n, ingles=ingles)
             pareja[n] = nombres[i] if i >= 0 else ""
         return pareja[n]
+    return especie_de
 
-    prueba = {x["id"] for x in leer(DATOS / "prueba_sonido.csv")}
+
+def comunes(entrena=9000, valida=1500, por_persona=12, por_especie=80):
+    """Al azar entre lo subido, sin personas del examen ni nada que ya este en la prueba o en la escuela."""
+    especie_de, usadas = nombrador(), {x["id"] for t in ("prueba_sonido", "escuela_sonido") for x in leer(DATOS / f"{t}.csv")}
+    todas = [x for f in ("inat", "xeno") for x in leer(CRUDO / f"{f}.csv")]
+    todas.sort(key=lambda x: hashlib.sha256(f"comunes-{x['id']}".encode()).digest())
+    tope, sale = {"entrena": entrena, "valida": valida}, []
+    personas, especies, van = Counter(), Counter(), Counter()
+    for x in todas:
+        parte, quien = "valida" if para_validar(x["autor"]) else "entrena", persona(x["autor"])
+        if van[parte] >= tope[parte] or x["id"] in usadas or parte_de(x["autor"]) != "ajuste" or not x["licencia"] \
+                or "nd" in re.split(r"[-/ ]", x["licencia"].lower()) or personas[quien] >= por_persona:
+            continue
+        e = especie_de(x["especie_fuente"])
+        if not e or parte == "entrena" and especies[e] >= por_especie:
+            continue
+        personas[quien] += 1
+        especies[e] += parte == "entrena"
+        van[parte] += 1
+        sale.append(x | {"especie": e, "parte": parte, "puesto": 0})
+    escribir(DATOS / "comunes_sonido.csv", sale, ["parte", "especie", "puesto", *CAMPOS])
+    for t in tope:
+        f = [x for x in sale if x["parte"] == t]
+        print(f"comunes, {t}: {len(f)} grabaciones de {len({x['especie'] for x in f})} especies y {len({persona(x['autor']) for x in f})} "
+              f"personas; {dict(Counter(x['fuente'] for x in f))}")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--por-especie", type=int, default=6)
+    ap.add_argument("--comunes", action="store_true")
+    args = ap.parse_args()
+    if args.comunes:
+        return comunes()
+    especie_de, prueba = nombrador(), {x["id"] for x in leer(DATOS / "prueba_sonido.csv")}
     fuera, grupos = Counter(), defaultdict(list)
     with zipfile.ZipFile(ZIP) as z:
         sonido = {}

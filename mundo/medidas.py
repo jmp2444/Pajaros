@@ -77,3 +77,15 @@ def intervalo(aciertos, personas, veces=1000, semilla=0):
     k = azar.integers(0, len(n), (veces, len(n)))
     r = s[k].sum(1) / n[k].sum(1)
     return float(np.quantile(r, 0.025)), float(np.quantile(r, 0.975))
+
+
+def por_especie(puntaje, real):
+    """{numero de especie: [muestras, aciertos, veces entre las cinco primeras]}: con esto se cuentan las especies probadas."""
+    cinco = np.argpartition(-puntaje, 5, 1)[:, :5]
+    uno, sale = puntaje.argmax(1), {}
+    for i, e in enumerate(real.tolist()):
+        x = sale.setdefault(int(e), [0, 0, 0])
+        x[0] += 1
+        x[1] += int(uno[i] == e)
+        x[2] += int(e in cinco[i])
+    return sale

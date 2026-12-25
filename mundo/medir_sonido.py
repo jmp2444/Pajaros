@@ -15,10 +15,11 @@ from collections import defaultdict
 import numpy as np
 
 from comun import CALCULOS, DATOS, RAIZ, leer
-from decidir import RUTA, S, cabeza, con_lugar, es_ave, juntar, log_softmax, oir_ventanas, otra_cosa, seguridad, senales
-from entrenar_oido import NUM, fecha_util, para_validar
+from decidir import RUTA, S, VENTANAS, cabeza, con_lugar, es_ave, juntar, log_softmax, oir_ventanas, otra_cosa, seguridad, senales
+from entrenar_oido import NUM, fecha_util
+from limpieza import para_validar
 from lugar import Lugar
-from medidas import REGIONES, como_graba_la_gente, intervalo, linea, medidas
+from medidas import REGIONES, como_graba_la_gente, intervalo, linea, medidas, por_especie
 
 RESULTADOS = RAIZ / "mundo" / "resultados"
 
@@ -30,7 +31,7 @@ def ventanas_guardadas(lista, modelo, ids):
         with np.load(p) as z:
             if "vector" not in z:
                 continue
-            q, x = z["id"], {k: z[k] for k in ("logits", "vector", "no_ave")}
+            q, x = z["id"], {k: z[k] for k in ("logits", "vector", "no_ave") if k in z}
         corte = np.flatnonzero(np.r_[True, q[1:] != q[:-1], True])
         for a, b in zip(corte[:-1], corte[1:]):
             if q[a] in quiero:
@@ -46,7 +47,7 @@ def puntuar(nombre, lista, filas):
     s, otra = np.zeros((len(filas), S), np.float32), np.zeros(len(filas))
     for i, x in enumerate(filas):
         t = {m: v[m][x["id"]] for m in modelos}
-        s[i] = juntar(oir_ventanas(nombre, {m: q["logits"] for m, q in t.items()}, {m: q["vector"] for m, q in t.items()}))
+        s[i] = juntar(oir_ventanas(nombre, {m: q.get("logits") for m, q in t.items()}, {m: q["vector"] for m, q in t.items()}))
         otra[i] = otra_cosa(nombre, t)
     return filas, s, otra
 
@@ -110,7 +111,7 @@ def main():
     args = ap.parse_args()
     parte = "examen" if args.final else "ajuste"
     filas = [x for x in leer(DATOS / "prueba_sonido.csv") if x["parte"] == parte and (args.final or para_validar(x["autor"]))]
-    filas, s, otra = puntuar(args.nombre, "prueba_sonido", filas)
+    filas, s, otra = puntuar(args.nombre, "prueba_sonido_12", filas)
     real = np.array([NUM[x["especie"]] for x in filas])
     g, la, lo = lugares(filas)
     gente = como_graba_la_gente(filas)
@@ -128,7 +129,7 @@ def main():
     if args.final:
         c = json.loads(RUTA.read_text(encoding="utf-8"))[f"sonido_{args.nombre}"]
     else:
-        c = {k: numeros[k] for k in ("lugar_peso", "lugar_piso", "lugar_desconocida")}
+        c = {"ventanas": VENTANAS} | {k: numeros[k] for k in ("lugar_peso", "lugar_piso", "lugar_desconocida")}
         si = senales(s, otra)
         if ruido:
             c |= ajustar_es_ave(si, {k: np.concatenate([senales(r[1], r[2])[k] for r in ruido.values()]) for k in si})
@@ -151,6 +152,7 @@ def main():
               f"    dice 'ave' en {m['dice_ave_gente']:.0%} de lo que graba la gente y acierta {m['acierta_si_dice_ave_gente']:.1%}; "
               f"por especie, en {m['dice_ave_especie']:.0%} y acierta {m['acierta_si_dice_ave_especie']:.1%}")
         if modo == "con_lugar":
+            sale["por_especie"] = por_especie(q, real)
             m["regiones"] = {}
             for r, f in REGIONES.items():
                 t = f(la, lo)
