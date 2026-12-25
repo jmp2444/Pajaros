@@ -18,7 +18,7 @@ from PIL import Image, ImageOps
 from comun import BASE, CALCULOS, ArchivoMalo
 
 RED = BASE / "biodino" / "rope_deit3_m14_dino-v2-dist-bio"
-GRANDE = BASE / "bioclip25" / "visual_fp16.onnx"
+GRANDE = BASE / "bioclip25" / "visual_fundida_fp16.onnx"
 # {red: en cuantas partes se normaliza su vector}. El nombre es tambien la carpeta en mundo/calculos/<lista>/
 PARTES = {"mediano": 2, "grande": 1}
 NOMBRE = "mediano"
