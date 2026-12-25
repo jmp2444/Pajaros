@@ -21,7 +21,7 @@ import onnxruntime as ort
 from onnx import TensorProto, helper, numpy_helper
 
 from comun import BASE, CALCULOS, DATOS, RAIZ, abrir_audio, aves, leer, ventanas
-from decidir import S, cabeza, conoce
+from decidir import CABEZA_SONIDO, S, cabeza, conoce, huella
 from liviano import a_fp16, a_int8, peso_mb
 
 PODADO = BASE / "zenodo" / "birdnet_fp16_pruned.onnx"
@@ -60,7 +60,7 @@ def guardar_original():
 def nuestra():
     """(especies que conoce alguna de las dos redes, piezas de la cabeza)"""
     c, sirve = cabeza(), np.flatnonzero(conoce("birdnet") | conoce("perch"))
-    return sirve, {k: c[k][sirve] if k in ("w", "b", "v") else c[k] for k in ("w", "b", "v", "baja", "baja_b", "w_otras", "b_otras")}
+    return sirve, {k: c[k][sirve] if k in ("w", "b") else c[k] for k in ("w", "b", "baja", "baja_b", "sube", "w_otras", "b_otras")}
 
 
 def sin_fp16(m):
@@ -111,7 +111,7 @@ def armar():
     a = sin_fp16(onnx.load(PODADO))
     nodos, pesos = con_prefijo(*hasta(a, "embeddings"), "b/", {"input": "audio"})
     n, p = con_prefijo(*hasta(onnx.load(PERCH), "embedding"), "p/", {"inputs": "audio"})
-    partida = {f"{k}.{i}": x for k in ("w", "b", "v") for i, x in enumerate(np.array_split(c.pop(k), TROZOS))}
+    partida = {f"{k}.{i}": x for k in ("w", "b") for i, x in enumerate(np.array_split(c.pop(k), TROZOS))}
     pesos += p + [numpy_helper.from_array(np.ascontiguousarray(x, np.float32), f"cabeza.{k}") for k, x in (c | partida).items()]
     recta = lambda x, w, b, sale: helper.make_node("Gemm", [x, w, b], [sale], transB=1)
     nodos += n + [
@@ -119,7 +119,8 @@ def armar():
         recta("vector", "cabeza.baja", "cabeza.baja_b", "medio"),
         helper.make_node("Sigmoid", ["medio"], ["puerta"]),
         helper.make_node("Mul", ["medio", "puerta"], ["silu"]),
-        *[x for i in range(TROZOS) for x in (recta("vector", f"cabeza.w.{i}", f"cabeza.b.{i}", f"base.{i}"), recta("silu", f"cabeza.v.{i}", f"base.{i}", f"aves.{i}"))],
+        recta("silu", "cabeza.sube", "vector", "movido"),
+        *[recta("movido", f"cabeza.w.{i}", f"cabeza.b.{i}", f"aves.{i}") for i in range(TROZOS)],
         recta("b/embeddings", "cabeza.w_otras", "cabeza.b_otras", "otras"),
         helper.make_node("Concat", [*(f"aves.{i}" for i in range(TROZOS)), "otras"], ["logits"], axis=1)]
     g = helper.make_graph(nodos, "oido", [helper.make_tensor_value_info("audio", TensorProto.FLOAT, ["n", 160000])],
@@ -164,7 +165,7 @@ def main():
     total, partes = partir(ruta)
     ruta.unlink()
     (args.salida / "oido.json").write_text(json.dumps({
-        "partes": partes, "bytes": total, "sr": 32000, "muestras": 160000, "entrada": "audio",
+        "cabeza": huella(CABEZA_SONIDO), "partes": partes, "bytes": total, "sr": 32000, "muestras": 160000, "entrada": "audio",
         "especies": [int(e) for e in especies], "otras": salidas()[2]}, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
     lista = aves()
     print(f"oido.onnx: {total / 1e6:.0f} MB en {len(partes)} partes, {sum(lista[e]['extinta'] == '0' for e in especies)} aves vivas de {S}")

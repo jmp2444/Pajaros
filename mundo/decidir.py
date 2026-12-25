@@ -2,19 +2,20 @@
 
 Canto
   1. cada ventana de 5 s:  dos redes la vuelven un vector de 2.816 numeros, y nuestra cabeza (entrenar_oido.py) da
-                           s = W x vector + V x silu(A x vector + a0) + b
+                           s = w x (x + sube x silu(baja x x + baja_b)) + b
   2. la grabacion:         ln(promedio de exp(filo x s) entre ventanas) / filo; manda el mejor momento, y mas con mas filo.
                            En el promedio cada ventana pesa segun lo fuerte que suena: energia ^ volumen
   3. el lugar:             + peso x ln(probabilidad de estar ahi)
   4. seguridad = softmax(puntaje / temperatura)
 Foto
-  la red vuelve la foto un vector x de 1.024 numeros y nuestra cabeza (entrenar_ojo.py) da
-  s = w x (x + sube x silu(baja x x + baja_b)) + b. Si el ave sale pequena se mira ademas su recorte, que pesa el doble que
-  la foto entera. En el computador hay ademas un ojo grande, con su propia cabeza, y se juntan los dos puntajes. Siguen 3 y 4.
+  la red vuelve la foto un vector x de 1.024 numeros y nuestra cabeza (entrenar_ojo.py) hace la misma cuenta de 1. Si el ave
+  sale pequena se mira ademas su recorte, que pesa el doble que la foto entera. En el computador hay ademas un ojo grande, con
+  su propia cabeza, y se juntan los dos puntajes. Siguen 3 y 4.
 Antes de contestar: es_ave(). Si no hay un ave, no se dice una especie.
 
 Los numeros viven en mundo/calibracion.json. Se ajustaron con la parte "ajuste", nunca con el examen.
 """
+import hashlib
 import json
 from functools import lru_cache
 from pathlib import Path
@@ -51,10 +52,18 @@ def log_softmax(x):
 SIN_SALIDA = -12.0          # punto de partida de una especie que BirdNET no conoce: la decide nuestra cabeza
 
 
+CABEZA_SONIDO, CABEZAS_FOTO = CALCULOS / "oido.npz", {"mediano": CALCULOS / "ojo.npz", "grande": CALCULOS / "ojo_grande.npz"}
+
+
+def huella(*rutas):
+    """Con que cabezas se hizo algo. La llevan la calibracion y los archivos de la pagina: si una cabeza cambia y lo demas no, se nota."""
+    return "-".join(hashlib.sha256(r.read_bytes()).hexdigest()[:12] for r in rutas)
+
+
 @lru_cache(maxsize=1)
 def cabeza():
     """La cabeza de sonido ya entrenada, la misma en este computador y en la pagina."""
-    with np.load(CALCULOS / "oido.npz") as z:
+    with np.load(CABEZA_SONIDO) as z:
         c = {k: z[k] for k in z if k not in ("numeros", "entreno")} | json.loads(str(z["numeros"]))
     with np.load(CALCULOS / "cabeza_original.npz") as o:
         c["w_otras"], c["b_otras"], c["otras"] = o["w_otras"].astype(np.float32), o["b_otras"], o["otras"]
@@ -65,11 +74,14 @@ def silu(x):
     return x / (1 + np.exp(-np.clip(x, -60, 60)))
 
 
+def puntuar(x, c):
+    """Vectores (n, largo) -> puntaje de cada especie, con una de nuestras cabezas, de sonido o de foto."""
+    return (x + silu(x @ c["baja"].T + c["baja_b"]) @ c["sube"].T) @ c["w"].T + c["b"]
+
+
 def oir_ventanas(vectores, c=None):
     """{red: (ventanas, largo)} -> puntaje de cada especie en cada ventana: (ventanas, especies)."""
-    c = c or cabeza()
-    x = np.concatenate([vectores[m].astype(np.float32) for m in REDES], 1)
-    return x @ c["w"].T + c["b"] + silu(x @ c["baja"].T + c["baja_b"]) @ c["v"].T
+    return puntuar(np.concatenate([vectores[m].astype(np.float32) for m in REDES], 1), c or cabeza())
 
 
 def juntar(s, filo=1.0, energia=None, volumen=0.0):
@@ -80,13 +92,10 @@ def juntar(s, filo=1.0, energia=None, volumen=0.0):
     return m + np.log((peso[:, None] * np.exp(filo * (s - m))).sum(0) / peso.sum()) / filo
 
 
-CABEZAS_FOTO = {"mediano": CALCULOS / "ojo.npz", "grande": CALCULOS / "ojo_grande.npz"}
-
-
 @lru_cache(maxsize=2)
 def cabeza_foto(red="mediano"):
     with np.load(CABEZAS_FOTO[red]) as z:
-        return {k: z[k] for k in ("baja", "baja_b", "sube", "w", "b", "especies", "w_ave", "b_ave") if k in z}
+        return {k: z[k] for k in ("baja", "baja_b", "sube", "w", "b", "especies", "fotos", "w_ave", "b_ave") if k in z}
 
 
 RECORTE = 2 / 3             # cuanto pesa el recorte del ave; el resto es de la foto entera
@@ -98,8 +107,7 @@ def puntaje_foto(centro, recorte, red="mediano"):
     from ojo import normalizar
     c, q = cabeza_foto(red), 0
     for peso, v in ((1 - RECORTE, centro), (RECORTE, recorte)):
-        x = normalizar(v, red)
-        q = q + peso * ((x + silu(x @ c["baja"].T + c["baja_b"]) @ c["sube"].T) @ c["w"].T + c["b"])
+        q = q + peso * puntuar(normalizar(v, red), c)
     s = np.repeat(q.min(1, keepdims=True) - 5, S, 1)
     s[:, c["especies"]] = q
     return s

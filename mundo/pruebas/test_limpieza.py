@@ -1,4 +1,6 @@
 """El examen no se puede colar en el entrenamiento: por persona, por identidad ni por dia y sitio."""
+import re
+
 import numpy as np
 import pytest
 
@@ -8,6 +10,7 @@ from entrenar_oido import ENTRENA, del_examen, las_que_validan, para_entrenar
 from fotos import leer_lista
 from limpieza import choca, fotos_limpias, limpiar, otras_cuentas, quien, sin_repetir
 from listar_sonido import persona
+from medir_foto import una_por_observacion
 
 
 def fila(e, f, la, lo, autor="Ana"):
@@ -40,7 +43,7 @@ def test_nadie_del_examen_de_sonido_entrena_ni_valida():
     assert len(otras_cuentas()) > 40 and not otras_cuentas() & quien(entrenan + valida)
     assert not {x["id"] for x in examen} & {x["id"] for x in entrenan + valida}
     assert all(x["fecha"] >= "2026-04-01" for x in examen + valida)
-    assert not any("ND" in x["licencia"].upper().replace("-", " ").split() for x in entrenan)
+    assert not any(re.search(r"\bnd\b", x["licencia"].lower()) for x in entrenan)          # "cc-by-nc-nd" y ".../by-nc-nd/4.0/"
     assert not any(choca(limpiar(entrenan, examen), examen))
 
 
@@ -69,6 +72,11 @@ def test_el_mismo_audio_se_reconoce_aunque_el_archivo_este_corrido():
     a, otro = azar.bytes(70_000), azar.bytes(70_000)
     iguales = lambda x, y: len(np.intersect1d(marcas(x), marcas(y)))
     assert iguales(b"etiqueta de otro sitio" + a, a) > 20 and not iguales(a, otro) and not len(marcas(bytes(70_000)))
+
+
+def test_dos_fotos_del_mismo_rato_cuentan_una_vez():
+    f = [fila("Turdus fuscater", "2026-05-01", la, "-74.07") | {"persona": p, "foto": str(i)} for i, (la, p) in enumerate((("4.71", "1"), ("4.71", "1"), ("4.71", "2"), ("4.80", "1")))]
+    assert [x["foto"] for x in una_por_observacion(f)] == ["0", "2", "3"]
 
 
 @pytest.mark.parametrize("campo", ["foto", "persona"])

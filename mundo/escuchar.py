@@ -6,6 +6,8 @@ que no es un ave. Trabaja por lotes de grabaciones: se puede cortar y volver a c
   .venv-gpu/Scripts/python mundo/escuchar.py --modelo birdnet             en la GPU
   .venv/Scripts/python     mundo/escuchar.py --modelo birdnet,perch --liviano --cpu --al-reves --hilos 5
                            solo los vectores, en la CPU: ayuda empezando por el final de la misma lista
+  .venv/Scripts/python     mundo/escuchar.py --modelo birdnet --cpu --hilos 6 --maximo 12 --parte examen --destino prueba_sonido_completo
+                           BirdNET+ completo sobre el examen, para comparar (medir_sonido.py)
 
 Deja mundo/calculos/<nombre de la lista>/<modelo>/<lote>.npz con: id, ini, logits, vector, no_ave.
 Con --compacto no guarda las 11.131 cifras de cada ventana sino las 256 mayores (k, v) y la de la especie
@@ -85,13 +87,13 @@ def main():
     ap.add_argument("--maximo", type=int, default=6, help="ventanas por grabacion")
     ap.add_argument("--salto", type=float, default=5.0, help="segundos entre una ventana y la siguiente")
     ap.add_argument("--cpu", action="store_true")
-    ap.add_argument("--hilos", type=int, default=8)
+    ap.add_argument("--hilos", type=int, default=8, help="en la CPU, cuantas grabaciones a la vez")
     ap.add_argument("--lectores", type=int, default=3)
     ap.add_argument("--esperar", action="store_true", help="sigue hasta que la descarga termine")
     ap.add_argument("--compacto", action="store_true")
     ap.add_argument("--valida", action="store_true", help="solo las personas de ajuste que no entrenan")
     ap.add_argument("--destino", default="", help="carpeta dentro de calculos; si no, la de la lista")
-    ap.add_argument("--liviano", action="store_true", help="solo los vectores, con --hilos grabaciones a la vez: gasta mucha menos memoria")
+    ap.add_argument("--liviano", action="store_true", help="solo los vectores: gasta mucha menos memoria")
     ap.add_argument("--al-reves", action="store_true", help="empieza por el final: para ayudarle a otro proceso")
     args = ap.parse_args()
     # cada proceso numera sus lotes por aparte: asi varios pueden repartirse la misma lista
@@ -105,16 +107,17 @@ def main():
         d.mkdir(parents=True, exist_ok=True)
     hechas = Hechas(destino)
     print(f"{args.modelo}: {len(filas)} en la lista, ya estaban {len(hechas.al_dia())}", flush=True)
-    oido = OidoLiviano(modelos, gpu=not args.cpu) if args.liviano else Oido(tuple(modelos), gpu=not args.cpu, hilos=args.hilos)
+    oido = OidoLiviano(modelos, gpu=not args.cpu) if args.liviano else Oido(tuple(modelos), gpu=not args.cpu, hilos=1)
+    a_la_vez = args.liviano or args.cpu                    # en la CPU rinde mas un hilo por grabacion que varios en la misma
 
     def leer_y_oir(x):
         rid, v, ini = preparar((x, args.carpeta, args.maximo, args.salto))
-        if args.liviano and v is not None:
+        if a_la_vez and v is not None:
             v = {m: oido.escuchar(m, v) for m in modelos}
         return rid, v, ini
 
     inicio, total = time.time(), 0
-    with ThreadPoolExecutor(args.hilos if args.liviano else args.lectores) as ex:
+    with ThreadPoolExecutor(args.hilos if a_la_vez else args.lectores) as ex:
         while True:
             ya = hechas.al_dia()
             faltan = [x for x in filas if x["id"] not in ya]
@@ -138,7 +141,7 @@ def main():
                         continue
                     for m in modelos:
                         if rid in van[m]:
-                            r[m].append((rid, ini, x["especie"], v[m] if args.liviano else oido.escuchar(m, v)))
+                            r[m].append((rid, ini, x["especie"], v[m] if a_la_vez else oido.escuchar(m, v)))
                             total += len(ini)
                 for m in modelos:
                     if toca[m]:

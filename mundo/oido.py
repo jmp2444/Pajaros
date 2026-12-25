@@ -48,7 +48,7 @@ class Oido:
         # DirectML se cae si dos modelos usan la GPU al mismo tiempo: comparten un solo turno
         en_gpu = any("Dml" in p for s in self.sesiones.values() for p in s.get_providers())
         uno = threading.Lock()
-        self.turno = {m: uno if en_gpu else threading.Lock() for m in modelos}
+        self.turno = {m: uno if en_gpu else nullcontext() for m in modelos}
         # salidas que no son aves: ranas, insectos, mamiferos, voces, motores
         self.no_ave = {}
         for m in modelos:

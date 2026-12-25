@@ -9,8 +9,9 @@ Son dos examenes, de personas que no entrenaron ni validaron:
 Lo que no es un ave son ranas, insectos y mamiferos de iNaturalist, y ruidos de casa y de calle de ESC-50.
 En una grabacion suelen cantar varias aves y la persona anoto una. Por eso se cuenta tambien si esa sale en la lista "Aves en la
 grabacion" de la app, que dice todas las que oye tramo por tramo, y cuantas aves trae esa lista.
-Con las mismas grabaciones cuenta tambien que contesta BirdNET sin lo nuestro: su cabeza original con las mismas ventanas, el
-mismo lugar y sus propios ajustes. No es la app de BirdNET: es para saber cuanto aporta lo que entrenamos.
+Con las mismas grabaciones cuenta tambien que contesta BirdNET+ V3.0.1 completo sin lo nuestro: sus propias salidas, las mismas
+ventanas, el mismo lugar y sus propios ajustes. No es la app de BirdNET: es para saber cuanto aporta lo que entrenamos. Lo que
+dice cada tramo se saca antes con escuchar.py --modelo birdnet, sin --liviano (carpetas en BIRDNET).
 
 Escribe los bloques "sonido" y "birdnet" de mundo/calibracion.json. El examen guarda primero las respuestas una por una en
 mundo/calculos/examen_sonido_*.npz y despues la cuenta en mundo/resultados/sonido.json: repetir --final solo repite la cuenta.
@@ -23,25 +24,39 @@ import numpy as np
 
 from calibrar import MODOS, POR_VEZ, Respuestas, ajustar, ajustar_lugar, error, guardar, guardar_resultado, informe, leer_calibracion
 from comun import CALCULOS, DATOS, leer
-from decidir import REDES, S, VENTANAS, con_lugar, es_ave, juntar, oir_ventanas, otra_cosa, otras_cosas, seguridad, senales
+from decidir import CABEZA_SONIDO, REDES, S, VENTANAS, con_lugar, es_ave, huella, juntar, oir_ventanas, otra_cosa, otras_cosas, seguridad, senales
 from decidir import cabeza as la_nuestra
-from entrenar_oido import ENTRENA, NUM, VALIDA, cabeza_birdnet, del_examen, fecha_util, ventanas_de
+from entrenar_oido import ENTRENA, NUM, VALIDA, del_examen, fecha_util, ventanas_de
 from limpieza import limpiar, otras_cuentas, para_validar
 from listar_sonido import persona
 from lugar import Lugar
 from medidas import cinco_mejores, como_graba_la_gente, intervalo, linea, medidas
+from volumen import de as volumen_de
 
 NOMBRES = ("parejo", "comunes")                      # en el orden de VALIDA
 # (tabla, carpeta de calculos). Todo se oye con el mismo tope de tramos que las aves; los ruidos duran 5 s
 NO_AVES = [("prueba_no_aves", "prueba_no_aves_12"), ("prueba_ruido", "prueba_ruido")]
+BIRDNET = {"parejo": ("prueba_sonido_12", "prueba_sonido_completo"), "comunes": ("comunes_sonido_completo",)}   # lo que dijo BirdNET+ completo
 
 
-@lru_cache(maxsize=1)
-def solo_birdnet():
-    """La cabeza original de BirdNET escrita como la nuestra: sin Perch y sin adaptador."""
-    (w, b), perch = cabeza_birdnet(), 1536
-    return {"w": np.pad(w, ((0, 0), (0, perch))), "b": b, "baja": np.zeros((1, w.shape[1] + perch), np.float32),
-            "baja_b": np.zeros(1, np.float32), "v": np.zeros((S, 1), np.float32)}
+def solo_birdnet(nombre, ids, ajustes):
+    """{(filo, volumen): (n, especies)}: lo que dice BirdNET+ completo de cada grabacion, con esas maneras de juntar los tramos."""
+    pos, sale, faltan = {r: i for i, r in enumerate(ids)}, {a: np.full((len(ids), S), -30, np.float16) for a in ajustes}, set(ids)
+    for p in [p for c in BIRDNET[nombre] for p in sorted((CALCULOS / c / "birdnet").glob("0*.npz"))]:
+        with np.load(p) as z:
+            if "logits" not in z or not faltan & set(z["id"].tolist()):
+                continue
+            quien, s = z["id"], z["logits"]
+        corte = np.flatnonzero(np.r_[True, quien[1:] != quien[:-1], True])
+        for a, b in zip(corte[:-1], corte[1:]):
+            if (r := str(quien[a])) in faltan:
+                faltan.remove(r)
+                fuerte, tramos = volumen_de(r, b - a)[:VENTANAS], s[a:b][:VENTANAS].astype(np.float32)
+                for (filo, volumen), t in sale.items():
+                    t[pos[r]] = juntar(tramos, filo, fuerte, volumen)
+    if faltan:
+        raise SystemExit(f"Falta oir con BirdNET+ completo {len(faltan)} grabaciones de {nombre}: {sorted(faltan)[:5]}")
+    return sale
 
 
 class Oidas:
@@ -74,16 +89,15 @@ class Oidas:
                     sale[modo][n] = real[n] in lista, len(lista)
         return sale
 
-    def puntajes(self, i=slice(None), juntas=40, cabeza=None, filo=None, volumen=None):
+    def puntajes(self, i=slice(None), juntas=40):
         """(puntajes sin lugar (n, especies), senales de "aqui hay un ave"). Van varias grabaciones por cuenta: es mucho
-        mas rapido que recorrer la cabeza completa en la memoria por cada una. cabeza: otra distinta de la nuestra."""
-        v, e, filo = self.v[i], self.fuerte[i], filo or la_nuestra().get("filo", 1.0)
-        volumen = la_nuestra().get("volumen", 0.0) if volumen is None else volumen
+        mas rapido que recorrer la cabeza completa en la memoria por cada una."""
+        v, e, filo, volumen = self.v[i], self.fuerte[i], la_nuestra().get("filo", 1.0), la_nuestra().get("volumen", 0.0)
         s, otra = np.zeros((len(v), S), np.float32), np.zeros(len(v))
         for k in range(0, len(v), juntas):
             t = {m: np.concatenate([x[m] for x in v[k:k + juntas]]) for m in REDES}
             corte = np.cumsum([len(x[REDES[0]]) for x in v[k:k + juntas]])[:-1]
-            for n, (p, o) in enumerate(zip(np.split(oir_ventanas(t, cabeza), corte), np.split(otras_cosas(t), corte)), k):
+            for n, (p, o) in enumerate(zip(np.split(oir_ventanas(t), corte), np.split(otras_cosas(t), corte)), k):
                 s[n], otra[n] = juntar(p, filo, e[n], volumen), otra_cosa(o)
         return s, senales(s, otra)
 
@@ -130,12 +144,15 @@ def calibrar():
     todo = lambda q: {k: np.concatenate([x[k] for x in q]) for k in q[0]}
     print(f"calibra con {[len(a.filas) for a in aves]} grabaciones de aves y {[len(r.filas) for r in ruido]} de otras cosas")
     s, g = np.concatenate(s), lugares([x for a in aves for x in a.filas])
-    c = {"ventanas": VENTANAS, "filo": la_nuestra().get("filo", 1.0), "volumen": la_nuestra().get("volumen", 0.0)} | ajustar(s, g, real, peso, todo(si), todo(no))
+    c = {"cabeza": huella(CABEZA_SONIDO), "ventanas": VENTANAS, "filo": la_nuestra().get("filo", 1.0), "volumen": la_nuestra().get("volumen", 0.0)}
+    c |= ajustar(s, g, real, peso, todo(si), todo(no))
     guardar("sonido", c)
     print(c)
-    mejor = None
-    for filo, volumen in ((0.5, 0.0), (1.0, 0.0), (1.0, 0.35), (2.0, 0.0), (2.0, 0.35)):
-        s = np.concatenate([a.puntajes(cabeza=solo_birdnet(), filo=filo, volumen=volumen)[0] for a in aves])
+    del s
+    mejor, maneras = None, ((0.5, 0.0), (1.0, 0.0), (1.0, 0.35), (2.0, 0.0), (2.0, 0.35))
+    dice = [solo_birdnet(nombre, [x["id"] for x in a.filas], maneras) for nombre, a in zip(NOMBRES, aves)]
+    for filo, volumen in maneras:
+        s = np.concatenate([d.pop((filo, volumen)) for d in dice]).astype(np.float32)
         c = {"filo": filo, "volumen": volumen} | ajustar_lugar(s, g, real, peso)
         e = min(error(con_lugar(s, g, c) / t, real, peso) for t in (0.7, 0.85, 1.0, 1.2))
         mejor = min(mejor or (e, c), (e, c), key=lambda t: t[0])
@@ -152,17 +169,17 @@ def revisar(examen):
         raise SystemExit(f"{malas} grabaciones con que se entreno se parecen a algo del examen: hay que entrenar otra vez")
 
 
-def contestar(oidas, c, c_solo):
+def contestar(oidas, c, c_solo, nombre):
     """Las respuestas de una tabla: las nuestras y las de BirdNET sin lo nuestro."""
-    r = Respuestas(c)
+    r, manera = Respuestas(c), (c_solo["filo"], c_solo["volumen"])
+    solo = solo_birdnet(nombre, [x["id"] for x in oidas.filas], [manera])[manera]
     for i in range(0, len(oidas.filas), POR_VEZ):
         j = slice(i, i + POR_VEZ)
         g = lugares(oidas.filas[j])
         r.sumar(*oidas.puntajes(j), g)
         r.partes[-1] |= {"lista_" + modo: x for modo, x in oidas.en_la_lista(j, g, c).items()}
-        s = oidas.puntajes(j, cabeza=solo_birdnet(), filo=c_solo["filo"], volumen=c_solo["volumen"])[0]
         for modo in MODOS:
-            r.partes[-1]["birdnet_" + modo] = cinco_mejores(con_lugar(s, g if modo == "con_lugar" else None, c_solo))
+            r.partes[-1]["birdnet_" + modo] = cinco_mejores(con_lugar(solo[j].astype(np.float32), g if modo == "con_lugar" else None, c_solo))
     return r
 
 
@@ -194,9 +211,11 @@ def main():
         revisar([x for x in del_examen() if x["parte"] == "examen"])
     else:
         calibrar()
-    c, c_solo, todo, otros = leer_calibracion("sonido"), leer_calibracion("birdnet"), {}, {}
+    c, c_solo, todo, otros = leer_calibracion("sonido", huella(CABEZA_SONIDO)), leer_calibracion("birdnet"), {}, {}
     for t, carpeta in NO_AVES:
         o = Oidas(t, carpeta, [x for x in leer(DATOS / f"{t}.csv") if x["parte"] == ("examen" if args.final else "ajuste")])
+        if args.final and len(o.faltan) > 0.01 * len(o.filas):
+            raise SystemExit(f"Falta oir parte de {t}: {o.faltan[:10]}")
         otros[t] = Respuestas(c).sumar(*o.puntajes())
     for nombre, (t, parte, carpeta) in zip(NOMBRES, VALIDA):
         o = Oidas(t, f"{t}_12", las_de(t, "examen")) if args.final else Oidas(t, carpeta, las_de(t, parte))
@@ -207,7 +226,7 @@ def main():
         if args.final and ruta.exists():
             r = Respuestas.abrir(ruta, c, [x["id"] for x in o.filas])
         else:
-            r = contestar(o, c, c_solo)
+            r = contestar(o, c, c_solo, nombre)
             if args.final:
                 r.guardar(ruta, [x["id"] for x in o.filas])
         todo[nombre] = contar(r, o, otros if nombre == "parejo" else {}) | {"sin_abrir": len(o.faltan)}
