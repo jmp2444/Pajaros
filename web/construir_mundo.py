@@ -384,6 +384,9 @@ def calibracion():
     if all(p.exists() for p in examen.values()):
         r = {k: json.loads(p.read_text(encoding="utf-8")) for k, p in examen.items()}
         medida["examen"] = {k: round(x.get("parejo", x)["con_lugar"]["por_especie"], 3) for k, x in r.items()}
+        cuenta = RAIZ / "mundo" / "resultados" / "especies.json"      # y cuantas especies distintas ha acertado: mundo/contar_especies.py
+        if cuenta.exists():
+            medida["examen"]["especies"] = json.loads(cuenta.read_text(encoding="utf-8"))["mundo"]["canto o foto, pagina"]["una vez"]
     todo = CALIBRACION | medida | ({"provisional": faltan} if faltan else {})
     guardar("calibracion.json", todo)
     for bloque, cual in (("sonido", "oido"), ("foto", "ojo")):

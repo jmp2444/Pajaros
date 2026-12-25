@@ -36,7 +36,8 @@ export function iniciarLista(n, oido, ojo) {
   $("resumenLista").textContent = `Existen ${miles(total)} especies en la lista AviList 2025, contando las extintas. Conozco ${miles(sonido.size)} por su canto`
     + (foto ? ` y ${miles(foto.size)} por foto.` : ". Las fotos llegan pronto.");
   const e = calibracion.examen;
-  if (e && foto) $("resumenLista").append(` En la prueba, con cantos y fotos nuevos para mí, sabiendo el lugar y contando igual a las raras y a las comunes, acerté de primera el ${entero(e.sonido)} de los cantos y el ${entero(e.foto)} de las fotos.`);
+  if (e && foto) $("resumenLista").append(` En la prueba, con cantos y fotos nuevos para mí, sabiendo el lugar y contando igual a las raras y a las comunes, acerté de primera el ${entero(e.sonido)} de los cantos y el ${entero(e.foto)} de las fotos.`
+    + (e.especies ? ` Fueron ${miles(e.especies)} especies distintas las que acerté al menos una vez.` : ""));
   $("filtroFoto").hidden = !foto;
   let reloj;
   $("buscar").oninput = () => { clearTimeout(reloj); reloj = setTimeout(filtrar, 120); };

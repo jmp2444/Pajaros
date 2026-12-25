@@ -150,3 +150,60 @@ export function semana(fecha) {
 
 // La seguridad en palabras. El estado manda: así las palabras nunca contradicen los umbrales.
 export const enPalabras = (p, estado) => (estado !== "ave" ? "Quizá" : p >= 0.95 ? "Casi seguro" : p >= 0.8 ? "Muy probable" : "Probable");
+
+// ---------- achicar una foto
+// Cada navegador achica una foto a su manera, y esa diferencia alcanzaba para cambiar una respuesta. Aquí se achica con la cuenta de Pillow que usa
+// encuadrar(), en mundo/ojo.py (BICUBIC, reducing_gap=3), que es como se entrenó y se midió. Da los mismos bytes.
+const cubico = v => { const x = Math.abs(v); return x < 1 ? (1.5 * x - 2.5) * x * x + 1 : x < 2 ? ((5 - x) * x * 0.5 - 4) * x + 2 : 0; }, UNO = 2 ** 22;
+// Con cuánto de cada píxel, entre `de` y `a`, se arma cada uno de los `lado` nuevos. La línea entera mide `largo`.
+function pesos(de, a, largo, lado) {
+  const x0 = Math.fround(de), paso = Math.fround(Math.fround(a) - x0) / lado, f = Math.max(1, paso);
+  return Array.from({ length: lado }, (_, i) => {
+    const centro = x0 + (i + 0.5) * paso, desde = Math.max(0, Math.trunc(centro - 2 * f + 0.5)), hasta = Math.min(largo, Math.trunc(centro + 2 * f + 0.5));
+    const w = Array.from({ length: hasta - desde }, (_, k) => cubico((k + desde - centro + 0.5) * (1 / f))), suma = w.reduce((s, v) => s + v, 0);
+    return { desde, w: Int32Array.from(w, v => Math.trunc(v / suma * UNO + (v < 0 ? -0.5 : 0.5))) };
+  });
+}
+// Una pasada: de cada línea saca los píxeles nuevos. En la foto que entra, las líneas van cada `entre` píxeles y los de una línea, cada `salto`; en la
+// que sale, cada `y` y cada `x`.
+function pasada(d, lineas, entre, salto, nuevos, x, y) {
+  const sale = new Uint8ClampedArray(lineas * nuevos.length * 3);
+  for (let l = 0; l < lineas; l++) for (let i = 0; i < nuevos.length; i++) {
+    const { desde, w } = nuevos[i], s = (i * x + l * y) * 3;
+    let o = (l * entre + desde * salto) * 3, r = UNO / 2, g = r, b = r;
+    for (let k = 0; k < w.length; k++, o += salto * 3) { r += d[o] * w[k]; g += d[o + 1] * w[k]; b += d[o + 2] * w[k]; }
+    sale[s] = r >> 22; sale[s + 1] = g >> 22; sale[s + 2] = b >> 22;
+  }
+  return sale;
+}
+const aLoAncho = (d, w, h, columnas) => pasada(d, h, w, 1, columnas, 1, columnas.length), aLoAlto = (d, w, h, filas) => pasada(d, w, 1, w, filas, w, 1);
+// Un pedazo de la foto en RGB. Con n > 1 promedia de a n x n píxeles; va por franjas para no pedir toda la foto a la vez.
+function promediar(leer, x0, y0, w, h, n) {
+  const W = Math.ceil(w / n), sale = new Uint8Array(W * Math.ceil(h / n) * 3), franja = n * Math.ceil(256 / n);
+  let s = 0;
+  for (let y = 0; y < h; y += franja) {
+    const alto = Math.min(franja, h - y), d = leer(x0, y0 + y, w, alto);
+    for (let j = 0; j < alto; j += n) for (let i = 0; i < w; i += n) {
+      const jj = Math.min(j + n, alto), ii = Math.min(i + n, w), hay = (jj - j) * (ii - i), m = Math.floor(2 ** 24 / hay);
+      let r = hay >> 1, g = r, b = r;
+      for (let v = j; v < jj; v++) for (let u = i, o = (v * w + i) * 4; u < ii; u++, o += 4) { r += d[o]; g += d[o + 1]; b += d[o + 2]; }
+      sale[s++] = r * m / 2 ** 24; sale[s++] = g * m / 2 ** 24; sale[s++] = b * m / 2 ** 24;
+    }
+  }
+  return sale;
+}
+// El recorte { x, y, ancho } de `im` en lado x lado píxeles RGB. leer(x, y, w, h) da los de ese pedazo, en RGBA.
+export function achicar(im, { x, y, ancho }, lado, leer) {
+  const paso = ancho / lado, n = Math.floor(paso / 3) || 1, borde = 1.5 * paso;
+  let de = [x, y], hasta = [x + ancho, y + ancho], mide = [im.width, im.height], x0 = 0, y0 = 0, [w, h] = mide;
+  if (n > 1) {
+    x0 = Math.max(0, Math.trunc(x - borde)); y0 = Math.max(0, Math.trunc(y - borde));
+    w = Math.min(im.width, Math.ceil(x + ancho + borde)) - x0; h = Math.min(im.height, Math.ceil(y + ancho + borde)) - y0;
+    de = [(x - x0) / n, (y - y0) / n]; hasta = [(x + ancho - x0) / n, (y + ancho - y0) / n]; mide = [Math.ceil(w / n), Math.ceil(h / n)];
+  }
+  const [columnas, filas] = [0, 1].map(k => pesos(de[k], hasta[k], mide[k], lado)), fin = v => v[lado - 1].desde + v[lado - 1].w.length;
+  const altoPrimero = mide[1] > lado && mide[1] - lado > 2 * (mide[0] - lado);          // así escoge Pillow 13 por dónde empezar. Cambia algún byte
+  if (n === 1) { x0 = columnas[0].desde; y0 = filas[0].desde; w = fin(columnas) - x0; h = fin(filas) - y0; mide = [w, h]; columnas.forEach(c => c.desde -= x0); filas.forEach(f => f.desde -= y0); }
+  const d = promediar(leer, x0, y0, w, h, n), [m, l] = mide;
+  return altoPrimero ? aLoAncho(aLoAlto(d, m, l, filas), m, lado, columnas) : aLoAlto(aLoAncho(d, m, l, columnas), lado, l, filas);
+}

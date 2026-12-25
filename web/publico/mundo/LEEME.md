@@ -88,6 +88,10 @@ falta, 1. `volumen`: cuánto más pesan los que suenan más fuerte entre 1 y 10 
 
 El audio se pasa de 48 a 32 kHz aquí, con el filtro de ffmpeg. Si lo hace el navegador, apaga los agudos.
 
+La foto también se achica aquí, con la cuenta de Pillow (`achicar`, en `cuenta.js`): da los mismos bytes con que se entrenó y se midió. Cada navegador
+usa otro filtro, y eso alcanzaba para cambiar una respuesta. Los colores sí los convierte el navegador: en 400 fotos con Display P3 o Adobe RGB, como las
+de iPhone, acierta 91,5 % convertidas y 92,0 % sin convertir.
+
 ## Cómo decide dónde correr
 
 - **Menos de 16 GB** de memoria, o sea casi todos los celulares: WASM en modo ligero. ONNX Runtime no prepara los pesos de

@@ -5,7 +5,7 @@
 // ojo.json trae: partes, bytes, entrada, lado, media, desv, rejilla, peso_recorte y especies. Entrada [1, 3, lado, lado] en RGB.
 // Salidas: `logits`, una por especie y al final qué tanto parece un ave, y `mapa` [1, rejilla, rejilla].
 import { el, traer } from "./datos.js";
-import { cajaDelAve, mezclar } from "./cuenta.js";
+import { achicar, cajaDelAve, mezclar } from "./cuenta.js";
 import { pedir } from "./motor.js";
 import { asegurar } from "./descarga.js";
 
@@ -30,9 +30,14 @@ export function recortar(im, { x, y, ancho }, lado) {
   }
   return copiar(de, x, y, w, lado);
 }
-export function tensor(c, { lado, media, desv }) {
-  const d = c.getContext("2d").getImageData(0, 0, lado, lado).data, L = lado * lado, x = new Float32Array(3 * L);
-  for (let i = 0; i < L; i++) for (let k = 0; k < 3; k++) x[k * L + i] = (d[i * 4 + k] / 255 - media[k]) / desv[k];
+// La entrada del modelo: el recorte { x, y, ancho } de `im`, que es un canvas, achicado como en Python
+export function entrada(im, corte, modelo) {
+  const c = im.getContext("2d");
+  return tensor(achicar(im, corte, modelo.lado, (x, y, w, h) => c.getImageData(x, y, w, h).data), modelo);
+}
+function tensor(d, { lado, media, desv }) {
+  const L = lado * lado, x = new Float32Array(3 * L);
+  for (let i = 0; i < L; i++) for (let k = 0; k < 3; k++) x[k * L + i] = (d[i * 3 + k] / 255 - media[k]) / desv[k];
   return x;
 }
 
@@ -42,7 +47,7 @@ export function delCentro(im) {
   return { x: (im.width - ancho) / 2, y: (im.height - ancho) / 2, ancho };
 }
 async function ver(im, corte) {
-  const modelo = (await asegurar("ojo")).info, x = tensor(recortar(im, corte, modelo.lado), modelo);
+  const modelo = (await asegurar("ojo")).info, x = entrada(im, corte, modelo);
   return { modelo, ...await pedir("foto", { x, lado: modelo.lado }, [x.buffer]) };
 }
 // El centro se mira una sola vez por foto: sirve para ubicar el ave y para responder

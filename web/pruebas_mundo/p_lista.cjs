@@ -1,5 +1,5 @@
 // El buscador sobre las 11.131 especies: que encuentre y que no se trabe.
-const { ok, lanzar, abrir, foto, servir, mediana } = require("./comun.cjs");
+const { ok, lanzar, abrir, foto, servir, mediana, fs, path, RAIZ } = require("./comun.cjs");
 module.exports = async () => {
   const s = await servir(0, { ojo: true }), b = await lanzar();
   for (const ancho of [390, 1280]) {
@@ -13,6 +13,8 @@ module.exports = async () => {
     const numero = t => +t.replace(/\./g, ""), lema = numero((await p.locator("#lema").innerText()).match(/[\d.]+/)[0]);
     const [canto, porFoto] = (await p.locator("#resumenLista").innerText()).match(/Conozco ([\d.]+) por su canto y ([\d.]+) por foto/).slice(1).map(numero);
     ok(lema >= Math.max(canto, porFoto) && lema <= canto + porFoto, `${ancho}: la portada cuenta las que conoce por canto o por foto`, `${lema}: ${canto} y ${porFoto}`);
+    const { examen } = JSON.parse(fs.readFileSync(path.join(RAIZ, "web/publico/mundo/calibracion.json"), "utf8")), dice = await p.locator("#resumenLista").innerText(), por = v => `${Math.round(100 * v)}`;
+    if (examen) ok(new RegExp(`${por(examen.sonido)}\\s?% de los cantos y el ${por(examen.foto)}\\s?% de las fotos`).test(dice) && dice.includes(examen.especies.toLocaleString("es-CO")), `${ancho}: cuenta cómo le fue en el examen`, dice.split(". ").slice(-2).join(". "));
     const tiempos = [];
     const busca = async (t, espera) => {
       const ms = await p.evaluate(t => new Promise(l => { const i = document.querySelector("#buscar"); i.value = t; const o = new MutationObserver(() => { o.disconnect(); requestAnimationFrame(() => l(performance.now() - t0)); }); o.observe(document.querySelector("#listaTodas"), { childList: true }); const t0 = performance.now() + 120; i.dispatchEvent(new Event("input")); }), t);

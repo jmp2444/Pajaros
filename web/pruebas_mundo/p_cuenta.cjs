@@ -37,8 +37,37 @@ function manchas(cuantos) {
   });
 }
 
+// Fotos inventadas con una fórmula que da lo mismo en los dos lados: el tamaño y el recorte que se achica
+function recortes(cuantos) {
+  const r = dado(31), fijos = [[252, 252, 0, 0, 252], [500, 375, 62.5, 0, 375], [4096, 3072, 512, 0, 3072], [3800, 3800, 0, 0, 3800], [60, 41, 9.5, 0, 41], [1512, 1600, 0, 44, 1512], [700, 701, 0, 0.5, 700],
+    [3024, 4032, 0, 504, 3024], [4032, 3024, 801.3, 222.7, 1900.4], [2000, 1500, 0.4, 3.2, 1490.6], [1200, 3900, 7.1, 2100.9, 1100.3]];
+  return [...fijos, ...Array.from({ length: cuantos }, () => { const w = Math.round(40 * 100 ** r()), h = Math.round(40 * 60 ** r()), l = Math.min(w, h) * (0.06 + 0.94 * r()); return [w, h, (w - l) * r(), (h - l) * r(), l]; })];
+}
+
 module.exports = async () => {
   const C = await traer("cuenta.js"), A = await traer("audio.js");
+
+  // achicar una foto: los mismos bytes que Pillow
+  const cortes_ = recortes(33), achicadas = cortes_.map(([width, height, x, y, ancho]) => C.achicar({ width, height }, { x, y, ancho }, 252, (x0, y0, w, h) => {
+    const d = new Uint8ClampedArray(w * h * 4);
+    for (let j = 0, o = 0; j < h; j++) for (let i = 0; i < w; i++, o += 4) { const u = x0 + i, v = y0 + j; d[o] = (u * u * 3 + v * 7 + (u * v >> 4)) & 255; d[o + 1] = (u * 5 + v * v) & 255; d[o + 2] = (u >> 3) * 11 + (v >> 2) & 255; d[o + 3] = 255; }
+    return d;
+  }));
+  fs.writeFileSync(path.join(SALIDAS, "achicar.rgb"), Buffer.concat(achicadas.map(d => Buffer.from(d.buffer)))); fs.writeFileSync(path.join(SALIDAS, "achicar.json"), JSON.stringify(cortes_));
+  const [masLejos, otros, bytes] = python("-c", `
+import json, sys, numpy as np
+from PIL import Image
+sys.path.insert(0, "mundo")
+from ojo import encuadrar
+casos, suyo = json.load(open(r"${path.join(SALIDAS, "achicar.json")}")), np.fromfile(r"${path.join(SALIDAS, "achicar.rgb")}", np.uint8).reshape(-1, 252, 252, 3).astype(int)
+peor = distintos = 0
+for (w, h, x, y, l), s in zip(casos, suyo):
+    u, v = np.meshgrid(np.arange(w), np.arange(h))
+    f = np.stack([u * u * 3 + v * 7 + (u * v >> 4), u * 5 + v * v, (u >> 3) * 11 + (v >> 2)], 2) & 255
+    d = np.abs(encuadrar(Image.fromarray(f.astype(np.uint8)), (x, y, l)).astype(int) - s)
+    peor, distintos = max(peor, d.max()), distintos + (d > 0).sum()
+print(peor, distintos, suyo.size)`).trim().split(" ").map(Number);
+  ok(masLejos <= 1 && otros < bytes * 1e-4, `achicar una foto da los mismos bytes que Pillow, en ${cortes_.length} recortes de 40 a 4.096 píxeles`, `${otros} distintos de ${(bytes / 1e6).toFixed(1)} millones, y por ${masLejos} de 255`);
 
   // a mano
   const cortes = { temperatura: 1, umbral_ave: 0.6, umbral_quiza: 0.3 };

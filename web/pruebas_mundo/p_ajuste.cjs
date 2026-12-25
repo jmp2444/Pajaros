@@ -40,9 +40,10 @@ module.exports = async () => {
       const hay = ref[que].map((x, k) => [x, x[modo], filas[k]?.[modo]]).filter(x => x[2]), suma = f => hay.filter(f).length;
       const igual = suma(([, a, b]) => a.lista[0].i === b.lista[0].i), estado = suma(([, a, b]) => a.estado === b.estado), pagina = suma(([x, , b]) => b.lista[0].i === x.real), py = suma(([x, a]) => a.lista[0].i === x.real);
       const lejos = hay.map(([, a, b]) => Math.abs(a.lista[0].p - (b.lista.find(y => y.i === a.lista[0].i)?.p ?? 0))).sort((a, b) => a - b);
-      // la página guarda los pesos en 8 bits y cada navegador lee los audios a su manera: alguna muy dudosa puede cambiar
-      ok(igual >= 0.95 * hay.length && estado >= 0.93 * hay.length && Math.abs(pagina - py) <= 2, `${que}, ${modo} lugar: la página contesta lo mismo que Python`,
-        `misma ave en ${igual} de ${hay.length}, mismo estado en ${estado}; acierta ${pagina} y Python ${py}; p cambia ${lejos[lejos.length >> 1].toFixed(3)} en la del medio y ${lejos.at(-1).toFixed(2)} en la peor`);
+      // La página guarda los pesos en 8 bits: donde Python ya dudaba entre dos (a menos de 5 puntos), puede ganar la otra. Fuera de eso no debe cambiar
+      const empate = suma(([, a, b]) => a.lista[0].i !== b.lista[0].i && a.lista[0].p - (a.lista.find(y => y.i === b.lista[0].i)?.p ?? 0) < 0.05);
+      ok(igual + empate >= 0.98 * hay.length && igual >= 0.9 * hay.length && estado >= 0.93 * hay.length && Math.abs(pagina - py) <= 2, `${que}, ${modo} lugar: la página contesta lo mismo que Python`,
+        `misma ave en ${igual} de ${hay.length}${empate ? ` y ${empate} casi empates` : ""}, mismo estado en ${estado}; acierta ${pagina} y Python ${py}; p cambia ${lejos[lejos.length >> 1].toFixed(3)} en la del medio y ${lejos.at(-1).toFixed(2)} en la peor`);
     }
   }
   fs.writeFileSync(path.join(SALIDAS, "tabla_ajuste.json"), JSON.stringify(sale, null, 1));

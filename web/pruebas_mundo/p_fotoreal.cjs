@@ -12,9 +12,10 @@ module.exports = async () => {
     const m = await p.evaluate(async motor => { const x = await quienCanta.pedir("abrir", { cual: "ojo", motor }); return { motor: x.ligero && x.motor === "wasm" ? "ligero" : x.motor, lejos: x.lejos, crear: x.tiempos.crear }; }, motor);
     ok(m.motor === motor, `la red abre con ${motor}`, `${(m.crear / 1000).toFixed(1)} s${m.lejos === null ? "" : `, control a ${m.lejos.toFixed(3)} logits`}`);
     const v = await p.evaluate(async ([ruta, motor]) => {
-      const [{ delCentro, recortar, tensor }, { pedir }] = await Promise.all(["ojo", "motor"].map(m => import(`/mundo/${m}.js`))), im = new Image(), v = [];
+      const [{ delCentro, entrada }, { pedir }] = await Promise.all(["ojo", "motor"].map(m => import(`/mundo/${m}.js`))), im = new Image(), v = [];
       im.src = URL.createObjectURL(await (await fetch(ruta)).blob()); await im.decode();
-      const { info } = await pedir("abrir", { cual: "ojo" }), x = tensor(recortar(im, delCentro(im), info.lado), info);
+      const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext("2d").drawImage(im, 0, 0);
+      const { info } = await pedir("abrir", { cual: "ojo" }), x = entrada(c, delCentro(c), info);
       let r;
       for (let k = 0; k < 3; k++) { const t = performance.now(); r = await pedir("foto", { x, lado: info.lado }); v.push(performance.now() - t); }
       for (const [n, y] of Object.entries({ x, ...r })) await fetch(`/salidas/ojo_${motor}_${n}.f32`, { method: "PUT", body: y });
@@ -38,7 +39,7 @@ print(np.abs(l.ravel() - lee("logits")).max(), np.abs(m.ravel() - lee("mapa")).m
   const p = await abrir(b, s, { ancho: 390, ruta: "#foto-panel" }), carpetas = fs.readdirSync(FOTOS).filter(d => fs.statSync(path.join(FOTOS, d)).isDirectory());
   const rutas = carpetas.filter((_, k) => k % Math.ceil(carpetas.length / 8) === 0).map(d => path.join(FOTOS, d, fs.readdirSync(path.join(FOTOS, d)).filter(x => /\.jpe?g$/i.test(x))[3]));
   for (const [k, r] of (await contraPython(p, OJO.carpeta, rutas)).entries()) {
-    // el navegador achica la foto con otro filtro que Python y p se mueve unas centésimas: justo en un corte eso cambia la palabra
+    // la página lleva los pesos en 8 bits y convierte los colores de algunas fotos: p se mueve unas centésimas, y justo en un corte eso cambia la palabra
     const { pagina: a, python: s } = r, misma = a.lista[0].i === s.lista[0].i, mismo = a.estado === s.estado;
     ok(r.cuadro < 0.08 && (mismo || misma && r.p < 0.05), `${path.basename(path.dirname(rutas[k]))}: recorta donde Python`, `${a.caja ? `cuadro de ${Math.round(a.caja[2] / a.m * 100)} % del lado, a ${(r.cuadro * 100).toFixed(1)} %` : "sin recorte"}. ${a.estado}${mismo ? "" : ` y en Python ${s.estado}`}, ${misma ? "misma" : "OTRA"} primera, p a ${r.p.toFixed(3)}`);
     await p.setInputFiles("#foto", rutas[k]);

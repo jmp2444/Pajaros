@@ -161,10 +161,11 @@ module.exports = async () => {
         ok(r.igual && r.cuadro < 0.02 && r.p < 0.05, `${r.foto}: la página responde lo mismo que Python`, `${r.pagina.estado} ${nombres[r.pagina.lista[0].i]}, p a ${r.p.toFixed(4)}, ${r.pagina.caja ? `cuadro a ${(r.cuadro * 100).toFixed(1)} %` : "sin recorte"}`);
       // la entrada del modelo, píxel a píxel, contra PIL
       const r = await p.evaluate(async () => {
-        const { recortar, tensor } = await import("/mundo/ojo.js"), im = new Image(), lado = 252;
+        const { entrada } = await import("/mundo/ojo.js"), im = new Image(), lado = 252;
         im.src = URL.createObjectURL(await (await fetch("/falsos/ave_real.jpg")).blob()); await im.decode();
-        const m = Math.min(im.naturalWidth, im.naturalHeight), corte = { x: Math.round(m * 0.1), y: Math.round(m * 0.15), ancho: Math.round(m * 0.8) };
-        return { corte, x: [...tensor(recortar(im, corte, lado), { lado, media: [.5, .5, .5], desv: [.5, .5, .5] })] };
+        const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext("2d").drawImage(im, 0, 0);
+        const m = Math.min(c.width, c.height), corte = { x: Math.round(m * 0.1), y: Math.round(m * 0.15), ancho: Math.round(m * 0.8) };
+        return { corte, x: [...entrada(c, corte, { lado, media: [.5, .5, .5], desv: [.5, .5, .5] })] };
       });
       fs.writeFileSync(path.join(SALIDAS, "foto.json"), JSON.stringify(r));
       const d = +python("-c", `
@@ -174,7 +175,7 @@ from ojo import a_entrada, abrir, encuadrar
 r = json.load(open(r"${path.join(SALIDAS, "foto.json")}")); c = r["corte"]
 a = a_entrada([encuadrar(abrir(r"${falso("ave_real.jpg")}"), (c["x"], c["y"], c["ancho"]))])
 print(np.abs(np.array(r["x"], np.float32).reshape(a.shape) - a).mean())`);
-      ok(d < 0.03, "la entrada del modelo es la de Python", `diferencia media ${d.toFixed(4)} de un rango de 2`);
+      ok(d < 0.002, "la entrada del modelo es la de Python", `diferencia media ${d.toFixed(5)} de un rango de 2`);
     }
     await p.context().close();
   }

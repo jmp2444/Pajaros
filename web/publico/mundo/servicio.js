@@ -5,7 +5,7 @@
 // nota que este archivo es otro, guarda aparte el juego nuevo y lo usa la próxima vez que se abra la página. La que ya está
 // abierta termina con el suyo: por eso no hay skipWaiting. Tampoco clients.claim: en Firefox dejaba los pedidos de la primera
 // visita un minuto en espera.
-const CAJA = "quien-canta-pagina-a663c1fbc309";
+const CAJA = "quien-canta-pagina-349d5404a0d9";
 const PAGINA = ["./", "mundo.css", "pagina.js", "datos.js", "motor.js", "descarga.js", "lugar.js", "lugares.js", "respuesta.js", "cuenta.js", "sonido.js", "audio.js", "foto.js", "exif.js", "ojo.js",
   "lista.js", "completo.js", "trabajador.js", "onnx.js", "especies.json", "calibracion.json", "oido.json", "lugar.json", "otras.json", "licencia_birdnet.txt",
   "ort/version.json", "ort/ort.wasm.min.mjs", "ort/ort-wasm-simd-threaded.mjs", "ort/ort.jspi.min.mjs", "ort/ort-wasm-simd-threaded.jspi.mjs",
