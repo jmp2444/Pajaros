@@ -15,7 +15,7 @@ Deja en mundo/datos/:
   especies_mundo.csv   una fila por especie de AviList, con nombre en espanol y si cada modelo la conoce
   etiquetas_<modelo>.csv   una fila por salida del modelo: a que especie de AviList corresponde
 
-Uso: python mundo/especies.py --avilist ruta/avilist_2025.rda
+Uso: python mundo/lista_maestra.py --avilist ruta/avilist_2025.rda
 """
 import argparse
 import csv

@@ -27,7 +27,7 @@ import zipfile
 from collections import Counter, defaultdict
 
 from comun import BASE, DATOS, escribir, leer
-from especies import AviList
+from lista_maestra import AviList
 from limpieza import para_validar
 from listar_sonido import CAMPOS, CRUDO, parte_de, persona
 

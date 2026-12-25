@@ -142,7 +142,7 @@ def leer(ruta):
 
 
 def sortear():
-    from especies import AviList
+    from lista_maestra import AviList
     avi = AviList(DATOS.parent.parent / "modelos_base" / "avilist" / "avilist_2025.rda")
     nombres = [e["Scientific_name"] for e in avi.especies]
     pareja = {}
