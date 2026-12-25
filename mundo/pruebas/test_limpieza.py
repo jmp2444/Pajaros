@@ -4,7 +4,7 @@ import pytest
 from fotos import leer_lista
 from comun import DATOS, leer
 from entrenar_oido import ENTRENA, del_examen, las_que_validan, para_entrenar
-from limpieza import choca, limpiar, otras_cuentas
+from limpieza import choca, fotos_limpias, limpiar, otras_cuentas, quien, sin_repetir
 from listar_sonido import persona
 
 
@@ -40,6 +40,26 @@ def test_nadie_del_examen_de_sonido_entrena_ni_valida():
     assert all(x["fecha"] >= "2026-04-01" for x in examen + valida)
     assert not any("ND" in x["licencia"].upper().replace("-", " ").split() for x in entrenan)
     assert not any(choca(limpiar(entrenan, examen), examen))
+
+
+def test_un_nombre_de_pila_o_en_otro_alfabeto_no_junta_dos_cuentas():
+    foto = lambda autor, cuenta: fila("Turdus merula", "2026-01-01", "50", "3", autor) | {"persona": cuenta}
+    distintas = [foto("Alex", "1"), foto("alex", "2"), foto("管牧山", "3"), foto("Илья Сухов", "4"), foto("", "5")]
+    assert len({quien(x) for x in distintas}) == 5
+    assert quien(foto("Luis Peña", "6")) == quien(foto("LUIS PENA", "7")) == quien(fila("Turdus merula", "2026-01-01", "50", "3", "luis peña"))
+    assert quien(fila("Turdus merula", "2026-01-01", "50", "3", "Илья Сухов")) == "Илья Сухов"
+
+
+def test_quien_esta_en_el_examen_de_raras_no_entrena_con_esa_especie():
+    otra, misma = fila("Turdus merula", "2026-01-01", "50", "3", "LUIS PENA"), fila("Turdus fuscater", "2020-01-01", "6", "-75", "luis peña")
+    assert sin_repetir([otra, misma, fila("Turdus fuscater", "2026-05-01", "4.70", "-74.06")], EXAMEN) == [otra]
+    raras, primero = leer_lista(DATOS / "fotos_raras.csv.gz"), {x["especie"] for x in leer_lista(parte="examen")}
+    assert len(raras) > 4000 and not primero & {x["especie"] for x in raras} and all(x["fecha"] >= "2026-03-01" for x in raras)
+    pares = lambda filas: {(x["especie"], x["persona"]) for x in filas}
+    for parte in ("entrena", "ajuste"):
+        quedan = fotos_limpias(leer_lista(parte=parte), parte)
+        assert len(quedan) > 0.9 * len(leer_lista(parte=parte)) and not pares(quedan) & pares(raras)
+        assert not {x["foto"] for x in quedan} & {x["foto"] for x in raras}
 
 
 @pytest.mark.parametrize("campo", ["foto", "persona"])

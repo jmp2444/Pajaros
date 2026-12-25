@@ -1,7 +1,7 @@
 """Cuantas especies del mundo reconoce, contadas una por una con los resultados de los examenes.
 
   la conoce      tiene salida propia en el modelo: puede llegar a decirla
-  probada        habia al menos una grabacion o una foto suya en el examen, de una persona que no entreno
+  probada        habia al menos una grabacion o una foto suya en los examenes, de alguien que no entreno con esa especie
   una vez        la reconocio de primera al menos una vez, con el lugar puesto
   casi siempre   la reconocio de primera en la mitad de sus pruebas o mas
 
@@ -31,8 +31,8 @@ def examenes():
     """{canto o foto: {especie: [pruebas, aciertos]}}. La foto es la del computador si ya se midio; si no, la de la pagina."""
     sale = {"canto": {}, "foto": {}}
     canto = json.loads((RESULTADOS / "sonido.json").read_text(encoding="utf-8"))
-    foto = next(RESULTADOS / f"{n}.json" for n in ("foto_grande", "foto") if (RESULTADOS / f"{n}.json").exists())
-    partes = [("canto", canto["parejo"]), ("canto", canto["comunes"]), ("foto", json.loads(foto.read_text(encoding="utf-8")))]
+    foto = json.loads(next(p for n in ("foto_grande", "foto") if (p := RESULTADOS / f"{n}.json").exists()).read_text(encoding="utf-8"))
+    partes = [("canto", canto["parejo"]), ("canto", canto["comunes"]), ("foto", foto), ("foto", foto["raras"])]
     for tipo, r in partes:
         for e, (n, bien, _) in r["por_especie"].items():
             x = sale[tipo].setdefault(int(e), [0, 0])

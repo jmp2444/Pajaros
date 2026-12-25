@@ -6,8 +6,10 @@
 
 Las fotos de ajuste y de examen son de personas distintas y se tomaron desde marzo de 2026. Las tomadas desde agosto se
 cuentan ademas aparte: la red mediana se publico el 31 de julio y no las pudo ver. Las que no son aves salen de COCO y de
-otros grupos de iNaturalist. Escribe el bloque "foto" o "foto_grande" de mundo/calibracion.json. El examen guarda primero las
-respuestas en mundo/calculos/examen_foto*.npz y despues la cuenta en mundo/resultados/: repetir --final solo repite la cuenta.
+otros grupos de iNaturalist. Un segundo examen, "raras", tiene las especies que al primero no le tocaron: ahi quien aporta la
+foto puede haber entrenado con otras especies, pero con ninguna foto de esa.
+Escribe el bloque "foto" o "foto_grande" de mundo/calibracion.json. El examen guarda primero las respuestas en
+mundo/calculos/examen_foto*.npz y despues la cuenta en mundo/resultados/: repetir --final solo repite la cuenta.
 """
 import argparse
 from collections import defaultdict
@@ -19,7 +21,7 @@ from comun import CALCULOS, DATOS, aves
 from decidir import CABEZAS_FOTO, con_el_grande, con_lugar, puntaje_foto, senales_foto
 from entrenar_ojo import LISTAS
 from fotos import leer_lista
-from limpieza import limpiar
+from limpieza import fotos_limpias
 from lugar import Lugar
 from medidas import como_fotografia_la_gente, linea, medidas
 from ojo import NOMBRE
@@ -33,7 +35,7 @@ class Vistas:
     def __init__(self, lista, parte, redes):
         f = leer_lista(DATOS / f"{lista}.csv.gz", parte)
         if lista == "fotos_mundo" and parte != "examen":
-            f = limpiar(f, leer_lista(parte="examen"))
+            f = fotos_limpias(f, parte)
         v = {}
         for red in redes:
             ids, partes = [], ([], [])
@@ -87,14 +89,39 @@ def escoger_mezcla(v, k, real, peso):
     return min(notas, key=notas.get)
 
 
-def revisar(red, examen):
-    """El examen no empieza si algo de lo que entreno es de una persona o de un pajaro que esta en el."""
+def revisar(red):
+    """El examen no empieza si algo de lo que entreno se parece a lo que hay en los examenes."""
     with np.load(CABEZAS_FOTO[red]) as z:
         ids = set(z["entreno"].tolist())
     filas = [x for lista in LISTAS for x in leer_lista(DATOS / f"{lista}.csv.gz", "entrena") if int(x["foto"]) in ids]
-    malas = len(ids) - len({x["foto"] for x in limpiar(filas, examen)})
+    malas = len(ids) - len({x["foto"] for x in fotos_limpias(filas)})
     if malas:
         raise SystemExit(f"{malas} fotos con que se entreno se parecen a algo del examen: hay que entrenar otra vez")
+
+
+def contar(v, c, otros, ruta=None):
+    """Contesta las fotos de v y cuenta. ruta: donde quedan las respuestas, si es un examen; si ya existe, no contesta otra vez."""
+    filas, numero = v.filas, {x["nombre_cientifico"]: i for i, x in enumerate(aves())}
+    print(f"\n{len(filas)} fotos; {v.faltan} no se pudieron abrir o no se han mirado")
+    if ruta and v.faltan > 0.01 * len(filas):
+        raise SystemExit("Falta mirar parte del examen")
+    ids, real, gente = [x["foto"] for x in filas], np.array([numero[x["especie"]] for x in filas]), como_fotografia_la_gente(filas)
+    if ruta and ruta.exists():
+        r = Respuestas.abrir(ruta, c, ids)
+    else:
+        r = Respuestas(c)
+        for i in range(0, len(filas), POR_VEZ):
+            j = np.arange(i, min(i + POR_VEZ, len(filas)))
+            r.sumar(*v.puntajes(j, c), lugares([filas[t] for t in j]))
+        if ruta:
+            r.guardar(ruta, ids)
+    la, lo = (np.array([float(x[k]) for x in filas]) for k in ("lat", "lon"))
+    sale = informe(r, real, gente, [x["persona"] for x in filas], la, lo, otros) | {"sin_abrir": v.faltan}
+    nadie = np.array([x["fecha"] >= "2026-08" for x in filas])
+    for modo in MODOS:
+        sale[modo]["desde_agosto"] = medidas(r[modo][nadie], real[nadie], gente[nadie])
+        print("    " + linea(f"solo desde agosto, {modo.replace('_', ' ')} (n {nadie.sum()})", sale[modo]["desde_agosto"]))
+    return sale
 
 
 def main():
@@ -105,15 +132,11 @@ def main():
     redes, bloque, parte = (NOMBRE, "grande") if args.grande else (NOMBRE,), "foto_grande" if args.grande else "foto", "examen" if args.final else "ajuste"
     if args.final:
         for red in redes:
-            revisar(red, leer_lista(parte="examen"))
-    numero = {x["nombre_cientifico"]: i for i, x in enumerate(aves())}
+            revisar(red)
     v, no = Vistas("fotos_mundo", parte, redes), Vistas("fotos_no_aves", parte, (NOMBRE,))
-    filas = v.filas
-    print(f"{len(filas)} fotos; {v.faltan} no se pudieron abrir o no se han mirado")
-    if args.final and v.faltan > 0.01 * len(filas):
-        raise SystemExit("Falta mirar parte del examen")
-    real, gente = np.array([numero[x["especie"]] for x in filas]), como_fotografia_la_gente(filas)
     if not args.final:
+        filas, numero = v.filas, {x["nombre_cientifico"]: i for i, x in enumerate(aves())}
+        real, gente = np.array([numero[x["especie"]] for x in filas]), como_fotografia_la_gente(filas)
         k = np.random.default_rng(0).permutation(len(filas))[:CALIBRAN]
         igual = 1 / np.bincount(real[k])[real[k]]
         peso = igual / igual.sum() + gente[k] / gente[k].sum()
@@ -123,30 +146,18 @@ def main():
         del s
     c = leer_calibracion(bloque)
     print(c)
-    ids, ruta = [x["foto"] for x in filas], CALCULOS / f"examen_{bloque}.npz"
-    if args.final and ruta.exists():
-        r = Respuestas.abrir(ruta, c, ids)
-    else:
-        r = Respuestas(c)
-        for i in range(0, len(filas), POR_VEZ):
-            j = np.arange(i, min(i + POR_VEZ, len(filas)))
-            r.sumar(*v.puntajes(j, c), lugares([filas[t] for t in j]))
-        if args.final:
-            r.guardar(ruta, ids)
     # si hay un ave o no lo decide siempre el ojo mediano: con el grande lo que no es ave da lo mismo
     por, otros = defaultdict(list), {}
     for i, x in enumerate(() if args.grande else no.filas):
         por[x["grupo"]].append(i)
     for grupo, i in por.items():
         otros[grupo] = Respuestas(c).sumar(*no.puntajes(np.array(i)))
-    la, lo = (np.array([float(x[k]) for x in filas]) for k in ("lat", "lon"))
-    sale = informe(r, real, gente, [x["persona"] for x in filas], la, lo, otros) | {"sin_abrir": v.faltan}
-    nadie = np.array([x["fecha"] >= "2026-08" for x in filas])
-    for modo in MODOS:
-        sale[modo]["desde_agosto"] = medidas(r[modo][nadie], real[nadie], gente[nadie])
-        print("    " + linea(f"solo desde agosto, {modo.replace('_', ' ')} (n {nadie.sum()})", sale[modo]["desde_agosto"]))
-    if args.final:
-        guardar_resultado(bloque, sale)
+    if not args.final:
+        contar(v, c, otros)
+        return
+    sale = contar(v, c, otros, CALCULOS / f"examen_{bloque}.npz")
+    sale["raras"] = contar(Vistas("fotos_raras", parte, redes), c, {}, CALCULOS / f"examen_{bloque}_raras.npz")
+    guardar_resultado(bloque, sale)
 
 
 if __name__ == "__main__":

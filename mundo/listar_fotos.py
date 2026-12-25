@@ -11,21 +11,26 @@ las fotos tomadas desde agosto, que esa red no pudo ver de ninguna manera.
   python mundo/listar_fotos.py sortear
       -> mundo/datos/fotos_mundo.csv.gz   entrena (hasta 16 por especie), ajuste y examen
       -> mundo/datos/fotos_extra.csv.gz   mas fotos de entrenamiento, de la 17 a la 100 de cada especie
+  python mundo/listar_fotos.py raras
+      -> mundo/datos/fotos_raras.csv.gz   segundo examen: hasta 3 fotos de las especies que el primero no alcanza a tocar.
+         Aqui la persona puede entrenar con otras especies, pero con ninguna otra foto de esa (limpieza.sin_repetir)
 """
 import argparse
 import csv
 import gzip
 import time
-from collections import Counter
+from collections import Counter, defaultdict
 
 import isal.igzip
 import numpy as np
+import pandas as pd
 import pyarrow as pa
 import pyarrow.compute as cuenta
 import pyarrow.csv as pc
 import pyarrow.parquet as pq
 
 from comun import BASE, CALCULOS, DATOS, aves, leer
+from fotos import leer_lista
 
 CATALOGO = BASE / "inat_catalogo"
 CORTE = "2026-03-01"
@@ -197,12 +202,7 @@ def sortear():
     t["puesto"] = t.groupby(["especie", "parte"]).cumcount()
     tope = t.parte.map({"entrena": EXTRA, "ajuste": AJUSTE, "examen": EXAMEN})
     t = t[t.puesto < tope]
-    personas = set(t.persona)
-    nombre = {}
-    with isal.igzip.open(CATALOGO / "observers.csv.gz", "rt", encoding="utf-8") as arch:
-        for x in csv.DictReader(arch, delimiter="\t"):
-            if int(x["observer_id"]) in personas:
-                nombre[int(x["observer_id"])] = x["name"] or x["login"]
+    nombre = nombres(set(t.persona))
     base = (t.parte != "entrena") | (t.puesto < ENTRENA)
     for archivo, q in (("fotos_mundo", t[base]), ("fotos_extra", t[~base])):
         guardar_lista(DATOS / f"{archivo}.csv.gz", q.sort_values(["puesto", "azar"]), nombre)
@@ -210,6 +210,37 @@ def sortear():
             c = Counter(q[q.parte == p].especie)
             print(f"{archivo} {p}: {sum(c.values())} fotos, {len(c)} especies, mediana {np.median(list(c.values())):.0f} "
                   f"por especie, {q[q.parte == p].persona.nunique()} personas", flush=True)
+
+
+def raras():
+    o, f = pq.read_table(CALCULOS / "obs.parquet"), pq.read_table(CALCULOS / "fotos.parquet")
+    f = f.filter(cuenta.is_in(f["licencia"], pa.array(sorted(LIBRES)))).to_pandas()
+    t = f.merge(o.filter(o["nueva"]).to_pandas(), on="llave")
+    numero = {x["nombre_cientifico"]: i for i, x in enumerate(aves())}
+    ya, usan = {numero[x["especie"]] for x in leer_lista(parte="examen")}, defaultdict(Counter)
+    for x in leer_lista(parte="entrena") + leer_lista(DATOS / "fotos_extra.csv.gz", "entrena"):
+        usan[numero[x["especie"]]][int(x["persona"])] += 1
+    ajuste = {(numero[x["especie"]], int(x["persona"])) for x in leer_lista(parte="ajuste")}
+    t = t[~t.especie.isin(ya)]
+    t = t[[k not in ajuste for k in zip(t.especie, t.persona)]]
+    t["azar"], elegidas = np.random.default_rng(SEMILLA).random(len(t)), []
+    for e, q in t.sort_values(["posicion", "azar"]).groupby("especie", sort=True):
+        # una foto por persona; primero quien menos aporta a esa especie, y que a la especie le queden de donde aprender
+        q = q.drop_duplicates("persona")
+        q = q.iloc[np.argsort([usan[e][p] for p in q.persona], kind="stable")]
+        for n in range(min(EXAMEN, len(q)), 0, -1):
+            if sum(usan[e].values()) - sum(usan[e][p] for p in q.persona[:n]) >= 3 * n:
+                elegidas.append(q[:n].assign(puesto=range(n)))
+                break
+    t = pd.concat(elegidas).assign(parte="examen")
+    guardar_lista(DATOS / "fotos_raras.csv.gz", t.sort_values(["puesto", "azar"]), nombres(set(t.persona)))
+    print(f"fotos_raras: {len(t)} fotos de {t.especie.nunique()} especies y {t.persona.nunique()} personas; dejan de entrenar "
+          f"{sum(usan[e][p] for e, p in set(zip(t.especie, t.persona)))} fotos de {sum(map(Counter.total, usan.values()))}")
+
+
+def nombres(personas):
+    with isal.igzip.open(CATALOGO / "observers.csv.gz", "rt", encoding="utf-8") as arch:
+        return {int(x["observer_id"]): x["name"] or x["login"] for x in csv.DictReader(arch, delimiter="\t") if int(x["observer_id"]) in personas}
 
 
 def guardar_lista(ruta, t, nombre):
@@ -226,5 +257,5 @@ def guardar_lista(ruta, t, nombre):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("paso", choices=["observaciones", "fotos", "sortear"])
+    ap.add_argument("paso", choices=["observaciones", "fotos", "sortear", "raras"])
     globals()[ap.parse_args().paso]()

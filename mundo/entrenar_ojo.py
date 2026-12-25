@@ -27,7 +27,7 @@ import torch.nn.functional as F
 from comun import CALCULOS, DATOS, aves
 from decidir import CABEZAS_FOTO, RECORTE
 from fotos import leer_lista
-from limpieza import limpiar
+from limpieza import fotos_limpias
 from ojo import NOMBRE, PARTES, normalizar
 from tarjeta import Adam, esperar, tarjeta
 
@@ -35,17 +35,15 @@ LISTAS = ("fotos_mundo", "fotos_extra")
 
 
 def vectores(parte, campo="vector", listas=LISTAS, red=NOMBRE):
-    """(vectores normalizados en 16 bits, especie, id de foto) de todas las fotos ya vistas de esa parte.
+    """(vectores normalizados en 16 bits, especie, id de foto) de las fotos ya vistas de esa parte: "entrena" o "ajuste".
     campo: "vector", la foto entera; "recorte", el recorte del ave."""
     numero = {x["nombre_cientifico"]: i for i, x in enumerate(aves())}
     v, y, ids, ya = [], [], [], set()
-    # lo que entrena no puede parecerse a nada del examen ni de ajuste; lo de ajuste, a nada del examen
-    aparte = [x for p in {"entrena": ("examen", "ajuste"), "ajuste": ("examen",)}.get(parte, ()) for x in leer_lista(parte=p)]
     for lista in listas:
         ruta, carpeta = DATOS / f"{lista}.csv.gz", CALCULOS / lista / red
         if not ruta.exists() or not carpeta.exists():
             continue
-        de = {int(x["foto"]): numero[x["especie"]] for x in limpiar(leer_lista(ruta, parte), aparte)}
+        de = {int(x["foto"]): numero[x["especie"]] for x in fotos_limpias(leer_lista(ruta, parte), parte)}
         for p in sorted(carpeta.glob(f"{parte}-*.npz")):
             with np.load(p) as z:
                 k = [i for i, f in enumerate(z["foto"].tolist()) if f in de and f not in ya] if campo in z else []
