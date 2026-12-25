@@ -1,7 +1,7 @@
 // La respuesta, igual para el sonido y la foto, y la ficha de cada ave.
 import { $, el, ave, entero, enlace, fichaDe, licencia, traer } from "./datos.js";
 import { enPalabras } from "./cuenta.js";
-import { hayLugar, nombreLugar, abrirLugar } from "./lugar.js";
+import { hayLugar, notaLugar, abrirLugar } from "./lugar.js";
 
 const ALERTA = { VU: "vulnerable", EN: "en peligro", CR: "en peligro crítico" };
 const boton = (texto, onclick, className = "boton") => el("button", { type: "button", className, textContent: texto, onclick });
@@ -91,9 +91,9 @@ const hayUna = r => r.estado === "ave" || r.estado === "quiza";
 const titular = (a, { estado, lista: [{ p }] }) => [
   el("p", { className: "seguro" + (estado === "quiza" ? " duda" : ""), textContent: `${enPalabras(p, estado)} · ${entero(p)}` }),
   el("h2", { textContent: a.nombre }), parrafo(a.cientifico, "cientifico")];
-const parecidas = (caja, titulo, lista, sinLugar) => [el("h3", { className: "parecidas", textContent: titulo }), opciones(lista, caja),
+const parecidas = (caja, titulo, lista, sinLugar, foto) => [el("h3", { className: "parecidas", textContent: titulo }), opciones(lista, caja),
   sinLugar ? parrafo("No pude usar el lugar esta vez. La respuesta es sin él.", "nota")
-    : hayLugar() ? parrafo(`Tuve en cuenta el lugar: ${nombreLugar()}.`, "nota")
+    : hayLugar(foto) ? parrafo(notaLugar(foto), "nota")
     : el("p", { className: "nota" }, "Dime dónde fue y afino la respuesta. ", boton("Poner el lugar", abrirLugar, "de-texto"))];
 
 function poner(caja, fotos, texto, abajo, aMedias = false) {
@@ -141,7 +141,7 @@ export async function pintarRespuesta(caja, r, { miFoto, dice, bajito, cortado, 
   if (bajito && !["ave", "vacio"].includes(r.estado)) texto.push(parrafo("La grabación quedó muy bajita. Acércate más y graba otra vez."));
   if (hayUna(r)) texto.push(alerta(a), usar(caja, `sobre${a.i}`, () => sobre(a)));
   if (a) {
-    abajo.push(...parecidas(caja, r.estado !== "no_es_ave" ? "Las 5 más parecidas" : miFoto ? "Si es un ave, sería una de estas" : "Si de fondo hay un ave, sería una de estas", r.lista, sinLugar));
+    abajo.push(...parecidas(caja, r.estado !== "no_es_ave" ? "Las 5 más parecidas" : miFoto ? "Si es un ave, sería una de estas" : "Si de fondo hay un ave, sería una de estas", r.lista, sinLugar, !!miFoto));
     if (a.datos.length && r.estado === "ave") abajo.push(el("ul", { className: "datos" }, ...a.datos.map(d => el("li", {}, d.texto + " ", enlace("Fuente", d.fuente)))));
   }
   if (cortado) abajo.push(parrafo("El audio es largo. Oí solo los primeros 5 minutos.", "nota"));

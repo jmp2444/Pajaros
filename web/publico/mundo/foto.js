@@ -1,7 +1,8 @@
 // La pestaña de foto: tomarla o subirla, encuadrar el ave y reconocerla.
 import { $, el } from "./datos.js";
 import { responder } from "./cuenta.js";
-import { esperadas, hayLugar } from "./lugar.js";
+import { esperadas, hayLugar, lugarDeFoto } from "./lugar.js";
+import { leerExif } from "./exif.js";
 import { pintarRespuesta, vaciar } from "./respuesta.js";
 import { delCentro, hayOjo, mirar, recortar, ubicar } from "./ojo.js";
 import { activo, hayCompleto, preguntar } from "./completo.js";
@@ -108,8 +109,8 @@ function escucharGestos() {
 async function escoger(archivo) {
   const mia = ++abriendo, nota = $("notaFoto");
   nota.textContent = "Abriendo la foto…";
-  let nueva;
-  try { nueva = await abrir(archivo); }
+  let nueva, suyo;                                // suyo: dónde y cuándo se tomó, si lo trae guardado
+  try { [nueva, suyo] = await Promise.all([abrir(archivo), leerExif(archivo)]); }
   catch (e) {
     console.error(e);
     if (mia === abriendo) nota.textContent = "No pude leer esa foto. Prueba con un JPG o un PNG.";
@@ -118,6 +119,7 @@ async function escoger(archivo) {
   if (mia !== abriendo) return;
   turno++;                                        // hasta aquí la foto anterior seguía sirviendo
   im = nueva; ultima = null; porBajar = "";       // desde aquí la franja de abajo cuenta la descarga
+  lugarDeFoto(suyo);
   nota.textContent = NOTA();
   $("encuadre").hidden = false;
   $("subirFotoTexto").textContent = "Cambiar la foto";
@@ -176,9 +178,9 @@ async function reconocer() {
   }
 }
 async function responderAhora() {
-  const yo = ultima, mia = yo.cuenta = {}, lugar = await esperadas().catch(() => null);
+  const yo = ultima, mia = yo.cuenta = {}, lugar = await esperadas(true).catch(() => null);
   if (yo !== ultima || yo.cuenta !== mia) return;            // hay otra foto, o una cuenta más nueva
-  mostrar(responder([yo.logits], yo.modelo, lugar, yo.modelo.cuenta), yo.mia, hayLugar() && !lugar);
+  mostrar(responder([yo.logits], yo.modelo, lugar, yo.modelo.cuenta), yo.mia, hayLugar(true) && !lugar);
 }
 function mostrar(r, mia, sinLugar) {
   pintarRespuesta($("respuestaFoto"), r, { miFoto: mia, sinLugar });

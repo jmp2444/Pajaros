@@ -36,11 +36,11 @@ export async function buscarCompleto(alCambiar) {
 }
 
 export async function preguntar(que, archivo, nombre, mas = {}) {
-  const f = new FormData(), puntos = puntosLugar();
+  const f = new FormData(), foto = que === "foto", puntos = puntosLugar(foto);
   f.append("archivo", archivo, nombre);
   if (puntos.length) { f.append("lat", puntos[0][0]); f.append("lon", puntos[0][1]); }
   if (puntos.length > 1) f.append("puntos", JSON.stringify(puntos));
-  f.append("fecha", fechaLugar());
+  f.append("fecha", fechaLugar(foto));
   for (const [k, v] of Object.entries(mas)) f.append(k, v);
   const r = await fetch(base + que, { method: "POST", body: f, signal: AbortSignal.timeout(180000) });
   if (!r.ok) throw new Error(`motor completo: ${r.status}`);

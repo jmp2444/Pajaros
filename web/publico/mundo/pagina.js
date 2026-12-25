@@ -2,7 +2,7 @@
 import { $, callar, cargar, conocidas, miles, traer } from "./datos.js";
 import { abrirModelo, alAvanzar, pedir } from "./motor.js";
 import { actualizar, asegurar, avisoDeBajada, estaGuardado, novedades } from "./descarga.js";
-import { iniciarLugar } from "./lugar.js";
+import { iniciarLugar, tarjetaEn } from "./lugar.js";
 import { iniciarFicha, traerOtras } from "./respuesta.js";
 import { iniciarSonido, volverAResponder, estadoSonido, reconocer } from "./sonido.js";
 import { iniciarFoto, volverAMirar, encuadreActual } from "./foto.js";
@@ -18,6 +18,7 @@ function ver(id, tocada) {
   pestanas.forEach(x => { x.setAttribute("aria-selected", x === b); x.tabIndex = x === b ? 0 : -1; $(x.dataset.ver).hidden = x !== b; });
   // el lugar es el mismo para el canto y la foto: la tarjeta pasa de una pestaña a la otra
   panel.querySelector(".hueco")?.append($("lugar"));
+  tarjetaEn(b.id === "t-foto");
   $("lugarTitulo").textContent = b.id === "t-foto" ? "¿Dónde la viste?" : "¿Dónde la oíste?";
   if (!tocada) return;
   history.replaceState(null, "", "#" + b.dataset.ver);

@@ -120,6 +120,7 @@ la segunda y sigue con un hilo. No sirve `require-corp`: bloquea los cantos de X
 | `sonido.js`, `audio.js` | grabar, leer, partir en tramos, línea de tiempo |
 | `foto.js`, `ojo.js` | encuadre y foto lista para el modelo: una vista del centro y otra del ave si sale pequeña |
 | `lugar.js`, `lugares.js` | dónde y cuándo |
+| `exif.js` | dónde y cuándo se tomó una foto, si el JPG lo trae guardado |
 | `cuenta.js` | de lo que dice el modelo a la respuesta |
 | `respuesta.js`, `lista.js`, `datos.js` | respuesta, ficha, buscador |
 | `trabajador.js`, `motor.js`, `descarga.js` | bajar, guardar y correr los modelos aparte |
@@ -136,6 +137,8 @@ la segunda y sigue con un hilo. No sirve `require-corp`: bloquea los cantos de X
 - **Cantos de ejemplo.** Los de Bogotá son los del equipo, menos los de aves amenazadas. Los de otros continentes los arma
   `mundo/armar_cantos.py`, con grabaciones de personas que no entrenaron. Se escogieron porque suenan claro: no dicen qué tan
   seguido acierta.
+- **El lugar de la foto.** Muchas fotos traen guardado dónde y cuándo se tomaron. Se usa solo para esa foto, la tarjeta lo dice y se puede
+  cambiar; no se guarda ni se manda. Varios celulares lo borran al subir la foto: ahí vale el lugar que escoja la persona.
 - **Nombres repetidos.** "Garza real" es *Ardea alba* en Colombia y *Ardea cinerea* en España. El buscador muestra las dos y
   la respuesta siempre trae el nombre científico.
 - **Mala señal.** Si la descarga se corta o se queda quieta 20 segundos, sigue desde donde iba. Solo se usa un modelo que haya

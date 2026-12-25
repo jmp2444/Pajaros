@@ -18,7 +18,7 @@ En Windows, doble clic en `abrir_mundo.cmd` (raíz del repo) y se abre <http://1
 sección [Rehacerlo todo](#rehacerlo-todo): los modelos no van en git porque pesan demasiado.
 
 Consejos que sí cambian la respuesta: decir dónde y cuándo se oyó, grabar cerca y varios segundos, y en fotos dejar que el ave llene
-el cuadro.
+el cuadro. Si la foto trae guardado dónde y cuándo se tomó, la página lo usa sola y lo dice.
 
 ## Cómo funciona
 

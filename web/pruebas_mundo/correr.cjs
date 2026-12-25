@@ -12,8 +12,8 @@
 //   node correr.cjs ajuste              120 cantos y fotos de verdad contra el motor de Python; pide data/
 // Deja las capturas en capturas/ y los números en salidas/.
 const { cuentas, cerrarTodo } = require("./comun.cjs");
-const TANDAS = ["cuenta", "paridad", "tiempos", "estados", "microfono", "largo", "lugar", "fichas", "foto", "lista", "completo", "servidor", "red", "versiones", "carreras", "hilos", "accesible"];
-const GRUPOS = { todo: [...TANDAS, "otros", "memoria", "fotoreal"], oido: ["paridad", "estados", "largo", "microfono", "tiempos", "memoria", "otros", "servidor", "red", "versiones", "carreras"], ojo: ["foto", "fotoreal", "memoria", "servidor"],
+const TANDAS = ["cuenta", "paridad", "tiempos", "estados", "microfono", "largo", "lugar", "fichas", "foto", "exif", "lista", "completo", "servidor", "red", "versiones", "carreras", "hilos", "accesible"];
+const GRUPOS = { todo: [...TANDAS, "otros", "memoria", "fotoreal"], oido: ["paridad", "estados", "largo", "microfono", "tiempos", "memoria", "otros", "servidor", "red", "versiones", "carreras"], ojo: ["foto", "exif", "fotoreal", "memoria", "servidor"],
   calibracion: ["cuenta", "paridad", "estados", "servidor"], fichas_csv: ["fichas", "lista", "red"] };
 (async () => {
   const pide = process.argv.slice(2).flatMap(x => GRUPOS[x] || x);

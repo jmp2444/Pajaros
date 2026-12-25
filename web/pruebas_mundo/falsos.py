@@ -124,6 +124,12 @@ def fotos(d, especies):
     exif[0x0112] = 6                                          # "girala 90 grados a la derecha para verla"
     ancha.rotate(90, expand=True).save(SALE / "girada.jpg", quality=92, exif=exif)
     pintar(d[k[3]], 5400).save(SALE / "enorme.jpg", quality=88)
+    # la primera otra vez, con donde y cuando se tomo guardado adentro, como hacen los celulares; y otra solo con la fecha
+    for nombre, donde in (("sidney", {1: "S", 2: (33.0, 52.0, 7.68), 3: "E", 4: (151.0, 12.0, 33.48)}), ("con_fecha", {})):
+        exif = Image.Exif()
+        exif.get_ifd(0x8825).update(donde)
+        exif.get_ifd(0x8769)[0x9003] = "2019:11:30 06:00:00"
+        pintar(d[k[0]], 900).save(SALE / f"{nombre}.jpg", quality=92, exif=exif)
     Image.new("RGB", (800, 600), (128, 128, 128)).save(SALE / "gris.png")                # nada: no parece un ave
     (SALE / "rota.jpg").write_bytes(b"esto no es una foto" * 50)
     real = next((RAIZ / "data" / "fotos" / "Zonotrichia_capensis").glob("*.jpg"))
