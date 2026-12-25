@@ -8,7 +8,8 @@ W arranca en cero, asi que el punto de partida es exactamente el de los modelos 
 El examen no se toca aqui.
 
   python mundo/entrenar_oido.py navegador            BirdNET liviano: W se funde con su cabeza y no pesa mas
-  python mundo/entrenar_oido.py completo             BirdNET + Perch
+  python mundo/entrenar_oido.py doble                BirdNET liviano + el vector de Perch: tambien cabe en el navegador
+  python mundo/entrenar_oido.py completo             BirdNET entero + Perch entero, en este computador
   python mundo/entrenar_oido.py navegador --tanteo   prueba rapida, sin la escuela
 
 Deja mundo/calculos/oido_<nombre>.npz
@@ -24,12 +25,14 @@ import torch.nn.functional as F
 
 from comun import CALCULOS, DATOS, aves, leer
 from decidir import conoce, log_softmax
+from limpieza import limpiar
 from listar_sonido import persona
 from lugar import Lugar
 
 S = len(aves())
 NUM = {x["nombre_cientifico"]: i for i, x in enumerate(aves())}
-MODELOS = {"navegador": ("birdnet",), "completo": ("birdnet", "perch"), "solo_birdnet": ("birdnet",)}
+MODELOS = {"navegador": ("birdnet",), "doble": ("birdnet", "perch"), "completo": ("birdnet", "perch")}
+LIVIANOS = ("navegador", "doble")                # parten de la cabeza lineal de BirdNET, no de los modelos enteros
 FONDO = {"birdnet": -14.0, "perch": -22.0}       # valor de las especies que no estan entre las 256 mayores
 VENT = 6
 
@@ -76,8 +79,10 @@ class Datos:
     def __init__(self, listas, modelos, con_cifras, filtro=lambda x: True):
         self.filas, self.modelos, self.con_cifras = [], modelos, con_cifras
         partes = {m: [] for m in modelos}
+        examen = [x for x in leer(DATOS / "prueba_sonido.csv") if x["parte"] == "examen"]
         for lista, parte in listas:
             f = [x for x in leer(DATOS / f"{lista}.csv") if x["parte"] == parte and filtro(x) and x["especie"] in NUM]
+            f = limpiar(f, examen)                     # ni el mismo pajaro el mismo dia en el mismo sitio
             g = {m: ventanas_de(lista, m, [x["id"] for x in f], con_cifras) for m in modelos}
             hay = [i for i in range(len(f)) if all(i in g[m] for m in modelos)]
             self.filas += [f[i] for i in hay]
@@ -127,16 +132,21 @@ class Oido(torch.nn.Module):
     def __init__(self, nombre, d):
         super().__init__()
         self.nombre, self.modelos = nombre, d.modelos
+        self.liviano = nombre in LIVIANOS
+        base = ("birdnet",) if self.liviano else d.modelos
         P = lambda x: torch.nn.Parameter(torch.tensor(float(x)))
-        self.peso = torch.nn.ParameterDict({m: P(np.log(0.15 if m == "perch" else 0.85)) for m in d.modelos})
-        self.neutro = torch.nn.ParameterDict({m: P(-8.0) for m in d.modelos})
+        self.peso = torch.nn.ParameterDict({m: P(np.log(0.15 if m == "perch" else 0.85)) for m in base})
+        self.neutro = torch.nn.ParameterDict({m: P(-8.0) for m in base})
         self.lugar_peso, self.lugar_piso, self.lugar_nada = P(np.log(0.5)), P(np.log(1e-4)), P(np.log(0.02))
-        # largo tipico de cada vector: la correccion ve numeros parecidos en los dos modelos
-        self.largo = {m: float(d.vec[m][:4000].float().norm(dim=1).mean()) for m in d.modelos}
+        # cada numero del vector se centra y se escala: la correccion aprende parejo en los dos modelos
+        self.centro, self.escala = {}, {}
+        for m in d.modelos:
+            q = d.vec[m][torch.randperm(len(d.vec[m]))[:20000]].float()
+            self.centro[m], self.escala[m] = q.mean(0), 1 / (q.std(0).clamp_min(1e-4) * q.shape[1] ** 0.5)
         self.w = torch.nn.Parameter(torch.zeros(S, sum(d.vec[m].shape[1] for m in d.modelos)))
         self.b = torch.nn.Parameter(torch.zeros(S))
         self.sabe = {m: torch.from_numpy(conoce(m)) for m in d.modelos}
-        if nombre == "navegador":
+        if self.liviano:
             z = np.load(CALCULOS / "cabeza_original.npz")
             self.w0, self.b0 = torch.zeros(S, 1280), torch.full((S,), -30.0)
             self.w0[z["especies"]], self.b0[z["especies"]] = torch.from_numpy(z["w"].astype(np.float32)), torch.from_numpy(z["b"])
@@ -148,8 +158,10 @@ class Oido(torch.nn.Module):
         s, vec = 0, []
         for m in self.modelos:
             e = d.vec[m][j].float()
-            vec.append(e / self.largo[m])
-            if self.nombre == "navegador":
+            vec.append((e - self.centro[m]) * self.escala[m])
+            if m not in self.peso:
+                continue
+            if self.liviano:
                 x = e @ self.w0.T + self.b0
             else:
                 x = torch.full((len(j), S), FONDO[m]).scatter_(1, d.k[m][j].long(), d.v[m][j].float())
@@ -205,7 +217,7 @@ def main():
     torch.set_num_threads(args.hilos)
     torch.manual_seed(0)
     azar = np.random.default_rng(0)
-    modelos, cifras = MODELOS[args.nombre], args.nombre != "navegador"
+    modelos, cifras = MODELOS[args.nombre], args.nombre not in LIVIANOS
     val = Datos([("prueba_sonido", "ajuste")], modelos, cifras, lambda x: para_validar(x["autor"]))
     d = Datos([("prueba_sonido", "ajuste")] + ([] if args.tanteo else [("escuela_sonido", "entrena")]), modelos, cifras,
               lambda x: not para_validar(x["autor"]))
@@ -251,15 +263,20 @@ def main():
     estado, vuelta, m = mejor
     for l in (False, True):
         print(f"{'con' if l else 'sin'} lugar: antes   {texto(antes[l])}\n           despues {texto(m[l])}")
-    if not args.tanteo:
-        np.savez(CALCULOS / f"oido_{args.nombre}.npz", w=estado["w"].numpy().astype(np.float16), b=estado["b"].numpy(),
-                 numeros=json.dumps({"peso": {k: float(estado[f"peso.{k}"].exp()) for k in modelos},
-                                     "neutro": {k: float(estado[f"neutro.{k}"].clamp(-14, -3)) for k in modelos}, "largo": red.largo,
-                                     "lugar_peso": float(estado["lugar_peso"].exp()),
-                                     "lugar_piso": float(estado["lugar_piso"].clamp(-13, -3).exp()),
-                                     "lugar_desconocida": float(estado["lugar_nada"].clamp(-7, -1.5).exp()), "vuelta": vuelta,
-                                     "antes": antes[True], "despues": m[True]}))
-        print(f"guardado oido_{args.nombre}.npz, vuelta {vuelta}")
+    if args.tanteo:
+        return
+    # la correccion se guarda lista para usar sobre el vector crudo: w x vector + b
+    esc, cen = torch.cat([red.escala[k] for k in modelos]), torch.cat([red.centro[k] for k in modelos])
+    w = estado["w"] * esc
+    b = estado["b"] - w @ cen
+    numeros = {"peso": {k: float(estado[f"peso.{k}"].exp()) for k in red.peso},
+               "neutro": {k: float(estado[f"neutro.{k}"].clamp(-14, -3)) for k in red.neutro}, "vectores": list(modelos),
+               "lugar_peso": float(estado["lugar_peso"].exp()), "lugar_piso": float(estado["lugar_piso"].clamp(-13, -3).exp()),
+               "lugar_desconocida": float(estado["lugar_nada"].clamp(-7, -1.5).exp()), "vuelta": vuelta,
+               "sin_correccion": {"sin_lugar": antes[False], "con_lugar": antes[True]}, "con_correccion": {"sin_lugar": m[False], "con_lugar": m[True]},
+               "entrena": len(d.y), "valida": len(val.y)}
+    np.savez(CALCULOS / f"oido_{args.nombre}.npz", w=w.numpy().astype(np.float32), b=b.numpy(), numeros=json.dumps(numeros))
+    print(f"guardado oido_{args.nombre}.npz, vuelta {vuelta}")
 
 
 if __name__ == "__main__":

@@ -18,6 +18,7 @@ import torch.nn.functional as F
 
 from bajar_fotos import leer_lista
 from comun import BASE, CALCULOS, DATOS, aves
+from limpieza import limpiar
 
 LISTAS = ("fotos_mundo", "fotos_extra")
 
@@ -26,18 +27,20 @@ def vectores(ojo, parte, listas=LISTAS):
     """(vectores fp16, especie, id de foto) de todas las fotos ya vistas de esa parte."""
     numero = {x["nombre_cientifico"]: i for i, x in enumerate(aves())}
     v, y, ids = [], [], []
+    examen = leer_lista(parte="examen") if parte != "examen" else []
     for lista in listas:
         ruta = DATOS / f"{lista}.csv.gz"
         carpeta = CALCULOS / lista / ojo
         if not ruta.exists() or not carpeta.exists():
             continue
-        de = {int(x["foto"]): numero[x["especie"]] for x in leer_lista(ruta, parte)}
+        de = {int(x["foto"]): numero[x["especie"]] for x in limpiar(leer_lista(ruta, parte), examen)}
         for p in sorted(carpeta.glob(f"{parte}-*.npz")):
             with np.load(p) as z:
-                if len(z["foto"]):
-                    v.append(z["vector"].astype(np.float16))
-                    ids.append(z["foto"])
-                    y.append(np.array([de[int(f)] for f in z["foto"]], np.int64))
+                sirve = np.array([int(f) in de for f in z["foto"]], bool)
+                if sirve.any():
+                    v.append(z["vector"][sirve].astype(np.float16))
+                    ids.append(z["foto"][sirve])
+                    y.append(np.array([de[int(f)] for f in ids[-1]], np.int64))
     v, y, ids = np.concatenate(v), np.concatenate(y), np.concatenate(ids)
     _, uno = np.unique(ids, return_index=True)          # una foto repetida en dos lotes cuenta una vez
     return v[uno], y[uno], ids[uno]

@@ -56,9 +56,11 @@ class Ojo:
     def __init__(self, cual, gpu=True, hilos=8):
         o = ort.SessionOptions()
         o.log_severity_level = 3
-        o.intra_op_num_threads = hilos
         prov = ["CPUExecutionProvider"]
-        if gpu and "DmlExecutionProvider" in ort.get_available_providers():
+        en_gpu = gpu and "DmlExecutionProvider" in ort.get_available_providers()
+        o.intra_op_num_threads = 2 if en_gpu else hilos            # en la GPU sobran, y girando estorban
+        o.add_session_config_entry("session.intra_op.allow_spinning", "0" if en_gpu else "1")
+        if en_gpu:
             o.enable_mem_pattern = False
             # el controlador de AMD resume mal la atencion de estas redes (coseno 0,99 con la CPU): sin sus
             # atajos da lo mismo que la CPU (0,99999). En BioCLIP no hace falta.

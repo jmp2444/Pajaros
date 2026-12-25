@@ -24,9 +24,12 @@ VACIO = {"birdnet": -30.0, "perch": -30.0}
 def sesion(ruta, gpu, hilos):
     o = ort.SessionOptions()
     o.log_severity_level = 3
-    o.intra_op_num_threads = hilos
     prov = ["CPUExecutionProvider"]
-    if gpu and "DmlExecutionProvider" in ort.get_available_providers():
+    en_gpu = gpu and "DmlExecutionProvider" in ort.get_available_providers()
+    # con la GPU los hilos de CPU casi no trabajan, pero se quedan girando mientras esperan: dos y sin girar
+    o.intra_op_num_threads = 2 if en_gpu else hilos
+    o.add_session_config_entry("session.intra_op.allow_spinning", "0" if en_gpu else "1")
+    if en_gpu:
         o.enable_mem_pattern = False
         prov = ["DmlExecutionProvider"] + prov
     return ort.InferenceSession(str(ruta), o, providers=prov)
