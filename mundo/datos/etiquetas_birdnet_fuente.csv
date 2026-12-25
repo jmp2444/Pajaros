@@ -46,11 +46,11 @@ salida,etiqueta,ave,avilist,regla,especie
 44,Tachyspiza badia,1,3068,nombre,Tachyspiza badia
 45,Astur bicolor,1,3097,nombre,Astur bicolor
 46,Tachyspiza brevipes,1,3070,nombre,Tachyspiza brevipes
-47,Astur chilensis,0,-1,,
+47,Astur chilensis,1,3096,nombre,Astur chilensis
 48,Accipiter chionogaster,1,3091,subespecie,Accipiter striatus
 49,Tachyspiza cirrocephala,1,3064,nombre,Tachyspiza cirrocephala
 50,Microspizias collaris,1,3122,nombre,Microspizias collaris
-51,Astur cooperii,0,-1,,
+51,Astur cooperii,1,3094,nombre,Astur cooperii
 52,Tachyspiza erythrauchen,1,3063,nombre,Tachyspiza erythrauchen
 53,Accipiter erythronemius,1,3091,subespecie,Accipiter striatus
 54,Tachyspiza erythropus,1,3059,nombre,Tachyspiza erythropus
@@ -672,9 +672,9 @@ salida,etiqueta,ave,avilist,regla,especie
 670,Anabacerthia ruficaudata,1,5613,nombre,Anabacerthia ruficaudata
 671,Anabacerthia striaticollis,1,5612,nombre,Anabacerthia striaticollis
 672,Anabacerthia variegaticeps,1,5611,nombre,Anabacerthia variegaticeps
-673,Anarhynchus montanus,0,-1,,
-674,Anarhynchus pallidus,0,-1,,
-675,Anarhynchus thoracicus,0,-1,,
+673,Anarhynchus montanus,1,1421,nombre,Anarhynchus montanus
+674,Anarhynchus pallidus,1,1429,nombre,Anarhynchus pallidus
+675,Anarhynchus thoracicus,1,1424,nombre,Anarhynchus thoracicus
 676,Anabathmis hartlaubii,1,9511,nombre,Anabathmis hartlaubii
 677,Anabathmis newtonii,1,9512,nombre,Anabathmis newtonii
 678,Anabathmis reichenbachii,1,9510,nombre,Anabathmis reichenbachii
@@ -695,25 +695,25 @@ salida,etiqueta,ave,avilist,regla,especie
 693,Anaplectes rubriceps,1,9728,nombre,Anaplectes rubriceps
 694,Anapsaltoda pulchra,0,-1,,
 695,Anarhynchus alexandrinus,1,1434,nombre,Anarhynchus alexandrinus
-696,Anarhynchus alticola,0,-1,,
+696,Anarhynchus alticola,1,1423,nombre,Anarhynchus alticola
 697,Anarhynchus asiaticus,1,1411,nombre,Anarhynchus asiaticus
-698,Anarhynchus atrifrons,0,-1,,
-699,Anarhynchus bicinctus,0,-1,,
-700,Anarhynchus collaris,0,-1,,
-701,Anarhynchus dealbatus,0,-1,,
-702,Anarhynchus falklandicus,0,-1,,
+698,Anarhynchus atrifrons,1,1413,nombre,Anarhynchus atrifrons
+699,Anarhynchus bicinctus,1,1416,nombre,Anarhynchus bicinctus
+700,Anarhynchus collaris,1,1420,nombre,Anarhynchus collaris
+701,Anarhynchus dealbatus,1,1433,nombre,Anarhynchus dealbatus
+702,Anarhynchus falklandicus,1,1422,nombre,Anarhynchus falklandicus
 703,Anarhynchus frontalis,1,1418,nombre,Anarhynchus frontalis
-704,Anarhynchus javanicus,0,-1,,
+704,Anarhynchus javanicus,1,1432,nombre,Anarhynchus javanicus
 705,Anarhynchus leschenaultii,1,1415,nombre,Anarhynchus leschenaultii
-706,Anarhynchus marginatus,0,-1,,
-707,Anarhynchus mongolus,0,-1,,
-708,Anarhynchus nivosus,0,-1,,
-709,Anarhynchus obscurus,0,-1,,
-710,Anarhynchus pecuarius,0,-1,,
-711,Anarhynchus peronii,0,-1,,
-712,Anarhynchus ruficapillus,0,-1,,
-713,Anarhynchus sanctaehelenae,0,-1,,
-714,Anarhynchus wilsonia,0,-1,,
+706,Anarhynchus marginatus,1,1431,nombre,Anarhynchus marginatus
+707,Anarhynchus mongolus,1,1414,nombre,Anarhynchus mongolus
+708,Anarhynchus nivosus,1,1428,nombre,Anarhynchus nivosus
+709,Anarhynchus obscurus,1,1417,nombre,Anarhynchus obscurus
+710,Anarhynchus pecuarius,1,1425,nombre,Anarhynchus pecuarius
+711,Anarhynchus peronii,1,1430,nombre,Anarhynchus peronii
+712,Anarhynchus ruficapillus,1,1427,nombre,Anarhynchus ruficapillus
+713,Anarhynchus sanctaehelenae,1,1426,nombre,Anarhynchus sanctaehelenae
+714,Anarhynchus wilsonia,1,1419,nombre,Anarhynchus wilsonia
 715,Anas acuta,1,221,nombre,Anas acuta
 716,Anas albogularis,1,227,nombre,Anas albogularis
 717,Anas andium,1,225,nombre,Anas andium
@@ -1728,7 +1728,7 @@ salida,etiqueta,ave,avilist,regla,especie
 1726,Berberigetta dimelodica,0,-1,,
 1727,Berenicornis comatus,1,3284,nombre,Berenicornis comatus
 1728,Berlepschia rikeri,1,5587,nombre,Berlepschia rikeri
-1729,Bernieria madagascariensis,0,-1,,
+1729,Bernieria madagascariensis,1,7562,nombre,Bernieria madagascariensis
 1730,Bias musicus,1,6415,nombre,Bias musicus
 1731,Biatas nigropectus,1,5199,nombre,Biatas nigropectus
 1732,Bicolorana bicolor,0,-1,,
@@ -1967,7 +1967,7 @@ salida,etiqueta,ave,avilist,regla,especie
 1965,Bubo bengalensis,1,2872,nombre,Bubo bengalensis
 1966,Ketupa blakistoni,1,2883,nombre,Ketupa blakistoni
 1967,Bubo bubo,1,2871,nombre,Bubo bubo
-1968,Bubo capensis,0,-1,,
+1968,Bubo capensis,1,2869,nombre,Bubo capensis
 1969,Bubo cinerascens,1,2873,nombre,Bubo cinerascens
 1970,Ketupa lactea,1,2881,nombre,Ketupa lactea
 1971,Ketupa leucosticta,1,2880,nombre,Ketupa leucosticta
@@ -2949,9 +2949,9 @@ salida,etiqueta,ave,avilist,regla,especie
 2947,Chlorestes julie,1,2693,nombre,Chlorestes julie
 2948,Chlorestes notata,1,2694,nombre,Chlorestes notata
 2949,Chloris ambigua,1,10173,nombre,Chloris ambigua
-2950,Chloris chloris,0,-1,,
+2950,Chloris chloris,1,10169,nombre,Chloris chloris
 2951,Chloris kittlitzi,1,10170,subespecie,Chloris sinica
-2952,Chloris sinica,0,-1,,
+2952,Chloris sinica,1,10170,nombre,Chloris sinica
 2953,Chloris monguilloti,1,10172,nombre,Chloris monguilloti
 2954,Chloris spinoides,1,10171,nombre,Chloris spinoides
 2955,Chlorocanta viridis,0,-1,,
@@ -3785,7 +3785,7 @@ salida,etiqueta,ave,avilist,regla,especie
 3783,Corvus bennetti,1,7042,nombre,Corvus bennetti
 3784,Corvus brachyrhynchos,1,7016,nombre,Corvus brachyrhynchos
 3785,Corvus capensis,1,7005,nombre,Corvus capensis
-3786,Corvus celebensis,0,-1,,
+3786,Corvus celebensis,1,7029,nombre,Corvus celebensis
 3787,Rusa timorensis,0,-1,,
 3788,Corvus corax,1,7015,nombre,Corvus corax
 3789,Corvus cornix,1,7018,subespecie,Corvus corone
@@ -3832,11 +3832,11 @@ salida,etiqueta,ave,avilist,regla,especie
 3830,Corvus violaceus,1,7035,nombre,Corvus violaceus
 3831,Corvus woodfordi,1,7033,nombre,Corvus woodfordi
 3832,Corydon sumatranus,1,4435,nombre,Corydon sumatranus
-3833,Corypha athi,0,-1,,
-3834,Corypha kabalii,0,-1,,
-3835,Corypha kidepoensis,0,-1,,
-3836,Corypha kurrae,0,-1,,
-3837,Corypha nigrescens,0,-1,,
+3833,Corypha athi,1,7262,nombre,Corypha athi
+3834,Corypha kabalii,1,7259,nombre,Corypha kabalii
+3835,Corypha kidepoensis,1,7266,nombre,Corypha kidepoensis
+3836,Corypha kurrae,1,7256,nombre,Corypha kurrae
+3837,Corypha nigrescens,1,7260,nombre,Corypha nigrescens
 3838,Coryphaspiza melanotis,1,10887,nombre,Coryphaspiza melanotis
 3839,Coryphistera alaudina,1,5701,nombre,Coryphistera alaudina
 3840,Coryphospingus cucullatus,1,10782,nombre,Coryphospingus cucullatus
@@ -5116,9 +5116,9 @@ salida,etiqueta,ave,avilist,regla,especie
 5114,Emberizoides ypiranganus,1,10892,nombre,Emberizoides ypiranganus
 5115,Embernagra longicauda,1,10888,nombre,Embernagra longicauda
 5116,Embernagra platensis,1,10889,nombre,Embernagra platensis
-5117,Emblema modestum,0,-1,,
+5117,Emblema modestum,1,9768,nombre,Emblema modestum
 5118,Emblema pictum,1,9766,nombre,Emblema pictum
-5119,Emblema ruficauda,0,-1,,
+5119,Emblema ruficauda,1,9767,nombre,Emblema ruficauda
 5120,Eminia lepida,1,7435,nombre,Eminia lepida
 5121,Empidonax affinis,1,5031,nombre,Empidonax affinis
 5122,Empidonax albigularis,1,5023,nombre,Empidonax albigularis
@@ -6351,10 +6351,10 @@ salida,etiqueta,ave,avilist,regla,especie
 6349,Gypsophila brevicaudata,1,8350,nombre,Gypsophila brevicaudata
 6350,Gypsophila crassa,1,8349,nombre,Gypsophila crassa
 6351,Gypsophila rufipectus,1,8354,nombre,Gypsophila rufipectus
-6352,Driophlox atrimaxillaris,0,-1,,
-6353,Driophlox cristata,0,-1,,
-6354,Driophlox fuscicauda,0,-1,,
-6355,Driophlox gutturalis,0,-1,,
+6352,Driophlox atrimaxillaris,1,10726,nombre,Driophlox atrimaxillaris
+6353,Driophlox cristata,1,10727,nombre,Driophlox cristata
+6354,Driophlox fuscicauda,1,10724,nombre,Driophlox fuscicauda
+6355,Driophlox gutturalis,1,10725,nombre,Driophlox gutturalis
 6356,Habia rubica,1,10712,nombre,Habia rubica
 6357,Habropoda miserabilis,0,-1,,
 6358,Haddadus binotatus,0,-1,,
@@ -6622,8 +6622,8 @@ salida,etiqueta,ave,avilist,regla,especie
 6620,Herpsilochmus stictocephalus,1,5217,nombre,Herpsilochmus stictocephalus
 6621,Herpsilochmus sticturus,1,5215,nombre,Herpsilochmus sticturus
 6622,Herpsilochmus stotzi,1,5212,nombre,Herpsilochmus stotzi
-6623,Hesperoburhinus bistriatus,0,-1,,
-6624,Hesperoburhinus superciliaris,0,-1,,
+6623,Hesperoburhinus bistriatus,1,1334,nombre,Hesperoburhinus bistriatus
+6624,Hesperoburhinus superciliaris,1,1333,nombre,Hesperoburhinus superciliaris
 6625,Heterixalus alboguttatus,0,-1,,
 6626,Heterocercus aurantiivertex,1,4531,nombre,Heterocercus aurantiivertex
 6627,Heterocercus flavivertex,1,4532,nombre,Heterocercus flavivertex
@@ -8841,12 +8841,12 @@ salida,etiqueta,ave,avilist,regla,especie
 8839,Microspingus torquatus,1,10969,nombre,Microspingus torquatus
 8840,Microspingus trifasciatus,1,10972,nombre,Microspingus trifasciatus
 8841,Microstilbon burmeisteri,1,2554,nombre,Microstilbon burmeisteri
-8842,Microtarsus eutilotus,0,-1,,
-8843,Microtarsus fuscoflavescens,0,-1,,
-8844,Microtarsus melanocephalos,0,-1,,
+8842,Microtarsus eutilotus,1,7913,nombre,Microtarsus eutilotus
+8843,Microtarsus fuscoflavescens,1,7918,nombre,Microtarsus fuscoflavescens
+8844,Microtarsus melanocephalos,1,7917,nombre,Microtarsus melanocephalos
 8845,Microtarsus melanoleucos,1,7914,nombre,Microtarsus melanoleucos
-8846,Microtarsus priocephalus,0,-1,,
-8847,Microtarsus urostictus,0,-1,,
+8846,Microtarsus priocephalus,1,7916,nombre,Microtarsus priocephalus
+8847,Microtarsus urostictus,1,7915,nombre,Microtarsus urostictus
 8848,Microtus abbreviatus,0,-1,,
 8849,Microtus arvalis,0,-1,,
 8850,Microtus miurus,0,-1,,
@@ -8898,24 +8898,24 @@ salida,etiqueta,ave,avilist,regla,especie
 8896,Mionectes striaticollis,1,4683,nombre,Mionectes striaticollis
 8897,Miopithecus ogouensis,0,-1,,
 8898,Plocealauda affinis,1,7243,nombre,Plocealauda affinis
-8899,Corypha africana,0,-1,,
+8899,Corypha africana,1,7261,nombre,Corypha africana
 8900,Mirafra albicauda,1,7250,nombre,Mirafra albicauda
 8901,Amirafra angolensis,1,7255,nombre,Amirafra angolensis
-8902,Corypha apiata,0,-1,,
+8902,Corypha apiata,1,7257,nombre,Corypha apiata
 8903,Plocealauda assamica,1,7245,nombre,Plocealauda assamica
 8904,Mirafra cantillans,1,7252,subespecie,Mirafra javanica
 8905,Mirafra cheniana,1,7251,nombre,Mirafra cheniana
 8906,Amirafra collaris,1,7253,nombre,Amirafra collaris
 8907,Plocealauda erythrocephala,1,7242,nombre,Plocealauda erythrocephala
 8908,Plocealauda erythroptera,1,7244,nombre,Plocealauda erythroptera
-8909,Corypha fasciolata,0,-1,,
-8910,Corypha hypermetra,0,-1,,
+8909,Corypha fasciolata,1,7258,nombre,Corypha fasciolata
+8910,Corypha hypermetra,1,7264,nombre,Corypha hypermetra
 8911,Mirafra javanica,1,7252,nombre,Mirafra javanica
 8912,Plocealauda microptera,1,7241,nombre,Plocealauda microptera
 8913,Mirafra passerina,1,7246,nombre,Mirafra passerina
 8914,Mirafra pulpa,1,7249,nombre,Mirafra pulpa
 8915,Amirafra rufocinnamomea,1,7254,nombre,Amirafra rufocinnamomea
-8916,Corypha somalica,0,-1,,
+8916,Corypha somalica,1,7263,nombre,Corypha somalica
 8917,Mirafra williamsi,1,7248,nombre,Mirafra williamsi
 8918,Mirounga angustirostris,0,-1,,
 8919,Mirounga leonina,0,-1,,
@@ -9512,7 +9512,7 @@ salida,etiqueta,ave,avilist,regla,especie
 9510,Neoniphon marianus,0,-1,,
 9511,Neopelma aurifrons,1,4501,nombre,Neopelma aurifrons
 9512,Neopelma chrysocephalum,1,4500,nombre,Neopelma chrysocephalum
-9513,Protopelma chrysolophum,0,-1,,
+9513,Protopelma chrysolophum,1,4502,codigo,Neopelma chrysolophum
 9514,Neopelma pallescens,1,4499,nombre,Neopelma pallescens
 9515,Neopelma sulphureiventer,1,4503,nombre,Neopelma sulphureiventer
 9516,Neophedina cincta,1,7645,nombre,Neophedina cincta
@@ -9917,14 +9917,14 @@ salida,etiqueta,ave,avilist,regla,especie
 9915,Oedistoma pygmaeum,1,7049,nombre,Oedistoma pygmaeum
 9916,Oemona hirta,0,-1,,
 9917,Oena capensis,1,944,nombre,Oena capensis
-9918,Oenanthe albifrons,0,-1,,
+9918,Oenanthe albifrons,1,9371,nombre,Oenanthe albifrons
 9919,Oenanthe albonigra,1,9379,nombre,Oenanthe albonigra
 9920,Oenanthe bottae,1,9366,nombre,Oenanthe bottae
 9921,Oenanthe frenata,1,9367,nombre,Oenanthe frenata
 9922,Oenanthe chrysopygia,1,9383,nombre,Oenanthe chrysopygia
 9923,Oenanthe cypriaca,1,9362,nombre,Oenanthe cypriaca
 9924,Oenanthe deserti,1,9358,nombre,Oenanthe deserti
-9925,Oenanthe dubia,0,-1,,
+9925,Oenanthe dubia,1,9375,nombre,Oenanthe dubia
 9926,Oenanthe familiaris,1,9374,nombre,Oenanthe familiaris
 9927,Oenanthe finschii,1,9380,nombre,Oenanthe finschii
 9928,Oenanthe fusca,1,9377,nombre,Oenanthe fusca
@@ -10182,7 +10182,7 @@ salida,etiqueta,ave,avilist,regla,especie
 10180,Ortalis columbiana,1,306,nombre,Ortalis columbiana
 10181,Ortalis erythroptera,1,301,nombre,Ortalis erythroptera
 10182,Ortalis garrula,1,299,nombre,Ortalis garrula
-10183,Ortalis guttata,0,-1,,
+10183,Ortalis guttata,1,307,nombre,Ortalis guttata
 10184,Ortalis leucogastra,1,305,nombre,Ortalis leucogastra
 10185,Ortalis motmot,1,310,nombre,Ortalis motmot
 10186,Ortalis poliocephala,1,303,nombre,Ortalis poliocephala
@@ -10338,7 +10338,7 @@ salida,etiqueta,ave,avilist,regla,especie
 10336,Pachycephala feminina,1,6599,nombre,Pachycephala feminina
 10337,Pachycephala flavifrons,1,6588,nombre,Pachycephala flavifrons
 10338,Pachycephala fuliginosa,1,6606,subespecie,Pachycephala pectoralis
-10339,Pachycephala calliope,0,-1,,
+10339,Pachycephala calliope,1,6600,nombre,Pachycephala calliope
 10340,Pachycephala graeffii,1,6587,nombre,Pachycephala graeffii
 10341,Pachycephala griseonota,1,6623,nombre,Pachycephala griseonota
 10342,Pachycephala homeyeri,1,6617,nombre,Pachycephala homeyeri
@@ -10360,7 +10360,7 @@ salida,etiqueta,ave,avilist,regla,especie
 10358,Pachycephala nudigula,1,6580,nombre,Pachycephala nudigula
 10359,Pachycephala olivacea,1,6577,nombre,Pachycephala olivacea
 10360,Pachycephala orioloides,1,6598,nombre,Pachycephala orioloides
-10361,Pachycephala ornata,0,-1,,
+10361,Pachycephala ornata,1,6595,nombre,Pachycephala ornata
 10362,Pachycephala orpheus,1,6581,nombre,Pachycephala orpheus
 10363,Pachycephala pectoralis,1,6606,nombre,Pachycephala pectoralis
 10364,Pachycephala phaionota,1,6618,nombre,Pachycephala phaionota
@@ -10381,12 +10381,12 @@ salida,etiqueta,ave,avilist,regla,especie
 10379,Pachycoccyx audeberti,1,715,nombre,Pachycoccyx audeberti
 10380,Pachydactylus kladaroderma,0,-1,,
 10381,Pachydiplax longipennis,0,-1,,
-10382,Pachyglossa agilis,0,-1,,
-10383,Pachyglossa chrysorrhea,0,-1,,
-10384,Pachyglossa melanozantha,0,-1,,
-10385,Pachyglossa olivacea,0,-1,,
-10386,Pachyglossa propria,0,-1,,
-10387,Pachyglossa vincens,0,-1,,
+10382,Pachyglossa agilis,1,9399,nombre,Pachyglossa agilis
+10383,Pachyglossa chrysorrhea,1,9402,nombre,Pachyglossa chrysorrhea
+10384,Pachyglossa melanozantha,1,9403,nombre,Pachyglossa melanozantha
+10385,Pachyglossa olivacea,1,9398,nombre,Pachyglossa olivacea
+10386,Pachyglossa propria,1,9401,nombre,Pachyglossa propria
+10387,Pachyglossa vincens,1,9404,nombre,Pachyglossa vincens
 10388,Pachygrapsus crassipes,0,-1,,
 10389,Pachyphantes superciliosus,1,9697,nombre,Pachyphantes superciliosus
 10390,Pachyptila belcheri,1,1859,nombre,Pachyptila belcheri
@@ -10981,8 +10981,8 @@ salida,etiqueta,ave,avilist,regla,especie
 10979,Philoria sphagnicola,0,-1,,
 10980,Philortyx fasciatus,1,328,nombre,Philortyx fasciatus
 10981,Philydor atricapillus,1,5604,nombre,Philydor atricapillus
-10982,Neophilydor erythrocercum,0,-1,,
-10983,Neophilydor fuscipenne,0,-1,,
+10982,Neophilydor erythrocercum,1,5609,nombre,Neophilydor erythrocercum
+10983,Neophilydor fuscipenne,1,5608,nombre,Neophilydor fuscipenne
 10984,Philydor novaesi,1,5603,nombre,Philydor novaesi
 10985,Philydor pyrrhodes,1,5605,nombre,Philydor pyrrhodes
 10986,Phimosus infuscatus,1,1979,nombre,Phimosus infuscatus
@@ -12731,7 +12731,7 @@ salida,etiqueta,ave,avilist,regla,especie
 12729,Pyxicephalus adspersus,0,-1,,
 12730,Quasipaa exilispinosa,0,-1,,
 12731,Quasipaa spinosa,0,-1,,
-12732,Quechuavis decussata,0,-1,,
+12732,Quechuavis decussata,1,2112,nombre,Quechuavis decussata
 12733,Quelea cardinalis,1,9698,nombre,Quelea cardinalis
 12734,Quelea erythrops,1,9699,nombre,Quelea erythrops
 12735,Quelea quelea,1,9700,nombre,Quelea quelea
@@ -13030,7 +13030,7 @@ salida,etiqueta,ave,avilist,regla,especie
 13028,Rhipidura rufofronta,1,6676,nombre,Rhipidura rufofronta
 13029,Rhipidura samarensis,1,6635,nombre,Rhipidura samarensis
 13030,Rhipidura sauli,1,6636,nombre,Rhipidura sauli
-13031,Rhipidura semicollaris,0,-1,,
+13031,Rhipidura semicollaris,1,6669,nombre,Rhipidura semicollaris
 13032,Rhipidura semirubra,1,6668,nombre,Rhipidura semirubra
 13033,Rhipidura spilodera,1,6682,nombre,Rhipidura spilodera
 13034,Rhipidura verreauxi,1,6684,nombre,Rhipidura verreauxi
@@ -13040,8 +13040,8 @@ salida,etiqueta,ave,avilist,regla,especie
 13038,Rhipidura tenebrosa,1,6685,nombre,Rhipidura tenebrosa
 13039,Rhipidura teysmanni,1,6661,nombre,Rhipidura teysmanni
 13040,Rhipidura threnothorax,1,6645,nombre,Rhipidura threnothorax
-13041,Rhipidura torrida,0,-1,,
-13042,Rhipidura versicolor,0,-1,,
+13041,Rhipidura torrida,1,6671,nombre,Rhipidura torrida
+13042,Rhipidura versicolor,1,6675,nombre,Rhipidura versicolor
 13043,Rhizothera longirostris,1,389,nombre,Rhizothera longirostris
 13044,Rhodinocichla rosea,1,10258,nombre,Rhodinocichla rosea
 13045,Rhodopechys alienus,1,10149,subespecie,Rhodopechys sanguineus
@@ -14387,7 +14387,7 @@ salida,etiqueta,ave,avilist,regla,especie
 14385,Tephrophilus wetmorei,1,11039,nombre,Tephrophilus wetmorei
 14386,Tepuihyla rodriguezi,0,-1,,
 14387,Tepuihyla tuberculosa,0,-1,,
-14388,Tepuiornis whitelyi,0,-1,,
+14388,Tepuiornis whitelyi,1,2109,nombre,Tepuiornis whitelyi
 14389,Terathopius ecaudatus,1,2999,nombre,Terathopius ecaudatus
 14390,Teratohyla midas,0,-1,,
 14391,Teratohyla pulverata,0,-1,,
@@ -14884,12 +14884,12 @@ salida,etiqueta,ave,avilist,regla,especie
 14882,Troglodytes martinicensis,1,8614,nombre,Troglodytes martinicensis
 14883,Troglodytes beani,1,8613,nombre,Troglodytes beani
 14884,Troglodytes cobbi,1,8619,nombre,Troglodytes cobbi
-14885,Troglodytes grenadensis,0,-1,,
+14885,Troglodytes grenadensis,1,8617,nombre,Troglodytes grenadensis
 14886,Troglodytes hiemalis,1,8629,nombre,Troglodytes hiemalis
-14887,Troglodytes mesoleucus,0,-1,,
+14887,Troglodytes mesoleucus,1,8615,nombre,Troglodytes mesoleucus
 14888,Troglodytes monticola,1,8625,nombre,Troglodytes monticola
 14889,Troglodytes musculus,1,8618,nombre,Troglodytes musculus
-14890,Troglodytes musicus,0,-1,,
+14890,Troglodytes musicus,1,8616,nombre,Troglodytes musicus
 14891,Troglodytes ochraceus,1,8623,nombre,Troglodytes ochraceus
 14892,Troglodytes pacificus,1,8628,nombre,Troglodytes pacificus
 14893,Troglodytes rufociliatus,1,8622,nombre,Troglodytes rufociliatus
@@ -15353,7 +15353,7 @@ salida,etiqueta,ave,avilist,regla,especie
 15351,Xenopirostris polleni,1,6438,nombre,Xenopirostris polleni
 15352,Xenopirostris xenopirostris,1,6439,nombre,Xenopirostris xenopirostris
 15353,Xenops genibarbis,1,5584,nombre,Xenops genibarbis
-15354,Xenops mexicanus,0,-1,,
+15354,Xenops mexicanus,1,5583,nombre,Xenops mexicanus
 15355,Xenops minutus,1,5585,nombre,Xenops minutus
 15356,Xenops rutilans,1,5586,nombre,Xenops rutilans
 15357,Xenops tenuirostris,1,5582,nombre,Xenops tenuirostris
@@ -15704,7 +15704,7 @@ salida,etiqueta,ave,avilist,regla,especie
 15702,Moschus leucogaster,0,-1,,
 15703,Ctenomys tucumanus,0,-1,,
 15704,Leontopithecus caissara,0,-1,,
-15705,Rhipidura louisiadensis,0,-1,,
+15705,Rhipidura louisiadensis,1,6673,nombre,Rhipidura louisiadensis
 15706,Scolopax celebensis,1,1475,nombre,Scolopax celebensis
 15707,Pyrenestes sanguineus,1,9872,nombre,Pyrenestes sanguineus
 15708,Ensis leei,0,-1,,
@@ -16579,7 +16579,7 @@ salida,etiqueta,ave,avilist,regla,especie
 16577,Zhangixalus zhoukaiyae,0,-1,,
 16578,Zulpha fenghuang,0,-1,,
 16579,Arremon polionotus,1,10363,subespecie,Arremon flavirostris
-16580,Automolus cervicalis,0,-1,,
+16580,Automolus cervicalis,1,5646,subespecie,Automolus infuscatus
 16581,Campylopterus obscurus,1,2615,subespecie,Campylopterus largipennis
 16582,Campylorhamphus gyldenstolpei,1,5565,subespecie,Campylorhamphus procurvoides
 16583,Caryothraustes brasiliensis,1,10720,subespecie,Caryothraustes canadensis
@@ -16590,10 +16590,10 @@ salida,etiqueta,ave,avilist,regla,especie
 16588,Clibanornis watkinsorum,1,-1,,
 16589,Crypturellus zabele,1,48,subespecie,Crypturellus noctivagus
 16590,Cyanocorax hafferi,1,6971,subespecie,Cyanocorax heilprini
-16591,Cyphorhinus griseolateralis,0,-1,,
-16592,Cyphorhinus interpositus,0,-1,,
-16593,Cyphorhinus modulator,0,-1,,
-16594,Cyphorhinus transfluvialis,0,-1,,
+16591,Cyphorhinus griseolateralis,1,8670,subespecie,Cyphorhinus arada
+16592,Cyphorhinus interpositus,1,8670,subespecie,Cyphorhinus arada
+16593,Cyphorhinus modulator,1,8670,subespecie,Cyphorhinus arada
+16594,Cyphorhinus transfluvialis,1,8670,subespecie,Cyphorhinus arada
 16595,Dendrexetastes devillei,1,5535,subespecie,Dendrexetastes rufigula
 16596,Dendrexetastes paraensis,1,5535,subespecie,Dendrexetastes rufigula
 16597,Dendrocincla atrirostris,1,5532,subespecie,Dendrocincla fuliginosa
@@ -16625,7 +16625,7 @@ salida,etiqueta,ave,avilist,regla,especie
 16623,Myrmoborus stictopterus,1,5340,subespecie,Myrmoborus lugubris
 16624,Myrmotherula heteroptera,1,5161,subespecie,Myrmotherula iheringi
 16625,Myrmotherula oreni,1,5161,subespecie,Myrmotherula iheringi
-16626,Ortalis remota,0,-1,,
+16626,Ortalis remota,1,307,subespecie,Ortalis guttata
 16627,Paroaria cervicalis,1,11063,subespecie,Paroaria gularis
 16628,Paroaria xinguensis,1,11064,subespecie,Paroaria baeri
 16629,Percnostola minor,1,5353,subespecie,Percnostola rufifrons
@@ -16647,7 +16647,7 @@ salida,etiqueta,ave,avilist,regla,especie
 16645,Psophia dextralis,1,1147,subespecie,Psophia viridis
 16646,Psophia interjecta,1,-1,,
 16647,Psophia ochroptera,1,1145,subespecie,Psophia crepitans
-16648,Pteroglossus flavirostris,0,-1,,
+16648,Pteroglossus flavirostris,1,3679,subespecie,Pteroglossus azara
 16649,Pyriglena pernambucensis,1,5346,subespecie,Pyriglena leuconota
 16650,Pyrrhura anerythra,1,4154,subespecie,Pyrrhura lepida
 16651,Pyrrhura pallescens,1,-1,,

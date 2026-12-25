@@ -198,9 +198,11 @@ def main():
         return f[col[c]] or ""
     fuente = [(f, next((de(f, c) for c in ("sciName (AviList)", "sciName (Clements/eBird/ML)", "sciName (GBIF)",
                                            "sciName (IOC)") if de(f, c)), "")) for f in hoja]
+    # la columna de clase viene vacia o errada en 80 aves (Astur cooperii sale como planta): manda tambien el genero
     tablas["birdnet_fuente"] = etiquetas(avi, "birdnet_fuente", [
         (de(f, "ix") or 0, n or f"clase {i}", de(f, "code (Clements/eBird/ML)"), de(f, "comNameEn (Clements/eBird/ML)"),
-         de(f, "class (GBIF)") == "Aves") for i, (f, n) in enumerate(fuente)], generos)
+         de(f, "class (GBIF)") == "Aves" or n.split(" ")[0] in generos or de(f, "code (Clements/eBird/ML)") in avi.por_codigo)
+        for i, (f, n) in enumerate(fuente)], generos)
     inat = leer(DATOS / "inat_taxones.csv")
     tablas["inat"] = etiquetas(avi, "inat", [
         (int(x["inat_id"]), x["nombre_cientifico"], "", x["nombre_en"], True) for x in inat])

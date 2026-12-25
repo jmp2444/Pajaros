@@ -306,7 +306,7 @@ indice,nombre_cientifico,nombre_es,nombre_en,orden,familia,familia_en,uicn,extin
 304,Ortalis canicollis,Charata,Chaco Chachalaca,Galliformes,Cracidae,"Guans, Curassows, and Chachalacas",LC,0,chacha1,2088,1,1,1,1,1,1
 305,Ortalis leucogastra,Chachalaca vientre blanco,White-bellied Chachalaca,Galliformes,Cracidae,"Guans, Curassows, and Chachalacas",LC,0,whbcha1,2081,1,1,1,1,1,1
 306,Ortalis columbiana,Guacharaca colombiana,Colombian Chachalaca,Galliformes,Cracidae,"Guans, Curassows, and Chachalacas",LC,0,colcha1,107936,1,1,1,1,1,1
-307,Ortalis guttata,Guacharaca moteada,Speckled Chachalaca,Galliformes,Cracidae,"Guans, Curassows, and Chachalacas",LC,0,specha3,2079,1,1,0,1,1,1
+307,Ortalis guttata,Guacharaca moteada,Speckled Chachalaca,Galliformes,Cracidae,"Guans, Curassows, and Chachalacas",LC,0,specha3,2079,1,1,1,1,1,1
 308,Ortalis araucuan,Chachalaca de Pecho Blanco,East Brazilian Chachalaca,Galliformes,Cracidae,"Guans, Curassows, and Chachalacas",LC,0,specha2,339585,1,1,1,1,1,1
 309,Ortalis squamata,Chachalaca Escamada,Scaled Chachalaca,Galliformes,Cracidae,"Guans, Curassows, and Chachalacas",LC,0,specha4,339586,1,1,1,1,1,1
 310,Ortalis motmot,Guacharaca enana,Little Chachalaca,Galliformes,Cracidae,"Guans, Curassows, and Chachalacas",NE,0,varcha1,2080,1,1,1,1,1,1
@@ -1332,8 +1332,8 @@ indice,nombre_cientifico,nombre_es,nombre_en,orden,familia,familia_en,uicn,extin
 1330,Pluvianellus socialis,Chorlito ceniciento,Magellanic Plover,Charadriiformes,Pluvianellidae,Magellanic Plover,VU,0,magplo1,117177,1,1,1,1,1,1
 1331,Chionis albus,Paloma antártica,Snowy Sheathbill,Charadriiformes,Chionidae,Sheathbills,LC,0,snoshe2,72660,1,1,1,1,1,1
 1332,Chionis minor,Paloma Antártica de Cara Negra,Black-faced Sheathbill,Charadriiformes,Chionidae,Sheathbills,LC,0,blfshe1,4781,0,0,1,1,1,1
-1333,Hesperoburhinus superciliaris,Huerequeque,Peruvian Thick-knee,Charadriiformes,Burhinidae,Thick-knees and Stone-curlews,VU,0,petkne1,1505526,1,1,0,1,1,1
-1334,Hesperoburhinus bistriatus,Alcaraván americano,Double-striped Thick-knee,Charadriiformes,Burhinidae,Thick-knees and Stone-curlews,LC,0,dstkne,1505518,1,1,0,1,1,1
+1333,Hesperoburhinus superciliaris,Huerequeque,Peruvian Thick-knee,Charadriiformes,Burhinidae,Thick-knees and Stone-curlews,VU,0,petkne1,1505526,1,1,1,1,1,1
+1334,Hesperoburhinus bistriatus,Alcaraván americano,Double-striped Thick-knee,Charadriiformes,Burhinidae,Thick-knees and Stone-curlews,LC,0,dstkne,1505518,1,1,1,1,1,1
 1335,Esacus magnirostris,Alcaraván piquigrueso australiano,Beach Stone-curlew,Charadriiformes,Burhinidae,Thick-knees and Stone-curlews,NT,0,beathk1,144483,1,1,1,1,1,1
 1336,Esacus recurvirostris,Alcaraván piquigrueso indio,Great Stone-curlew,Charadriiformes,Burhinidae,Thick-knees and Stone-curlews,NT,0,grtkne1,4919,1,1,1,1,1,1
 1337,Burhinus grallarius,Alcaraván colilargo,Bush Stone-curlew,Charadriiformes,Burhinidae,Thick-knees and Stone-curlews,LC,0,butkne1,4925,1,1,1,1,1,1
@@ -1412,27 +1412,27 @@ indice,nombre_cientifico,nombre_es,nombre_en,orden,familia,familia_en,uicn,extin
 1410,Peltohyas australis,Chorlito Australiano,Inland Dotterel,Charadriiformes,Charadriidae,Plovers and Lapwings,LC,0,inldot2,144488,0,0,1,1,1,1
 1411,Anarhynchus asiaticus,Chorlito Asiático Chico,Caspian Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,LC,0,casplo1,1505622,1,1,1,1,1,1
 1412,Anarhynchus veredus,Chorlito Asiático Grande,Oriental Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,LC,0,oriplo1,1505627,1,1,1,1,1,1
-1413,Anarhynchus atrifrons,Chorlitejo Tibetano,Tibetan Sand Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,LC,0,lessap1,1505780,1,1,0,1,1,1
-1414,Anarhynchus mongolus,Chorlitejo siberiano,Siberian Sand Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,EN,0,lessap2,1505781,1,1,0,1,1,1
+1413,Anarhynchus atrifrons,Chorlitejo Tibetano,Tibetan Sand Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,LC,0,lessap1,1505780,1,1,1,1,1,1
+1414,Anarhynchus mongolus,Chorlitejo siberiano,Siberian Sand Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,EN,0,lessap2,1505781,1,1,1,1,1,1
 1415,Anarhynchus leschenaultii,Chorlitejo Mongol Grande,Greater Sand Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,LC,0,grsplo,1505629,1,1,1,1,1,1
-1416,Anarhynchus bicinctus,Chorlitejo de Dos Bandas,Double-banded Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,NT,0,dobplo1,1505639,1,1,0,1,1,1
-1417,Anarhynchus obscurus,Chorlito maorí,New Zealand Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,NE,0,rebdot1,1505632,1,1,0,1,1,1
+1416,Anarhynchus bicinctus,Chorlitejo de Dos Bandas,Double-banded Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,NT,0,dobplo1,1505639,1,1,1,1,1,1
+1417,Anarhynchus obscurus,Chorlito maorí,New Zealand Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,NE,0,rebdot1,1505632,1,1,1,1,1,1
 1418,Anarhynchus frontalis,Chorlito Piquituerto,Wrybill,Charadriiformes,Charadriidae,Plovers and Lapwings,VU,0,wrybil1,4900,1,1,1,1,1,1
-1419,Anarhynchus wilsonia,Chorlitejo Piquigrueso,Wilson's Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,LC,0,wilplo,1505633,1,1,0,1,1,1
-1420,Anarhynchus collaris,Chorlito collarejo,Collared Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,LC,0,colplo1,1505645,1,1,0,1,1,1
-1421,Anarhynchus montanus,Chorlo llanero,Mountain Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,NT,0,mouplo,1505648,1,1,0,1,1,1
-1422,Anarhynchus falklandicus,Chorlo de Doble Collar,Two-banded Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,LC,0,twbplo1,1505666,1,1,0,1,1,1
-1423,Anarhynchus alticola,Chorlito puneño,Puna Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,LC,0,punplo1,1505665,1,1,0,1,1,1
-1424,Anarhynchus thoracicus,Chorlitejo Malgache,Madagascar Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,VU,0,madplo1,1505667,1,1,0,1,1,1
-1425,Anarhynchus pecuarius,Chorlitejo Pecuario,Kittlitz's Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,LC,0,kitplo1,1505668,1,1,0,1,1,1
-1426,Anarhynchus sanctaehelenae,Chorlito de Santa Elena,St. Helena Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,VU,0,sthplo1,1505664,0,0,0,1,1,0
-1427,Anarhynchus ruficapillus,Chorlitejo Capelirrojo,Red-capped Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,LC,0,recplo1,1505662,1,1,0,1,1,1
-1428,Anarhynchus nivosus,Chorlo nevado,Snowy Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,NT,0,snoplo5,1505663,1,1,0,1,1,1
-1429,Anarhynchus pallidus,Chorlitejo Pálido,Chestnut-banded Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,LC,0,chbplo1,1505774,1,1,0,1,1,1
-1430,Anarhynchus peronii,Chorlitejo Malayo,Malaysian Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,NT,0,malplo1,1505775,1,1,0,1,1,1
-1431,Anarhynchus marginatus,Chrolitejo frentiblanco,White-fronted Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,LC,0,whfplo1,1505776,1,1,0,1,1,1
-1432,Anarhynchus javanicus,Chorlitejo de Java,Javan Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,LC,0,javplo1,1505656,1,1,0,1,1,1
-1433,Anarhynchus dealbatus,Chorlitejo cariblanco,White-faced Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,LC,0,whfplo2,1505650,1,1,0,1,1,1
+1419,Anarhynchus wilsonia,Chorlitejo Piquigrueso,Wilson's Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,LC,0,wilplo,1505633,1,1,1,1,1,1
+1420,Anarhynchus collaris,Chorlito collarejo,Collared Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,LC,0,colplo1,1505645,1,1,1,1,1,1
+1421,Anarhynchus montanus,Chorlo llanero,Mountain Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,NT,0,mouplo,1505648,1,1,1,1,1,1
+1422,Anarhynchus falklandicus,Chorlo de Doble Collar,Two-banded Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,LC,0,twbplo1,1505666,1,1,1,1,1,1
+1423,Anarhynchus alticola,Chorlito puneño,Puna Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,LC,0,punplo1,1505665,1,1,1,1,1,1
+1424,Anarhynchus thoracicus,Chorlitejo Malgache,Madagascar Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,VU,0,madplo1,1505667,1,1,1,1,1,1
+1425,Anarhynchus pecuarius,Chorlitejo Pecuario,Kittlitz's Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,LC,0,kitplo1,1505668,1,1,1,1,1,1
+1426,Anarhynchus sanctaehelenae,Chorlito de Santa Elena,St. Helena Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,VU,0,sthplo1,1505664,0,0,1,1,1,0
+1427,Anarhynchus ruficapillus,Chorlitejo Capelirrojo,Red-capped Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,LC,0,recplo1,1505662,1,1,1,1,1,1
+1428,Anarhynchus nivosus,Chorlo nevado,Snowy Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,NT,0,snoplo5,1505663,1,1,1,1,1,1
+1429,Anarhynchus pallidus,Chorlitejo Pálido,Chestnut-banded Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,LC,0,chbplo1,1505774,1,1,1,1,1,1
+1430,Anarhynchus peronii,Chorlitejo Malayo,Malaysian Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,NT,0,malplo1,1505775,1,1,1,1,1,1
+1431,Anarhynchus marginatus,Chrolitejo frentiblanco,White-fronted Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,LC,0,whfplo1,1505776,1,1,1,1,1,1
+1432,Anarhynchus javanicus,Chorlitejo de Java,Javan Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,LC,0,javplo1,1505656,1,1,1,1,1,1
+1433,Anarhynchus dealbatus,Chorlitejo cariblanco,White-faced Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,LC,0,whfplo2,1505650,1,1,1,1,1,1
 1434,Anarhynchus alexandrinus,Chorlito Niveo,Kentish Plover,Charadriiformes,Charadriidae,Plovers and Lapwings,LC,0,kenplo1,1505620,1,1,1,1,1,1
 1435,Pedionomus torquatus,Torillo Australiano,Plains-wanderer,Charadriiformes,Pedionomidae,Plains-wanderer,EN,0,plawan1,4341,1,1,1,1,1,1
 1436,Attagis malouinus,Agachona patagónica,White-bellied Seedsnipe,Charadriiformes,Thinocoridae,Seedsnipes,LC,0,whbsee2,3783,1,1,1,1,1,1
@@ -2108,10 +2108,10 @@ indice,nombre_cientifico,nombre_es,nombre_en,orden,familia,familia_en,uicn,extin
 2106,Nyctipolus hirundinaceus,Chotacabras Pigmeo,Pygmy Nightjar,Caprimulgiformes,Caprimulgidae,Nightjars and Nighthawks,LC,0,pygnig1,339619,1,1,1,1,1,1
 2107,Nyctidromus anthonyi,Chotacabras de Anthony,Anthony's Nightjar,Caprimulgiformes,Caprimulgidae,Nightjars and Nighthawks,LC,0,scrnig1,339622,1,1,1,1,1,1
 2108,Nyctidromus albicollis,Bujío,Pauraque,Caprimulgiformes,Caprimulgidae,Nightjars and Nighthawks,LC,0,compau,19627,1,1,1,1,1,1
-2109,Tepuiornis whitelyi,Aguaitacamino de los Tepuyes,Roraiman Nightjar,Caprimulgiformes,Caprimulgidae,Nightjars and Nighthawks,LC,0,rornig1,1584381,0,0,0,1,0,1
+2109,Tepuiornis whitelyi,Aguaitacamino de los Tepuyes,Roraiman Nightjar,Caprimulgiformes,Caprimulgidae,Nightjars and Nighthawks,LC,0,rornig1,1584381,0,0,1,1,0,1
 2110,Uropsalis segmentata,Guardacaminos golondrina,Swallow-tailed Nightjar,Caprimulgiformes,Caprimulgidae,Nightjars and Nighthawks,LC,0,swtnig1,19561,1,1,1,1,1,1
 2111,Uropsalis lyra,Atajacaminos lira,Lyre-tailed Nightjar,Caprimulgiformes,Caprimulgidae,Nightjars and Nighthawks,LC,0,lytnig1,19557,1,1,1,1,1,1
-2112,Quechuavis decussata,Gallina ciega chica,Tschudi's Nightjar,Caprimulgiformes,Caprimulgidae,Nightjars and Nighthawks,LC,0,bawnig3,1584384,1,1,0,1,1,1
+2112,Quechuavis decussata,Gallina ciega chica,Tschudi's Nightjar,Caprimulgiformes,Caprimulgidae,Nightjars and Nighthawks,LC,0,bawnig3,1584384,1,1,1,1,1,1
 2113,Setopagis heterura,Aguaitacamino Piedrero,Todd's Nightjar,Caprimulgiformes,Caprimulgidae,Nightjars and Nighthawks,LC,0,samnig1,367506,1,0,1,1,1,1
 2114,Setopagis parvula,Atajacaminos chico,Little Nightjar,Caprimulgiformes,Caprimulgidae,Nightjars and Nighthawks,LC,0,litnig1,367507,1,1,1,1,1,1
 2115,Setopagis maculosa,,Cayenne Nightjar,Caprimulgiformes,Caprimulgidae,Nightjars and Nighthawks,DD,0,caynig1,367508,0,0,0,1,0,0
@@ -2868,7 +2868,7 @@ indice,nombre_cientifico,nombre_es,nombre_en,orden,familia,familia_en,uicn,extin
 2866,Bubo scandiacus,Búho nival,Snowy Owl,Strigiformes,Strigidae,Owls,VU,0,snoowl1,144594,1,1,1,1,1,1
 2867,Bubo magellanicus,Tucúquere,Lesser Horned Owl,Strigiformes,Strigidae,Owls,LC,0,grhowl2,1456383,1,1,1,1,1,1
 2868,Bubo virginianus,Búho americano,Great Horned Owl,Strigiformes,Strigidae,Owls,LC,0,grhowl,20044,1,1,1,1,1,1
-2869,Bubo capensis,Búho de El Cabo,Cape Eagle-Owl,Strigiformes,Strigidae,Owls,LC,0,caeowl1,20095,1,1,0,1,1,1
+2869,Bubo capensis,Búho de El Cabo,Cape Eagle-Owl,Strigiformes,Strigidae,Owls,LC,0,caeowl1,20095,1,1,1,1,1,1
 2870,Bubo ascalaphus,Búho desértico,Pharaoh Eagle-Owl,Strigiformes,Strigidae,Owls,LC,0,pheowl1,20040,1,1,1,1,1,1
 2871,Bubo bubo,Búho real,Eurasian Eagle-Owl,Strigiformes,Strigidae,Owls,LC,0,eueowl1,20059,1,1,1,1,1,1
 2872,Bubo bengalensis,Búho bengalí,Indian Eagle-Owl,Strigiformes,Strigidae,Owls,LC,0,roeowl1,72571,1,1,1,1,1,1
@@ -3093,9 +3093,9 @@ indice,nombre_cientifico,nombre_es,nombre_en,orden,familia,familia_en,uicn,extin
 3091,Accipiter striatus,Gavilán Pecho Canela,Sharp-shinned Hawk,Accipitriformes,Accipitridae,"Kites, Old World Vultures, Eagles, and Hawks",LC,0,shshaw,5097,1,1,1,1,1,1
 3092,Accipiter rufiventris,Gavilán papirrufo,Rufous-breasted Sparrowhawk,Accipitriformes,Accipitridae,"Kites, Old World Vultures, Eagles, and Hawks",LC,0,rucspa2,5141,1,1,1,1,1,1
 3093,Accipiter nisus,Gavilán común,Eurasian Sparrowhawk,Accipitriformes,Accipitridae,"Kites, Old World Vultures, Eagles, and Hawks",LC,0,eurspa1,5106,1,1,1,1,1,1
-3094,Astur cooperii,Gavilán de Cooper,Cooper's Hawk,Accipitriformes,Accipitridae,"Kites, Old World Vultures, Eagles, and Hawks",LC,0,coohaw,1579017,1,1,0,1,1,1
+3094,Astur cooperii,Gavilán de Cooper,Cooper's Hawk,Accipitriformes,Accipitridae,"Kites, Old World Vultures, Eagles, and Hawks",LC,0,coohaw,1579017,1,1,1,1,1,1
 3095,Astur gundlachi,Gavilán cubano,Gundlach's Hawk,Accipitriformes,Accipitridae,"Kites, Old World Vultures, Eagles, and Hawks",EN,0,gunhaw1,1579014,1,1,1,1,1,1
-3096,Astur chilensis,Esparvero Araucano,Chilean Hawk,Accipitriformes,Accipitridae,"Kites, Old World Vultures, Eagles, and Hawks",NE,0,bichaw4,1579013,1,1,0,1,1,1
+3096,Astur chilensis,Esparvero Araucano,Chilean Hawk,Accipitriformes,Accipitridae,"Kites, Old World Vultures, Eagles, and Hawks",NE,0,bichaw4,1579013,1,1,1,1,1,1
 3097,Astur bicolor,Azor Bicolor,Bicolored Hawk,Accipitriformes,Accipitridae,"Kites, Old World Vultures, Eagles, and Hawks",NE,0,bichaw1,1579012,1,1,1,1,1,1
 3098,Astur atricapillus,Gavilán Azor Americano,American Goshawk,Accipitriformes,Accipitridae,"Kites, Old World Vultures, Eagles, and Hawks",NE,0,norgos,1579016,1,1,1,1,1,1
 3099,Astur meyerianus,Azor de Meyer,Meyer's Goshawk,Accipitriformes,Accipitridae,"Kites, Old World Vultures, Eagles, and Hawks",LC,0,meygos1,1579011,0,0,1,1,1,1
@@ -4501,7 +4501,7 @@ indice,nombre_cientifico,nombre_es,nombre_en,orden,familia,familia_en,uicn,extin
 4499,Neopelma pallescens,Saltarín Ventriblanco,Pale-bellied Tyrant-Manakin,Passeriformes,Pipridae,Manakins,LC,0,pbtman1,14365,1,1,1,1,1,1
 4500,Neopelma chrysocephalum,Saltarín-Tirano de Cresta Azafrán,Saffron-crested Tyrant-Manakin,Passeriformes,Pipridae,Manakins,LC,0,sctman1,14363,1,1,1,1,1,1
 4501,Neopelma aurifrons,Saltarín de Wied,Wied's Tyrant-Manakin,Passeriformes,Pipridae,Manakins,NT,0,witman1,14366,1,1,1,1,1,1
-4502,Neopelma chrysolophum,Saltarín de Serra Do Mar,Serra do Mar Tyrant-Manakin,Passeriformes,Pipridae,Manakins,LC,0,sdmman1,1651344,1,0,0,1,1,1
+4502,Neopelma chrysolophum,Saltarín de Serra Do Mar,Serra do Mar Tyrant-Manakin,Passeriformes,Pipridae,Manakins,LC,0,sdmman1,1651344,1,0,1,1,1,1
 4503,Neopelma sulphureiventer,Saltarín-Tirano de Vientre Azufrado,Sulphur-bellied Tyrant-Manakin,Passeriformes,Pipridae,Manakins,LC,0,sbtman1,14364,1,1,1,1,1,1
 4504,Ilicura militaris,Saltarín Militar,Pin-tailed Manakin,Passeriformes,Pipridae,Manakins,LC,0,pitman1,14372,1,1,1,1,1,1
 4505,Masius chrysopterus,Saltarín moñudo,Golden-winged Manakin,Passeriformes,Pipridae,Manakins,LC,0,gowman1,14310,1,1,1,1,1,1
@@ -5582,7 +5582,7 @@ indice,nombre_cientifico,nombre_es,nombre_en,orden,familia,familia_en,uicn,extin
 5580,Lepidocolaptes fatimalimae,Trepatroncos de Inambari,Inambari Woodcreeper,Passeriformes,Furnariidae,Ovenbirds and Woodcreepers,LC,0,inawoo1,339655,1,1,1,1,1,1
 5581,Lepidocolaptes fuscicapillus,Trepatroncos Cabecipardo,Dusky-capped Woodcreeper,Passeriformes,Furnariidae,Ovenbirds and Woodcreepers,LC,0,ducwoo1,519423,1,1,1,1,1,1
 5582,Xenops tenuirostris,picolezna picofino,Slender-billed Xenops,Passeriformes,Furnariidae,Ovenbirds and Woodcreepers,LC,0,slbxen1,11450,1,1,1,1,1,1
-5583,Xenops mexicanus,Picolezna Común Centroamericano,Northern Plain Xenops,Passeriformes,Furnariidae,Ovenbirds and Woodcreepers,NE,0,plaxen2,1586803,1,1,0,1,1,1
+5583,Xenops mexicanus,Picolezna Común Centroamericano,Northern Plain Xenops,Passeriformes,Furnariidae,Ovenbirds and Woodcreepers,NE,0,plaxen2,1586803,1,1,1,1,1,1
 5584,Xenops genibarbis,Xenops Dorsillano Amazónico,Amazonian Plain Xenops,Passeriformes,Furnariidae,Ovenbirds and Woodcreepers,NE,0,plaxen3,1586809,1,1,1,1,0,1
 5585,Xenops minutus,Picolezna Común,Atlantic Plain Xenops,Passeriformes,Furnariidae,Ovenbirds and Woodcreepers,LC,0,plaxen4,11438,1,1,1,1,1,1
 5586,Xenops rutilans,Picolezna rojizo,Streaked Xenops,Passeriformes,Furnariidae,Ovenbirds and Woodcreepers,LC,0,strxen1,11426,1,1,1,1,1,1
@@ -5607,8 +5607,8 @@ indice,nombre_cientifico,nombre_es,nombre_en,orden,familia,familia_en,uicn,extin
 5605,Philydor pyrrhodes,ticotico lomicanelo,Cinnamon-rumped Foliage-gleaner,Passeriformes,Furnariidae,Ovenbirds and Woodcreepers,LC,0,crfgle1,11156,1,1,1,1,1,1
 5606,Anabazenops fuscus,Ticotico Acollarado,White-collared Foliage-gleaner,Passeriformes,Furnariidae,Ovenbirds and Woodcreepers,LC,0,wcfgle1,11549,1,1,1,1,1,1
 5607,Anabazenops dorsalis,Ticotico Carioscuro,Bamboo Foliage-gleaner,Passeriformes,Furnariidae,Ovenbirds and Woodcreepers,LC,0,ducfog1,11548,1,1,1,1,1,1
-5608,Neophilydor fuscipenne,Ticotico Aligrís,Slaty-winged Foliage-gleaner,Passeriformes,Furnariidae,Ovenbirds and Woodcreepers,LC,0,swfgle,1586359,1,1,0,1,1,1
-5609,Neophilydor erythrocercum,Ticotico Alicastaño,Rufous-rumped Foliage-gleaner,Passeriformes,Furnariidae,Ovenbirds and Woodcreepers,LC,0,rurfog1,1586362,1,1,0,1,1,1
+5608,Neophilydor fuscipenne,Ticotico Aligrís,Slaty-winged Foliage-gleaner,Passeriformes,Furnariidae,Ovenbirds and Woodcreepers,LC,0,swfgle,1586359,1,1,1,1,1,1
+5609,Neophilydor erythrocercum,Ticotico Alicastaño,Rufous-rumped Foliage-gleaner,Passeriformes,Furnariidae,Ovenbirds and Woodcreepers,LC,0,rurfog1,1586362,1,1,1,1,1,1
 5610,Megaxenops parnaguae,Picolezna Grande,Great Xenops,Passeriformes,Furnariidae,Ovenbirds and Woodcreepers,LC,0,grexen1,11846,1,1,1,1,1,1
 5611,Anabacerthia variegaticeps,Musguero Trepador,Scaly-throated Foliage-gleaner,Passeriformes,Furnariidae,Ovenbirds and Woodcreepers,LC,0,stfgle1,11724,1,1,1,1,1,1
 5612,Anabacerthia striaticollis,Hojarasquero Montañero,Montane Foliage-gleaner,Passeriformes,Furnariidae,Ovenbirds and Woodcreepers,LC,0,mofgle1,11728,1,1,1,1,1,1
@@ -6594,12 +6594,12 @@ indice,nombre_cientifico,nombre_es,nombre_en,orden,familia,familia_en,uicn,extin
 6592,Pachycephala richardsi,Silbador de Bougainville,Bougainville Whistler,Passeriformes,Pachycephalidae,Whistlers and Allies,LC,0,bohwhi1,367644,0,0,1,1,1,1
 6593,Pachycephala citreogaster,Silbador de las Bismarck,Bismarck Whistler,Passeriformes,Pachycephalidae,Whistlers and Allies,NE,0,biswhi1,201142,1,1,1,1,1,1
 6594,Pachycephala collaris,,Louisiade Whistler,Passeriformes,Pachycephalidae,Whistlers and Allies,NE,0,louwhi1,367645,0,0,1,1,1,0
-6595,Pachycephala ornata,,Nendo Whistler,Passeriformes,Pachycephalidae,Whistlers and Allies,NE,0,temwhi2,1588720,0,0,0,1,0,0
+6595,Pachycephala ornata,,Nendo Whistler,Passeriformes,Pachycephalidae,Whistlers and Allies,NE,0,temwhi2,1588720,0,0,1,1,0,0
 6596,Pachycephala utupuae,,Utupua Whistler,Passeriformes,Pachycephalidae,Whistlers and Allies,NE,0,temwhi3,367646,0,0,0,1,0,0
 6597,Pachycephala vanikorensis,,Vanikoro Whistler,Passeriformes,Pachycephalidae,Whistlers and Allies,NE,0,temwhi4,827394,0,0,1,1,1,0
 6598,Pachycephala orioloides,Silbador Oriolino,Oriole Whistler,Passeriformes,Pachycephalidae,Whistlers and Allies,LC,0,,201143,1,1,1,1,1,1
 6599,Pachycephala feminina,Silbador de Isla Rennell,Rennell Whistler,Passeriformes,Pachycephalidae,Whistlers and Allies,NT,0,renwhi1,201144,1,0,1,1,1,1
-6600,Pachycephala calliope,Silbador calíope,Tenggara Whistler,Passeriformes,Pachycephalidae,Whistlers and Allies,NE,0,,1578907,1,0,0,1,0,0
+6600,Pachycephala calliope,Silbador calíope,Tenggara Whistler,Passeriformes,Pachycephalidae,Whistlers and Allies,NE,0,,1578907,1,0,1,1,0,0
 6601,Pachycephala teysmanni,,Selayar Whistler,Passeriformes,Pachycephalidae,Whistlers and Allies,LC,0,rubwhi2,1578906,0,0,1,1,0,0
 6602,Pachycephala macrorhyncha,Silbador de Ceram,Yellow-throated Whistler,Passeriformes,Pachycephalidae,Whistlers and Allies,NE,0,yetwhi2,201146,1,1,1,1,1,1
 6603,Pachycephala sharpei,,Babar Whistler,Passeriformes,Pachycephalidae,Whistlers and Allies,NE,0,yetwhi6,1578909,0,0,0,1,0,0
@@ -6668,13 +6668,13 @@ indice,nombre_cientifico,nombre_es,nombre_en,orden,familia,familia_en,uicn,extin
 6666,Rhipidura opistherythra,Abanico de las Tanimbar,Long-tailed Fantail,Passeriformes,Rhipiduridae,Fantails and Silktails,NT,0,lotfan1,8160,1,0,1,1,1,1
 6667,Rhipidura lepida,Abanico de las Palaos,Palau Fantail,Passeriformes,Rhipiduridae,Fantails and Silktails,LC,0,palfan1,8155,1,1,1,1,1,1
 6668,Rhipidura semirubra,,Manus Fantail,Passeriformes,Rhipiduridae,Fantails and Silktails,LC,0,manfan2,8139,0,0,1,1,1,0
-6669,Rhipidura semicollaris,Abanico Semiacollarado,Supertramp Fantail,Passeriformes,Rhipiduridae,Fantails and Silktails,NE,0,arafan2,1508263,1,1,0,1,0,1
+6669,Rhipidura semicollaris,Abanico Semiacollarado,Supertramp Fantail,Passeriformes,Rhipiduridae,Fantails and Silktails,NE,0,arafan2,1508263,1,1,1,1,0,1
 6670,Rhipidura dryas,Abanico de Arafura,Arafura Fantail,Passeriformes,Rhipiduridae,Fantails and Silktails,NE,0,arafan1,144739,1,1,1,1,1,1
-6671,Rhipidura torrida,Abanico de las Molucas,Gilolo Fantail,Passeriformes,Rhipiduridae,Fantails and Silktails,NE,0,ruffan3,1508321,0,0,0,1,0,1
+6671,Rhipidura torrida,Abanico de las Molucas,Gilolo Fantail,Passeriformes,Rhipiduridae,Fantails and Silktails,NE,0,ruffan3,1508321,0,0,1,1,0,1
 6672,Rhipidura rufifrons,abanico rojizo,Australian Rufous Fantail,Passeriformes,Rhipiduridae,Fantails and Silktails,NE,0,ruffan13,604523,1,1,1,1,1,1
-6673,Rhipidura louisiadensis,,Louisiade Fantail,Passeriformes,Rhipiduridae,Fantails and Silktails,NE,0,ruffan4,1508323,0,0,0,1,0,0
+6673,Rhipidura louisiadensis,,Louisiade Fantail,Passeriformes,Rhipiduridae,Fantails and Silktails,NE,0,ruffan4,1508323,0,0,1,1,0,0
 6674,Rhipidura melanolaema,,Santa Cruz Fantail,Passeriformes,Rhipiduridae,Fantails and Silktails,NE,0,sacfan1,1589188,0,0,0,1,0,0
-6675,Rhipidura versicolor,Abanico de Isla Yap,Micronesian Rufous Fantail,Passeriformes,Rhipiduridae,Fantails and Silktails,NE,0,mirfan1,1508332,1,1,0,1,0,1
+6675,Rhipidura versicolor,Abanico de Isla Yap,Micronesian Rufous Fantail,Passeriformes,Rhipiduridae,Fantails and Silktails,NE,0,mirfan1,1508332,1,1,1,1,0,1
 6676,Rhipidura rufofronta,Abanico de las Salomón,Solomons Rufous Fantail,Passeriformes,Rhipiduridae,Fantails and Silktails,NE,0,sorfan1,1508371,1,1,1,1,0,1
 6677,Rhipidura kubaryi,Abanico de Ponapé,Pohnpei Fantail,Passeriformes,Rhipiduridae,Fantails and Silktails,LC,0,pohfan1,8123,1,0,1,1,1,1
 6678,Rhipidura albolimbata,abanico amistoso,Friendly Fantail,Passeriformes,Rhipiduridae,Fantails and Silktails,LC,0,frifan1,8157,1,1,1,1,1,1
@@ -7028,7 +7028,7 @@ indice,nombre_cientifico,nombre_es,nombre_en,orden,familia,familia_en,uicn,extin
 7026,Corvus enca,Cuervo Picofino,Sunda Crow,Passeriformes,Corvidae,"Crows, Jays, and Magpies",NE,0,slbcro2,979668,1,1,1,1,1,1
 7027,Corvus sierramadrensis,Cuervo de La Sierra Madre,Sierra Madre Crow,Passeriformes,Corvidae,"Crows, Jays, and Magpies",NE,0,slbcro5,1580282,0,0,1,1,0,1
 7028,Corvus samarensis,Cuervo de Samar,Samar Crow,Passeriformes,Corvidae,"Crows, Jays, and Magpies",NE,0,slbcro6,1580283,1,0,1,1,1,0
-7029,Corvus celebensis,Cuervo tornasolado,Sulawesi Crow,Passeriformes,Corvidae,"Crows, Jays, and Magpies",NE,0,slbcro12,1580284,1,1,0,1,0,1
+7029,Corvus celebensis,Cuervo tornasolado,Sulawesi Crow,Passeriformes,Corvidae,"Crows, Jays, and Magpies",NE,0,slbcro12,1580284,1,1,1,1,0,1
 7030,Corvus pusillus,Cuervo de Palawan,Palawan Crow,Passeriformes,Corvidae,"Crows, Jays, and Magpies",NE,0,slbcro7,1506452,1,1,1,1,1,1
 7031,Corvus validus,Cuervo moluqueño,Long-billed Crow,Passeriformes,Corvidae,"Crows, Jays, and Magpies",LC,0,lobcro1,7999,1,1,1,1,1,1
 7032,Corvus moneduloides,Cuervo de Nueva Caledonia,New Caledonian Crow,Passeriformes,Corvidae,"Crows, Jays, and Magpies",LC,0,neccro1,8032,1,1,1,1,1,1
@@ -7255,17 +7255,17 @@ indice,nombre_cientifico,nombre_es,nombre_en,orden,familia,familia_en,uicn,extin
 7253,Amirafra collaris,Alondra Acollarada,Collared Lark,Passeriformes,Alaudidae,Larks,LC,0,collar1,1583763,1,0,1,1,1,1
 7254,Amirafra rufocinnamomea,Alondra Aplaudidora Canela,Flappet Lark,Passeriformes,Alaudidae,Larks,LC,0,flalar1,1583762,1,1,1,1,1,1
 7255,Amirafra angolensis,Alondra Angoleña,Angola Lark,Passeriformes,Alaudidae,Larks,LC,0,anglar1,1583764,1,1,1,1,1,1
-7256,Corypha kurrae,Alondra Sudanesa,Highland Lark,Passeriformes,Alaudidae,Larks,NE,0,,1572856,1,0,0,1,0,1
-7257,Corypha apiata,Alondra Aplaudidora de El Cabo,Cape Clapper Lark,Passeriformes,Alaudidae,Larks,LC,0,caclar1,1583737,1,1,0,1,1,1
-7258,Corypha fasciolata,Alondra Aplaudidora Oriental,Eastern Clapper Lark,Passeriformes,Alaudidae,Larks,LC,0,eaclar1,1583740,1,1,0,1,1,1
-7259,Corypha kabalii,Alondra de las Llanuras,Plains Lark,Passeriformes,Alaudidae,Larks,NE,0,,1572852,1,0,0,1,0,1
-7260,Corypha nigrescens,Alondra de Meseta,Plateau Lark,Passeriformes,Alaudidae,Larks,NE,0,runlar7,1572854,1,0,0,1,0,1
-7261,Corypha africana,Alondra Nuquirrufa,Rufous-naped Lark,Passeriformes,Alaudidae,Larks,NE,0,,1572860,1,0,0,1,1,0
-7262,Corypha athi,Alondra Centinela,Sentinel Lark,Passeriformes,Alaudidae,Larks,NE,0,,1572871,1,0,0,1,1,0
-7263,Corypha somalica,Alondra Somalí,Somali Lark,Passeriformes,Alaudidae,Larks,LC,0,,1583707,1,0,0,1,1,0
-7264,Corypha hypermetra,Alondra Alirroja,Red-winged Lark,Passeriformes,Alaudidae,Larks,NE,0,,1573649,1,0,0,1,1,0
+7256,Corypha kurrae,Alondra Sudanesa,Highland Lark,Passeriformes,Alaudidae,Larks,NE,0,,1572856,1,0,1,1,0,1
+7257,Corypha apiata,Alondra Aplaudidora de El Cabo,Cape Clapper Lark,Passeriformes,Alaudidae,Larks,LC,0,caclar1,1583737,1,1,1,1,1,1
+7258,Corypha fasciolata,Alondra Aplaudidora Oriental,Eastern Clapper Lark,Passeriformes,Alaudidae,Larks,LC,0,eaclar1,1583740,1,1,1,1,1,1
+7259,Corypha kabalii,Alondra de las Llanuras,Plains Lark,Passeriformes,Alaudidae,Larks,NE,0,,1572852,1,0,1,1,0,1
+7260,Corypha nigrescens,Alondra de Meseta,Plateau Lark,Passeriformes,Alaudidae,Larks,NE,0,runlar7,1572854,1,0,1,1,0,1
+7261,Corypha africana,Alondra Nuquirrufa,Rufous-naped Lark,Passeriformes,Alaudidae,Larks,NE,0,,1572860,1,0,1,1,1,0
+7262,Corypha athi,Alondra Centinela,Sentinel Lark,Passeriformes,Alaudidae,Larks,NE,0,,1572871,1,0,1,1,1,0
+7263,Corypha somalica,Alondra Somalí,Somali Lark,Passeriformes,Alaudidae,Larks,LC,0,,1583707,1,0,1,1,1,0
+7264,Corypha hypermetra,Alondra Alirroja,Red-winged Lark,Passeriformes,Alaudidae,Larks,NE,0,,1573649,1,0,1,1,1,0
 7265,Corypha sharpii,,Russet Lark,Passeriformes,Alaudidae,Larks,EN,0,runlar2,1583753,0,0,0,1,0,0
-7266,Corypha kidepoensis,Alondra de Kidepo,Kidepo Lark,Passeriformes,Alaudidae,Larks,NE,0,,1573655,0,0,0,1,0,1
+7266,Corypha kidepoensis,Alondra de Kidepo,Kidepo Lark,Passeriformes,Alaudidae,Larks,NE,0,,1573655,0,0,1,1,0,1
 7267,Lullula arborea,Alondra totovía,Woodlark,Passeriformes,Alaudidae,Larks,LC,0,woolar1,7363,1,1,1,1,1,1
 7268,Spizocorys starki,Alondra de Stark,Stark's Lark,Passeriformes,Alaudidae,Larks,LC,0,stalar2,144778,1,1,1,1,1,1
 7269,Spizocorys personata,Alondra Enmascarada,Masked Lark,Passeriformes,Alaudidae,Larks,LC,0,maslar1,7400,0,0,1,1,1,1
@@ -7561,7 +7561,7 @@ indice,nombre_cientifico,nombre_es,nombre_en,orden,familia,familia_en,uicn,extin
 7559,Randia pseudozosterops,Randia Malgache,Rand's Warbler,Passeriformes,Bernieridae,Malagasy Warblers and Tetrakas,LC,0,ranwar1,117094,1,1,1,1,1,1
 7560,Cryptosylvicola randrianasoloi,Silvícola Críptico,Cryptic Warbler,Passeriformes,Bernieridae,Malagasy Warblers and Tetrakas,LC,0,crywar1,116874,1,1,1,1,1,1
 7561,Oxylabes madagascariensis,Silvícola Sirontsirona,White-throated Oxylabes,Passeriformes,Bernieridae,Malagasy Warblers and Tetrakas,LC,0,whtoxy1,116997,1,1,1,1,1,1
-7562,Bernieria madagascariensis,Bulbul Tetraka,Long-billed Bernieria,Passeriformes,Bernieridae,Malagasy Warblers and Tetrakas,LC,0,lobber1,116808,1,1,0,1,1,1
+7562,Bernieria madagascariensis,Bulbul Tetraka,Long-billed Bernieria,Passeriformes,Bernieridae,Malagasy Warblers and Tetrakas,LC,0,lobber1,116808,1,1,1,1,1,1
 7563,Robsonius rabori,Ratina de Rabor,Cordillera Ground Warbler,Passeriformes,Locustellidae,"Grasshopper Warblers, Grassbirds, and Allies",NT,0,luzwrb1,494434,0,0,1,1,1,0
 7564,Robsonius thompsoni,Ratina de Thompson,Sierra Madre Ground Warbler,Passeriformes,Locustellidae,"Grasshopper Warblers, Grassbirds, and Allies",LC,0,simgrw1,367660,1,0,1,1,1,1
 7565,Robsonius sorsogonensis,Ratina de Rand,Bicol Ground Warbler,Passeriformes,Locustellidae,"Grasshopper Warblers, Grassbirds, and Allies",NT,0,gybbab2,494435,1,1,1,1,1,1
@@ -7912,12 +7912,12 @@ indice,nombre_cientifico,nombre_es,nombre_en,orden,familia,familia_en,uicn,extin
 7910,Phyllastrephus hypochloris,Bulbul Ugandés,Toro Olive Greenbul,Passeriformes,Pycnonotidae,Bulbuls,LC,0,toogre1,14572,1,1,1,1,1,1
 7911,Phyllastrephus baumanni,Bulbul de Baumann,Baumann's Olive Greenbul,Passeriformes,Pycnonotidae,Bulbuls,LC,0,baugre1,14583,1,0,1,1,1,1
 7912,Phyllastrephus fulviventris,Bulbul Ventrirrufo,Pale-olive Greenbul,Passeriformes,Pycnonotidae,Bulbuls,LC,0,paogre1,14580,0,0,1,1,1,1
-7913,Microtarsus eutilotus,Bulbul Lanudo,Puff-backed Bulbul,Passeriformes,Pycnonotidae,Bulbuls,NT,0,pubbul1,1506379,1,1,0,1,1,1
+7913,Microtarsus eutilotus,Bulbul Lanudo,Puff-backed Bulbul,Passeriformes,Pycnonotidae,Bulbuls,NT,0,pubbul1,1506379,1,1,1,1,1,1
 7914,Microtarsus melanoleucos,Bulbul Blanquinegro,Black-and-white Bulbul,Passeriformes,Pycnonotidae,Bulbuls,NT,0,bawbul2,1506387,1,1,1,1,1,1
-7915,Microtarsus urostictus,Bulbul Ojiamarillo,Yellow-wattled Bulbul,Passeriformes,Pycnonotidae,Bulbuls,LC,0,yewbul1,1506380,1,1,0,1,1,1
-7916,Microtarsus priocephalus,Bulbul Cabecigrís,Grey-headed Bulbul,Passeriformes,Pycnonotidae,Bulbuls,NT,0,gyhbul1,1506391,1,1,0,1,1,1
-7917,Microtarsus melanocephalos,Bulbul Cabecinegro,Black-headed Bulbul,Passeriformes,Pycnonotidae,Bulbuls,LC,0,blhbul1,1506384,1,1,0,1,1,1
-7918,Microtarsus fuscoflavescens,Bulbul de las Andamán,Andaman Bulbul,Passeriformes,Pycnonotidae,Bulbuls,LC,0,andbul1,1506381,1,1,0,1,1,1
+7915,Microtarsus urostictus,Bulbul Ojiamarillo,Yellow-wattled Bulbul,Passeriformes,Pycnonotidae,Bulbuls,LC,0,yewbul1,1506380,1,1,1,1,1,1
+7916,Microtarsus priocephalus,Bulbul Cabecigrís,Grey-headed Bulbul,Passeriformes,Pycnonotidae,Bulbuls,NT,0,gyhbul1,1506391,1,1,1,1,1,1
+7917,Microtarsus melanocephalos,Bulbul Cabecinegro,Black-headed Bulbul,Passeriformes,Pycnonotidae,Bulbuls,LC,0,blhbul1,1506384,1,1,1,1,1,1
+7918,Microtarsus fuscoflavescens,Bulbul de las Andamán,Andaman Bulbul,Passeriformes,Pycnonotidae,Bulbuls,LC,0,andbul1,1506381,1,1,1,1,1,1
 7919,Microtarsus nieuwenhuisii,,Blue-wattled Bulbul,Passeriformes,Pycnonotidae,Bulbuls,DD,0,blwbul1,1506394,0,0,0,1,0,0
 7920,Rubigula erythropthalmos,Bulbul de Anteojos o de Ojos Rojos,Spectacled Bulbul,Passeriformes,Pycnonotidae,Bulbuls,LC,0,spebul1,793163,1,1,1,1,1,1
 7921,Rubigula cyaniventris,Bulbul Ventrigrís,Grey-bellied Bulbul,Passeriformes,Pycnonotidae,Bulbuls,NT,0,gybbul1,793162,1,1,1,1,1,1
@@ -8614,9 +8614,9 @@ indice,nombre_cientifico,nombre_es,nombre_en,orden,familia,familia_en,uicn,extin
 8612,Troglodytes aedon,Saltapared Común,Northern House Wren,Passeriformes,Troglodytidae,Wrens,NE,0,,7562,1,1,1,1,1,1
 8613,Troglodytes beani,Saltapared de Isla Cozumel,Cozumel Wren,Passeriformes,Troglodytidae,Wrens,LC,0,houwre3,1578443,1,0,1,1,1,1
 8614,Troglodytes martinicensis,Soterrey Kalinago,Kalinago Wren,Passeriformes,Troglodytidae,Wrens,NE,0,,1578444,1,0,1,1,0,1
-8615,Troglodytes mesoleucus,Soterrey de Santa Lucia,St. Lucia Wren,Passeriformes,Troglodytidae,Wrens,NE,0,houwre8,1578445,1,0,0,1,1,1
-8616,Troglodytes musicus,Soterrey de San Vicente,St. Vincent Wren,Passeriformes,Troglodytidae,Wrens,NE,0,houwre10,1578446,1,0,0,1,0,1
-8617,Troglodytes grenadensis,Soterrey de Grenada,Grenada Wren,Passeriformes,Troglodytidae,Wrens,NE,0,houwre11,1578447,1,0,0,1,0,1
+8615,Troglodytes mesoleucus,Soterrey de Santa Lucia,St. Lucia Wren,Passeriformes,Troglodytidae,Wrens,NE,0,houwre8,1578445,1,0,1,1,1,1
+8616,Troglodytes musicus,Soterrey de San Vicente,St. Vincent Wren,Passeriformes,Troglodytidae,Wrens,NE,0,houwre10,1578446,1,0,1,1,0,1
+8617,Troglodytes grenadensis,Soterrey de Grenada,Grenada Wren,Passeriformes,Troglodytidae,Wrens,NE,0,houwre11,1578447,1,0,1,1,0,1
 8618,Troglodytes musculus,Saltapared Común Sureño,Southern House Wren,Passeriformes,Troglodytidae,Wrens,NE,0,houwre4,1578442,1,1,1,1,1,1
 8619,Troglodytes cobbi,Ratona Malvinera,Cobb's Wren,Passeriformes,Troglodytidae,Wrens,LC,0,houwre5,114544,1,1,1,1,1,1
 8620,Troglodytes sissonii,Saltapared de Isla Socorro,Socorro Wren,Passeriformes,Troglodytidae,Wrens,NT,0,socwre2,73522,1,0,1,1,1,1
@@ -9370,11 +9370,11 @@ indice,nombre_cientifico,nombre_es,nombre_en,orden,familia,familia_en,uicn,extin
 9368,Oenanthe isabellina,Collalba isabel,Isabelline Wheatear,Passeriformes,Muscicapidae,"Chats, Old World Flycatchers, and Allies",LC,0,isawhe1,12837,1,1,1,1,1,1
 9369,Oenanthe heuglinii,Collalba de Heuglin,Heuglin's Wheatear,Passeriformes,Muscicapidae,"Chats, Old World Flycatchers, and Allies",LC,0,heuwhe1,1506142,0,0,1,1,1,1
 9370,Oenanthe phillipsi,Collalba somalí,Somali Wheatear,Passeriformes,Muscicapidae,"Chats, Old World Flycatchers, and Allies",LC,0,somwhe1,12836,0,0,1,1,1,1
-9371,Oenanthe albifrons,Collalba frentiblanca,White-fronted Black Chat,Passeriformes,Muscicapidae,"Chats, Old World Flycatchers, and Allies",LC,0,wfbcha1,980203,1,1,0,1,1,1
+9371,Oenanthe albifrons,Collalba frentiblanca,White-fronted Black Chat,Passeriformes,Muscicapidae,"Chats, Old World Flycatchers, and Allies",LC,0,wfbcha1,980203,1,1,1,1,1,1
 9372,Oenanthe moesta,Collalba culirroja,Red-rumped Wheatear,Passeriformes,Muscicapidae,"Chats, Old World Flycatchers, and Allies",LC,0,rerwhe1,12820,1,1,1,1,1,1
 9373,Oenanthe melanura,Colinegro común,Blackstart,Passeriformes,Muscicapidae,"Chats, Old World Flycatchers, and Allies",LC,0,blacks1,980212,1,1,1,1,1,1
 9374,Oenanthe familiaris,Colinegro familiar,Familiar Chat,Passeriformes,Muscicapidae,"Chats, Old World Flycatchers, and Allies",LC,0,famcha1,980204,1,1,1,1,1,1
-9375,Oenanthe dubia,Colinegro sombrío,Sombre Rock Chat,Passeriformes,Muscicapidae,"Chats, Old World Flycatchers, and Allies",DD,0,somcha1,980206,1,0,0,1,1,1
+9375,Oenanthe dubia,Colinegro sombrío,Sombre Rock Chat,Passeriformes,Muscicapidae,"Chats, Old World Flycatchers, and Allies",DD,0,somcha1,980206,1,0,1,1,1,1
 9376,Oenanthe scotocerca,Colinegro pardo,Brown-tailed Rock Chat,Passeriformes,Muscicapidae,"Chats, Old World Flycatchers, and Allies",LC,0,brtcha1,980205,1,1,1,1,1,1
 9377,Oenanthe fusca,Colinegro indio,Brown Rock Chat,Passeriformes,Muscicapidae,"Chats, Old World Flycatchers, and Allies",LC,0,indcha1,980211,1,1,1,1,1,1
 9378,Oenanthe picata,Collalba variable,Variable Wheatear,Passeriformes,Muscicapidae,"Chats, Old World Flycatchers, and Allies",LC,0,varwhe1,12831,1,1,1,1,1,1
@@ -9397,13 +9397,13 @@ indice,nombre_cientifico,nombre_es,nombre_en,orden,familia,familia_en,uicn,extin
 9395,Prionochilus plateni,Picaflores de Palawan,Palawan Flowerpecker,Passeriformes,Dicaeidae,Flowerpeckers,LC,0,palflo1,13449,1,1,1,1,1,1
 9396,Prionochilus xanthopygius,Picaflores Culigualdo,Yellow-rumped Flowerpecker,Passeriformes,Dicaeidae,Flowerpeckers,LC,0,yerflo1,13450,1,1,1,1,1,1
 9397,Prionochilus thoracicus,Picaflores Pechiescarlata,Scarlet-breasted Flowerpecker,Passeriformes,Dicaeidae,Flowerpeckers,NT,0,scbflo2,13447,1,1,1,1,1,1
-9398,Pachyglossa olivacea,Picaflores Oliváceo,Olive-backed Flowerpecker,Passeriformes,Dicaeidae,Flowerpeckers,LC,0,olbflo1,1586116,1,1,0,1,1,1
-9399,Pachyglossa agilis,Picaflores Picogrueso,Thick-billed Flowerpecker,Passeriformes,Dicaeidae,Flowerpeckers,LC,0,thbflo1,1586473,1,1,0,1,1,1
+9398,Pachyglossa olivacea,Picaflores Oliváceo,Olive-backed Flowerpecker,Passeriformes,Dicaeidae,Flowerpeckers,LC,0,olbflo1,1586116,1,1,1,1,1,1
+9399,Pachyglossa agilis,Picaflores Picogrueso,Thick-billed Flowerpecker,Passeriformes,Dicaeidae,Flowerpeckers,LC,0,thbflo1,1586473,1,1,1,1,1,1
 9400,Pachyglossa everetti,Picaflores Dorsipardo,Brown-backed Flowerpecker,Passeriformes,Dicaeidae,Flowerpeckers,NT,0,brbflo1,1586466,0,0,1,1,1,1
-9401,Pachyglossa propria,Picaflores Bigotudo,Whiskered Flowerpecker,Passeriformes,Dicaeidae,Flowerpeckers,LC,0,whiflo1,1586427,1,1,0,1,1,1
-9402,Pachyglossa chrysorrhea,Picaflores Pechiestriado,Yellow-vented Flowerpecker,Passeriformes,Dicaeidae,Flowerpeckers,LC,0,yevflo1,1586470,1,1,0,1,1,1
-9403,Pachyglossa melanozantha,Picaflores Ventrigualdo,Yellow-bellied Flowerpecker,Passeriformes,Dicaeidae,Flowerpeckers,LC,0,yebflo1,1586428,1,1,0,1,1,1
-9404,Pachyglossa vincens,Picaflores Cingalés,Legge's Flowerpecker,Passeriformes,Dicaeidae,Flowerpeckers,NT,0,whtflo1,1586429,1,1,0,1,1,1
+9401,Pachyglossa propria,Picaflores Bigotudo,Whiskered Flowerpecker,Passeriformes,Dicaeidae,Flowerpeckers,LC,0,whiflo1,1586427,1,1,1,1,1,1
+9402,Pachyglossa chrysorrhea,Picaflores Pechiestriado,Yellow-vented Flowerpecker,Passeriformes,Dicaeidae,Flowerpeckers,LC,0,yevflo1,1586470,1,1,1,1,1,1
+9403,Pachyglossa melanozantha,Picaflores Ventrigualdo,Yellow-bellied Flowerpecker,Passeriformes,Dicaeidae,Flowerpeckers,LC,0,yebflo1,1586428,1,1,1,1,1,1
+9404,Pachyglossa vincens,Picaflores Cingalés,Legge's Flowerpecker,Passeriformes,Dicaeidae,Flowerpeckers,NT,0,whtflo1,1586429,1,1,1,1,1,1
 9405,Dicaeum dayakorum,Picaflores Especulado,Spectacled Flowerpecker,Passeriformes,Dicaeidae,Flowerpeckers,DD,0,speflo1,1254457,0,0,1,1,1,1
 9406,Dicaeum annae,Picaflores Culidorado,Golden-rumped Flowerpecker,Passeriformes,Dicaeidae,Flowerpeckers,LC,0,gorflo1,13393,0,0,1,1,1,1
 9407,Dicaeum aureolimbatum,Picaflores Flanquigualdo,Yellow-sided Flowerpecker,Passeriformes,Dicaeidae,Flowerpeckers,LC,0,yesflo1,13403,1,1,1,1,1,1
@@ -9766,8 +9766,8 @@ indice,nombre_cientifico,nombre_es,nombre_en,orden,familia,familia_en,uicn,extin
 9764,Neochmia phaeton,Diamante Escarlata,Crimson Finch,Passeriformes,Estrildidae,"Munias, Parrotfinches, Waxbills, and Allies",NE,0,crifin1,14068,1,1,1,1,1,1
 9765,Neochmia temporalis,Diamante Cejirrojo,Red-browed Finch,Passeriformes,Estrildidae,"Munias, Parrotfinches, Waxbills, and Allies",LC,0,rebfir1,14069,1,1,1,1,1,1
 9766,Emblema pictum,Diamante Pintado,Painted Finch,Passeriformes,Estrildidae,"Munias, Parrotfinches, Waxbills, and Allies",LC,0,paifir1,14047,1,1,1,1,1,1
-9767,Emblema ruficauda,Diamante Colirrojo,Star Finch,Passeriformes,Estrildidae,"Munias, Parrotfinches, Waxbills, and Allies",LC,0,stafin1,1586005,1,1,0,1,1,1
-9768,Emblema modestum,Diamante Modesto,Plum-headed Finch,Passeriformes,Estrildidae,"Munias, Parrotfinches, Waxbills, and Allies",LC,0,plhfin1,1586006,1,1,0,1,1,1
+9767,Emblema ruficauda,Diamante Colirrojo,Star Finch,Passeriformes,Estrildidae,"Munias, Parrotfinches, Waxbills, and Allies",LC,0,stafin1,1586005,1,1,1,1,1,1
+9768,Emblema modestum,Diamante Modesto,Plum-headed Finch,Passeriformes,Estrildidae,"Munias, Parrotfinches, Waxbills, and Allies",LC,0,plhfin1,1586006,1,1,1,1,1,1
 9769,Stizoptera bichenovii,Diamante de Bichenov,Double-barred Finch,Passeriformes,Estrildidae,"Munias, Parrotfinches, Waxbills, and Allies",LC,0,dobfin1,1289384,1,1,1,1,1,1
 9770,Taeniopygia guttata,Pinzón cebra,Zebra Finch,Passeriformes,Estrildidae,"Munias, Parrotfinches, Waxbills, and Allies",NE,0,zebfin2,14110,1,1,1,1,1,1
 9771,Poephila personata,Diamante Enmascarado,Masked Finch,Passeriformes,Estrildidae,"Munias, Parrotfinches, Waxbills, and Allies",LC,0,masfin1,13928,1,1,1,1,1,1
@@ -10168,7 +10168,7 @@ indice,nombre_cientifico,nombre_es,nombre_en,orden,familia,familia_en,uicn,extin
 10166,Rhynchostruthus percivali,Picogordo Árabe,Arabian Golden-winged Grosbeak,Passeriformes,Fringillidae,"Finches, Euphonias, and Allies",NT,0,gowgro2,111784,1,1,1,1,1,1
 10167,Rhynchostruthus socotranus,Picogordo de Socotora,Socotra Golden-winged Grosbeak,Passeriformes,Fringillidae,"Finches, Euphonias, and Allies",LC,0,gowgro3,10637,0,0,1,1,1,1
 10168,Rhynchostruthus louisae,Picogordo Somalí,Somali Golden-winged Grosbeak,Passeriformes,Fringillidae,"Finches, Euphonias, and Allies",NT,0,somgro1,73351,0,0,1,1,0,0
-10169,Chloris chloris,Verderón Común,European Greenfinch,Passeriformes,Fringillidae,"Finches, Euphonias, and Allies",LC,0,eurgre1,145360,1,1,0,1,1,1
+10169,Chloris chloris,Verderón Común,European Greenfinch,Passeriformes,Fringillidae,"Finches, Euphonias, and Allies",LC,0,eurgre1,145360,1,1,1,1,1,1
 10170,Chloris sinica,Verderón Chino,Oriental Greenfinch,Passeriformes,Fringillidae,"Finches, Euphonias, and Allies",LC,0,origre,145361,1,1,1,1,1,1
 10171,Chloris spinoides,Verderón del Himalaya,Yellow-breasted Greenfinch,Passeriformes,Fringillidae,"Finches, Euphonias, and Allies",LC,0,yebgre4,145358,1,1,1,1,1,1
 10172,Chloris monguilloti,Verderón Vietnamita,Vietnamese Greenfinch,Passeriformes,Fringillidae,"Finches, Euphonias, and Allies",LC,0,viegre2,145359,1,1,1,1,1,1
@@ -10723,10 +10723,10 @@ indice,nombre_cientifico,nombre_es,nombre_en,orden,familia,familia_en,uicn,extin
 10721,Cardinalis phoeniceus,Cardenal Guajiro,Vermilion Cardinal,Passeriformes,Cardinalidae,Cardinals and Allies,LC,0,vercar1,9082,1,1,1,1,1,1
 10722,Cardinalis cardinalis,Cardenal rojo,Northern Cardinal,Passeriformes,Cardinalidae,Cardinals and Allies,LC,0,norcar,9083,1,1,1,1,1,1
 10723,Cardinalis sinuatus,Cardenal Desértico,Pyrrhuloxia,Passeriformes,Cardinalidae,Cardinals and Allies,LC,0,pyrrhu,9081,1,1,1,1,1,1
-10724,Driophlox fuscicauda,Piranga Hormiguera Garganta Roja,Red-throated Ant Tanager,Passeriformes,Cardinalidae,Cardinals and Allies,LC,0,rtatan1,1586402,1,1,0,1,1,1
-10725,Driophlox gutturalis,habia ceniza,Sooty Ant Tanager,Passeriformes,Cardinalidae,Cardinals and Allies,LC,0,soatan1,1586410,1,1,0,1,1,1
-10726,Driophlox atrimaxillaris,Piranga Hormiguera de Mejillas Negras,Black-cheeked Ant Tanager,Passeriformes,Cardinalidae,Cardinals and Allies,NT,0,bcatan1,1586411,1,1,0,1,1,1
-10727,Driophlox cristata,Habia copetona,Crested Ant Tanager,Passeriformes,Cardinalidae,Cardinals and Allies,LC,0,cratan1,1586412,1,1,0,1,1,1
+10724,Driophlox fuscicauda,Piranga Hormiguera Garganta Roja,Red-throated Ant Tanager,Passeriformes,Cardinalidae,Cardinals and Allies,LC,0,rtatan1,1586402,1,1,1,1,1,1
+10725,Driophlox gutturalis,habia ceniza,Sooty Ant Tanager,Passeriformes,Cardinalidae,Cardinals and Allies,LC,0,soatan1,1586410,1,1,1,1,1,1
+10726,Driophlox atrimaxillaris,Piranga Hormiguera de Mejillas Negras,Black-cheeked Ant Tanager,Passeriformes,Cardinalidae,Cardinals and Allies,NT,0,bcatan1,1586411,1,1,1,1,1,1
+10727,Driophlox cristata,Habia copetona,Crested Ant Tanager,Passeriformes,Cardinalidae,Cardinals and Allies,LC,0,cratan1,1586412,1,1,1,1,1,1
 10728,Piranga erythrocephala,Piranga Cabeza Roja,Red-headed Tanager,Passeriformes,Cardinalidae,Cardinals and Allies,LC,0,rehtan1,9923,1,1,1,1,1,1
 10729,Piranga rubriceps,quitrique de capucha roja,Red-hooded Tanager,Passeriformes,Cardinalidae,Cardinals and Allies,LC,0,rehtan2,9914,1,1,1,1,1,1
 10730,Piranga leucoptera,Piranga Alas Blancas,White-winged Tanager,Passeriformes,Cardinalidae,Cardinals and Allies,LC,0,whwtan1,9920,1,1,1,1,1,1

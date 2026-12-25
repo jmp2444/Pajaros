@@ -53,3 +53,10 @@ def test_las_aves_del_proyecto_conservan_su_nombre():
     assert es["Turdus fuscater"] == "mirla patinaranja"
     assert es["Zonotrichia capensis"] == "copetón"
     assert es["Rallus semiplumbeus"] == "tingua bogotana"
+
+
+def test_ninguna_ave_de_la_lista_cuenta_como_otra_cosa():
+    """La tabla de BirdNET trae 80 aves sin clase o con una errada: contarlas como ruido las borraba del modelo."""
+    for t in ("birdnet", "birdnet_movil", "birdnet_fuente", "perch", "geo", "inat"):
+        mal = [x["etiqueta"] for x in leer(f"etiquetas_{t}.csv") if int(x["avilist"]) < 0 and x["etiqueta"] in NOMBRES]
+        assert not mal, (t, mal[:5])
