@@ -31,25 +31,27 @@ def test_validan_personas_completas_y_siempre_las_mismas():
     assert 0.22 < parte < 0.28
 
 
-def test_se_entrena_y_se_contesta_con_la_misma_cuenta():
+@pytest.mark.parametrize("propia", [True, False])
+def test_se_entrena_y_se_contesta_con_la_misma_cuenta(propia):
     """Lo que guarda el entrenamiento, usado como lo usa la app, da el mismo puntaje que la red que se entreno."""
     azar, largo = np.random.default_rng(1), dict(zip(REDES, (6, 9)))
     v = {m: azar.normal(1, 2, (4, largo[m])).astype(np.float32) for m in REDES}
     bases = {m: (azar.normal(0, 1, (S, largo[m])).astype(np.float32), azar.normal(0, 1, S).astype(np.float32)) for m in REDES}
-    red = eo.Oido({m: torch.from_numpy(x) for m, x in v.items()}, bases, adapta=5, propia=True, filo=0.6).eval()
+    red = eo.Oido({m: torch.from_numpy(x) for m, x in v.items()}, bases, adapta=5, propia=propia, filo=0.6, volumen=0.4, sesgo=True).eval()
     with torch.no_grad():
-        for p in (red.w, red.b, red.sube.weight):
+        for p in (*([red.w] if propia else []), red.b, red.sube.weight):
             p.normal_(0, 0.3)
-    # dos grabaciones: una de tres ventanas y otra de una
-    orden = [0, 1, 2, 3, 3, 3]
-    t = {"hay": torch.tensor([[1.0, 1, 1], [1, 0, 0]]), "x": torch.cat([torch.from_numpy(v[m][orden]) for m in REDES], 1)}
+    # dos grabaciones: una de tres ventanas, que no suenan igual de fuerte, y otra de una
+    orden, fuerte = [0, 1, 2, 3, 3, 3], np.array([0.02, 1.0, 0.3])
+    t = {"fuerte": torch.tensor([[0.02, 1, 0.3], [1, 0, 0]]), "x": torch.cat([torch.from_numpy(v[m][orden]) for m in REDES], 1)}
     for fuerza in (1.0, 0.5):
         with torch.no_grad():
             espero = red(t, fuerza).numpy()
         piezas, numeros = red.para_usar(fuerza)
         s = oir_ventanas(v, piezas)
-        assert np.allclose(juntar(s[:3], numeros["filo"]), espero[0], atol=1e-3)
-        assert np.allclose(juntar(s[3:], numeros["filo"]), espero[1], atol=1e-3)
+        assert np.allclose(juntar(s[:3], numeros["filo"], fuerte, numeros["volumen"]), espero[0], atol=1e-3)
+        assert not np.allclose(juntar(s[:3], numeros["filo"]), espero[0], atol=0.05)          # el volumen si cuenta
+        assert np.allclose(juntar(s[3:], numeros["filo"], np.array([0.0]), numeros["volumen"]), espero[1], atol=1e-3)
 
 
 def test_el_paso_por_especie_no_toca_las_que_no_tienen_ejemplos():
@@ -79,13 +81,13 @@ def test_fundir_da_el_promedio_de_los_entrenamientos():
     azar, largo = np.random.default_rng(2), dict(zip(REDES, (6, 9)))
     vec = {m: torch.from_numpy(azar.normal(1, 2, (4, largo[m])).astype(np.float32)) for m in REDES}
     bases = {m: (azar.normal(0, 1, (S, largo[m])).astype(np.float32), np.zeros(S, np.float32)) for m in REDES}
-    o = SimpleNamespace(adapta=5, paso_propia=0.0, filo=1.0)
+    o = SimpleNamespace(adapta=5, paso_propia=0.0, paso_sesgo=0.0, filo=1.0, volumen=0.0)
     redes = [eo.Oido(vec, bases, 5).eval() for _ in range(3)]
     with torch.no_grad():
         for r in redes:
             r.sube.weight.normal_(0, 0.3)
         junta = eo.fundir([{"estado": r.state_dict()} for r in redes], SimpleNamespace(vec=vec), bases, o).eval()
-        t = {"hay": torch.ones(4, 1), "x": torch.cat([vec[m] for m in REDES], 1)}
+        t = {"fuerte": torch.ones(4, 1), "x": torch.cat([vec[m] for m in REDES], 1)}
         espero = sum(r(t) for r in redes) / 3
         assert torch.allclose(junta(t), espero, atol=1e-3)
         assert not torch.allclose(redes[0](t), espero, atol=0.1)

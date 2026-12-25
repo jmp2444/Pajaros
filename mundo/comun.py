@@ -144,19 +144,27 @@ def _con_programa(ruta, max_s):
     return np.frombuffer(p.stdout, np.float32)
 
 
-def ventanas(y, maximo=6, salto=SEGUNDOS):
-    """(ventanas de 5 s, segundo en que empieza cada una). Si hay tope, las de mas energia entre 1 y 10 kHz."""
+def partir(y, salto=SEGUNDOS):
+    """(tramos de 5 s tal como suenan, segundo en que empieza cada uno)"""
     if len(y) < N:
         y = np.pad(y, (0, N - len(y)))
     ini = list(range(0, len(y) - N + 1, int(salto * SR)))
     if len(y) - (ini[-1] + N) >= 2 * SR:
         ini.append(len(y) - N)
-    x = np.stack([y[i:i + N] for i in ini])
+    return np.stack([y[i:i + N] for i in ini]), np.array(ini) / SR
+
+
+def energia(x):
+    """Que tan fuerte suena cada tramo entre 1 y 10 kHz, donde cantan casi todas las aves."""
+    frec = np.fft.rfftfreq(N, 1 / SR)
+    return (np.abs(np.fft.rfft(x)[:, (frec > 1000) & (frec < 10000)]) ** 2).sum(1)
+
+
+def ventanas(y, maximo=6, salto=SEGUNDOS):
+    """(ventanas de 5 s con el volumen emparejado, segundo en que empieza cada una). Si hay tope, las que suenan mas fuerte."""
+    x, ini = partir(y, salto)
     if maximo and len(x) > maximo:
-        frec = np.fft.rfftfreq(N, 1 / SR)
-        banda = (frec > 1000) & (frec < 10000)
-        energia = (np.abs(np.fft.rfft(x)[:, banda]) ** 2).sum(1)
-        quedan = np.sort(np.argsort(energia)[-maximo:])
-        x, ini = x[quedan], [ini[i] for i in quedan]
+        quedan = np.sort(np.argsort(energia(x))[-maximo:])
+        x, ini = x[quedan], ini[quedan]
     x = x / np.maximum(np.abs(x).max(1, keepdims=True), 1e-6) * 0.9
-    return x.astype(np.float32), np.array(ini) / SR
+    return x.astype(np.float32), ini

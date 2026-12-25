@@ -2,7 +2,8 @@
 import numpy as np
 import pytest
 
-from comun import N, SR, a_especies, aves, mapa, ventanas
+import volumen
+from comun import N, SR, a_especies, aves, energia, mapa, partir, ventanas
 
 
 @pytest.mark.parametrize("modelo,salidas", [("birdnet_fuente", 16852), ("perch", 14795), ("geo", 14082)])
@@ -36,3 +37,13 @@ def test_ventanas_escoge_donde_canta():
 def test_ventanas_no_se_rompe_con_silencio():
     x, _ = ventanas(np.zeros(SR * 6, np.float32))
     assert np.isfinite(x).all()
+
+
+def test_el_volumen_es_el_de_los_tramos_que_se_oyeron(monkeypatch):
+    y = np.random.default_rng(0).normal(0, 0.01, SR * 30).astype(np.float32) * np.repeat([1, 6, 2, 5, 3, 4], N)
+    e = energia(partir(y)[0])
+    assert np.argsort(e).tolist() == [0, 2, 4, 5, 3, 1]
+    monkeypatch.setattr(volumen, "volumenes", lambda: {"a": e})
+    assert ventanas(y, maximo=3)[1].tolist() == [5, 15, 25]
+    assert np.allclose(volumen.de("a", 3), e[[1, 3, 5]] / e[1])
+    assert volumen.de("a", 6).argmax() == 1 and volumen.de("otra", 4).tolist() == [1, 1, 1, 1]

@@ -1,13 +1,15 @@
 """Entrena nuestra cabeza de sonido: una correccion sobre lo que ya dicen los modelos originales.
 
   cada ventana:    s = a x BirdNET + c x Perch + V x silu(A x vector + a0) + W x vector + b
-  la grabacion:    ln(promedio de exp(filo x s) entre ventanas) / filo (manda el mejor momento) + el lugar
+  la grabacion:    ln(promedio de exp(filo x s) entre ventanas) / filo (manda el mejor momento) + el lugar. En el promedio
+                   cada ventana pesa energia ^ volumen: la que suena mas fuerte suele ser la que quisieron grabar
 
 Usa las dos redes sin sus cabezas pesadas, que es lo que cabe en un navegador: la cabeza de BirdNET es su recta original
 y la de Perch (360 MB) se cambia por una recta que la imita. A y V son el "adaptador": mueven el vector de la misma
 manera para todas las especies y lo vuelven a pasar por esas cabezas, asi que tambien mejora a las que no tienen
-grabaciones para entrenar. W es una correccion propia de cada especie, opcional. Todo arranca en cero: el punto de
-partida es exactamente el de los modelos originales.
+grabaciones para entrenar. W y b son una correccion propia de cada especie, opcional; b sola aprende que aves suelen ser
+las del fondo y no las que la persona queria grabar. Todo arranca en cero: el punto de partida es exactamente el de los
+modelos originales.
 
 Se entrena con la "escuela" y con "comunes" (mundo/listar_escuela.py) y con parte de "ajuste"; se escoge con personas
 que no entrenan. El examen no se toca aqui.
@@ -28,6 +30,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
+import volumen
 from comun import CALCULOS, DATOS, aves, leer
 from decidir import REDES, SIN_SALIDA, conoce, log_softmax
 from limpieza import limpiar, otras_cuentas, para_validar
@@ -43,10 +46,12 @@ ENTRENA = [("prueba_sonido", "ajuste", "prueba_sonido"), ("nuevas_sonido", "entr
            ("escuela_sonido", "entrena", "escuela_sonido")]
 VALIDA = [("prueba_sonido", "ajuste", "prueba_sonido_12"), ("comunes_sonido", "valida", "comunes_sonido")]
 # adapta: tamano del adaptador. seco: parte del adaptador que se apaga al azar; seco_entra: lo mismo con el vector.
-# paso_propia: velocidad de la correccion propia de cada especie (0: sin ella). freno: cuanto se encoge en cada paso.
-# tope: ventanas por grabacion en cada vuelta. filo: cuanto manda el mejor momento al juntar ventanas. parejo: que tanto se emparejan las especies (1: todas pesan igual).
-OPCIONES = {"adapta": 1024, "seco": 0.6, "seco_entra": 0.0, "paso": 0.0005, "freno": 0.05, "paso_propia": 0.0, "freno_propia": 1e-3,
-            "paso_mezcla": 0.003, "vueltas": 4, "lote": 256, "tope": 3, "parejo": 0.5, "filo": 1.0}
+# paso_propia: velocidad de la correccion propia de cada especie, W y b (0: sin ella); paso_sesgo: lo mismo, solo b.
+# freno: cuanto se encoge en cada paso.
+# tope: ventanas por grabacion en cada vuelta. filo: cuanto manda el mejor momento al juntar ventanas; volumen: cuanto mas pesan las que suenan
+# fuerte. parejo: que tanto se emparejan las especies (1: todas pesan igual).
+OPCIONES = {"adapta": 1024, "seco": 0.6, "seco_entra": 0.0, "paso": 0.0005, "freno": 0.05, "paso_propia": 0.0, "paso_sesgo": 0.0, "freno_propia": 1e-3,
+            "paso_mezcla": 0.003, "vueltas": 4, "lote": 256, "tope": 3, "parejo": 0.5, "filo": 1.0, "volumen": 0.35}
 
 
 @lru_cache(maxsize=1)
@@ -70,7 +75,7 @@ def para_entrenar(x):
 
 
 def ventanas_de(carpeta, modelo, ids, tope):
-    """{posicion: vectores} con las ventanas de cada grabacion."""
+    """{posicion: (vectores, que tan fuerte suena cada uno)} con las ventanas de cada grabacion."""
     pos, sale = {r: i for i, r in enumerate(ids)}, {}
     for p in sorted((CALCULOS / carpeta / modelo).glob("0*.npz")):
         with np.load(p) as z:
@@ -81,7 +86,7 @@ def ventanas_de(carpeta, modelo, ids, tope):
         for a, b in zip(corte[:-1], corte[1:]):
             i = pos.get(quien[a])
             if i is not None:
-                sale[i] = vec[a:min(b, a + tope)]
+                sale[i] = vec[a:min(b, a + tope)], volumen.de(str(quien[a]), b - a)[:tope]
     return sale
 
 
@@ -154,12 +159,13 @@ class Datos:
             self.lista += [k] * len(hay)
             for m in REDES:
                 partes[m] += [g[m][i] for i in hay]
-        n = np.array([min(len(partes[m][i]) for m in REDES) for i in range(len(self.filas))])
+        n = np.array([min(len(partes[m][i][0]) for m in REDES) for i in range(len(self.filas))])
         self.ini, self.lista = np.r_[0, np.cumsum(n)], np.array(self.lista)
         self.y = torch.tensor([NUM[x["especie"]] for x in self.filas])
         # las otras aves que la persona dijo que se oyen de fondo: ni son la respuesta ni cuentan como error al entrenar
         self.fondo = [[NUM[n] for n in x.get("fondo", "").split("|") if n in NUM and n != x["especie"]] for x in self.filas]
-        self.vec = {m: torch.from_numpy(np.concatenate([t[:q] for t, q in zip(partes[m], n)])) for m in REDES}
+        self.vec = {m: torch.from_numpy(np.concatenate([t[:q] for (t, _), q in zip(partes[m], n)])) for m in REDES}
+        self.fuerte = torch.from_numpy(np.concatenate([e[:q] for (_, e), q in zip(partes[REDES[0]], n)]))
         lat = np.array([float(x["lat"] or "nan") for x in self.filas])
         lon = np.array([float(x["lon"] or "nan") for x in self.filas])
         ok, lugar = np.flatnonzero(~np.isnan(lat) & ~np.isnan(lon)), Lugar()
@@ -170,7 +176,7 @@ class Datos:
             self.g[j] = a_byte(lugar.probabilidad(lat[j], lon[j], [fecha_util(self.filas[t]["fecha"]) for t in j]))
 
     def lote(self, i, donde, azar=None, tope=99):
-        """Las ventanas de las grabaciones i en un bloque (grabaciones, ventanas); "hay" dice cuales existen."""
+        """Las ventanas de las grabaciones i en un bloque (grabaciones, ventanas). "fuerte": que tan fuerte suena cada una; 0, no existe."""
         van = []
         for r in i.tolist():
             w = np.arange(self.ini[r], self.ini[r + 1])
@@ -182,7 +188,7 @@ class Datos:
         for n, r in enumerate(i.tolist()):
             tapa[n, self.fondo[r]] = -1e4
         lg, nada = de_byte(torch.from_numpy(self.g[i.numpy()]))
-        t = {"hay": torch.from_numpy(j >= 0).float(), "y": self.y[i], "lugar": lg, "sin_lugar": nada, "tapa": tapa,
+        t = {"fuerte": self.fuerte[q].clamp_min(1e-6).view(j.shape) * torch.from_numpy(j >= 0), "y": self.y[i], "lugar": lg, "sin_lugar": nada, "tapa": tapa,
              "x": torch.cat([self.vec[m][q].float() for m in REDES], 1)}
         return {k: v.to(donde) for k, v in t.items()}
 
@@ -190,9 +196,9 @@ class Datos:
 class Oido(torch.nn.Module):
     """La mezcla de los modelos originales mas la correccion. bases: {red: (w, b)} sobre el vector crudo."""
 
-    def __init__(self, vec, bases, adapta=512, seco=0.5, seco_entra=0.0, propia=False, filo=1.0):
+    def __init__(self, vec, bases, adapta=512, seco=0.5, seco_entra=0.0, propia=False, filo=1.0, volumen=0.0, sesgo=False):
         super().__init__()
-        self.seco, self.seco_entra, self.propia, self.filo = seco, seco_entra, propia, filo
+        self.seco, self.seco_entra, self.propia, self.sesgo_propio, self.filo, self.volumen = seco, seco_entra, propia, propia or sesgo, filo, volumen
         P = lambda x: torch.nn.Parameter(torch.tensor(float(x)))
         self.peso = torch.nn.ParameterList([P(np.log(0.85)), P(np.log(0.15))])
         self.lugar_peso, self.lugar_piso, self.lugar_nada = P(np.log(0.5)), P(np.log(1e-4)), P(np.log(0.02))
@@ -208,14 +214,17 @@ class Oido(torch.nn.Module):
         self.baja, self.sube = torch.nn.Linear(n, adapta), torch.nn.Linear(adapta, n, bias=False)
         torch.nn.init.zeros_(self.sube.weight)
         if propia:
-            self.w, self.b = torch.nn.Parameter(torch.zeros(S, n)), torch.nn.Parameter(torch.zeros(S, 1))
+            self.w = torch.nn.Parameter(torch.zeros(S, n))
+        if self.sesgo_propio:
+            self.b = torch.nn.Parameter(torch.zeros(S, 1))
 
     def mezcla(self):
         return [*self.peso, self.lugar_peso, self.lugar_piso, self.lugar_nada]
 
     def forward(self, t, fuerza=1.0):
         """(grabaciones, especies), sin el lugar. fuerza 0: los modelos originales; 1: la correccion completa."""
-        (n, v), x = t["hay"].shape, t["x"]
+        (n, v), x, hay = t["fuerte"].shape, t["x"], (t["fuerte"] > 0).float()
+        peso = hay * t["fuerte"].clamp_min(1e-6) ** self.volumen
         u = torch.cat([p * a.exp() for p, a in zip(x.split(self.largo, 1), self.peso)], 1)
         s = sum(self.sesgo[:, k] * a.exp() for k, a in enumerate(self.peso))
         if fuerza:
@@ -223,10 +232,12 @@ class Oido(torch.nn.Module):
             h = F.silu(self.baja(F.dropout(z, self.seco_entra, self.training) * x.shape[1] ** 0.5))
             u = u + fuerza * self.sube(F.dropout(h, self.seco, self.training)) * self.crudo
             if self.propia:
-                s = s + fuerza * (z @ self.w.T + self.b[:, 0])
-        s = (s + u @ self.base.T).view(n, v, S) + (t["hay"][:, :, None] - 1) * 1e4
+                s = s + fuerza * (z @ self.w.T)
+            if self.sesgo_propio:
+                s = s + fuerza * self.b[:, 0]
+        s = (s + u @ self.base.T).view(n, v, S) + (hay[:, :, None] - 1) * 1e4
         m = s.detach().amax(1, keepdim=True)
-        return m[:, 0] + ((self.filo * (s - m)).exp().sum(1).log() - t["hay"].sum(1, keepdim=True).log()) / self.filo
+        return m[:, 0] + (((self.filo * (s - m)).exp() * peso[:, :, None]).sum(1).log() - peso.sum(1, keepdim=True).log()) / self.filo
 
     def del_lugar(self, t):
         return self.lugar_peso.exp() * (t["sin_lugar"] * self.lugar_nada.clamp(-7, -1.5)
@@ -245,12 +256,14 @@ class Oido(torch.nn.Module):
         b = c["sesgo"] @ torch.tensor(pesos)
         if self.propia:
             propia = fuerza * c["w"] * c["escala"]
-            w, b = w + propia, b + fuerza * c["b"][:, 0] - propia @ c["centro"]
+            w, b = w + propia, b - propia @ c["centro"]
+        if self.sesgo_propio:
+            b = b + fuerza * c["b"][:, 0]
         baja = c["baja.weight"] * c["escala"] * sum(self.largo) ** 0.5
         sale = {"w": w, "b": b, "baja": baja, "baja_b": c["baja.bias"] - baja @ c["centro"],
                 "v": fuerza * c["base"] @ (c["sube.weight"] * c["crudo"][:, None])}
         return {k: q.numpy().astype(np.float32) for k, q in sale.items()}, {
-            "filo": self.filo, "peso": dict(zip(REDES, pesos)), "lugar_peso": float(c["lugar_peso"].exp()),
+            "filo": self.filo, "volumen": self.volumen, "peso": dict(zip(REDES, pesos)), "lugar_peso": float(c["lugar_peso"].exp()),
             "lugar_piso": float(c["lugar_piso"].clamp(-13, -3).exp()), "lugar_desconocida": float(c["lugar_nada"].clamp(-7, -1.5).exp())}
 
 
@@ -303,7 +316,7 @@ def entrenar(d, juez, bases, donde, o, recuerda, semilla=0):
     depende de los datos y no se repite."""
     torch.manual_seed(semilla)
     azar, inicio = np.random.default_rng(semilla), time.time()
-    red = Oido(d.vec, bases, o.adapta, o.seco, o.seco_entra, o.paso_propia > 0, o.filo).to(donde)
+    red = Oido(d.vec, bases, o.adapta, o.seco, o.seco_entra, o.paso_propia > 0, o.filo, o.volumen, o.paso_sesgo > 0).to(donde)
     y = d.y.numpy()
     cuantas = np.bincount(y, minlength=S)
     peso = torch.from_numpy(1 / cuantas[y] ** o.parejo).float()     # 1: todas las especies pesan igual; 0: como vengan
@@ -325,7 +338,8 @@ def entrenar(d, juez, bases, donde, o, recuerda, semilla=0):
     opt = Adam([{"params": red.mezcla(), "paso": o.paso_mezcla},
                 {"params": [*red.baja.parameters(), *red.sube.parameters()], "paso": o.paso, "freno": o.freno}])
     # la correccion propia solo se mueve en las especies que tienen ejemplos
-    propias = PasoPorEspecie([red.w, red.b], torch.from_numpy((cuantas > 0).astype(np.float32))[:, None].to(donde)) if o.paso_propia else None
+    vistas = torch.from_numpy((cuantas > 0).astype(np.float32))[:, None].to(donde)
+    propias = PasoPorEspecie([red.w, red.b] if o.paso_propia else [red.b], vistas) if red.sesgo_propio else None
     pasos, n, mejor = o.vueltas * -(-len(d.y) // o.lote), 0, None
     for vuelta in range(1, o.vueltas + 1):
         for i in torch.from_numpy(azar.permutation(len(d.y))).split(o.lote):
@@ -333,7 +347,7 @@ def entrenar(d, juez, bases, donde, o, recuerda, semilla=0):
             e = red.perdida(d.lote(i, donde, azar, o.tope), n % 2 == 0, peso[i].to(donde))
             e.backward()
             if propias:
-                propias.dar(o.paso_propia * ritmo, o.freno_propia * ritmo)
+                propias.dar((o.paso_propia or o.paso_sesgo) * ritmo, o.freno_propia * ritmo)
             opt.dar(ritmo)
             esperar(e)
             n += 1
@@ -353,7 +367,7 @@ def nota(m):
 
 def fundir(partes, d, bases, o):
     """Varios entrenamientos en una sola red: sus adaptadores, uno al lado del otro, contestan el promedio."""
-    red, n = Oido(d.vec, bases, o.adapta * len(partes), propia=o.paso_propia > 0, filo=o.filo), len(partes)
+    red, n = Oido(d.vec, bases, o.adapta * len(partes), propia=o.paso_propia > 0, filo=o.filo, volumen=o.volumen, sesgo=o.paso_sesgo > 0), len(partes)
     e = [p["estado"] for p in partes]
     junto = {k: sum(x[k] for x in e) / n for k in e[0]}
     junto |= {"baja.weight": torch.cat([x["baja.weight"] for x in e]), "baja.bias": torch.cat([x["baja.bias"] for x in e]),

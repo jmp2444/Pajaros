@@ -4,7 +4,7 @@ Usa mundo/decidir.py y mundo/calibracion.json, lo mismo con lo que se midio.
 """
 import numpy as np
 
-from comun import SEGUNDOS, SR, abrir_audio, memoria_libre, ventanas
+from comun import SEGUNDOS, SR, abrir_audio, energia, memoria_libre, partir, ventanas
 from decidir import (CABEZAS_FOTO, cabeza, calibracion, con_el_grande, con_lugar, decidir, es_ave, juntar, oir_ventanas, otra_cosa,
                      otras_cosas, puntaje_foto, seguridad, senales, senales_foto)
 from lugar import Lugar
@@ -64,7 +64,7 @@ class MotorSonido(Motor):
         # la respuesta de la grabacion usa los tramos con mas energia, igual que en la medicion
         _, elegidos = ventanas(y, maximo=self.c["ventanas"])
         j = [int(np.abs(ini - t).argmin()) for t in elegidos]
-        todo = juntar(s[j], self.c.get("filo", 1.0))
+        todo = juntar(s[j], self.c.get("filo", 1.0), energia(partir(y)[0])[j], self.c.get("volumen", 0.0))
         p, c = self.seguro(todo, g)
         estado, k = decidir(p, c, es_ave(senales(todo, otra_cosa(suena[j])), self.c))
         sale = {"estado": estado, "lista": self.lista(k, p, g), "momentos": momentos, "segundos": round(len(y) / SR, 1)}

@@ -7,6 +7,8 @@ Son dos examenes, de personas que no entrenaron ni validaron:
   parejo      hasta 3 grabaciones por especie: dice cuantas especies reconoce
   comunes     lo que la gente sube a iNaturalist, casi todo de aves comunes, sin emparejar
 Lo que no es un ave son ranas, insectos y mamiferos de iNaturalist, y ruidos de casa y de calle de ESC-50.
+En una grabacion suelen cantar varias aves y la persona anoto una. Por eso se cuenta tambien si esa sale en la lista "Aves en la
+grabacion" de la app, que dice todas las que oye tramo por tramo, y cuantas aves trae esa lista.
 Con las mismas grabaciones cuenta tambien que contesta BirdNET sin lo nuestro: su cabeza original con las mismas ventanas, el
 mismo lugar y sus propios ajustes. No es la app de BirdNET: es para saber cuanto aporta lo que entrenamos.
 
@@ -21,7 +23,7 @@ import numpy as np
 
 from calibrar import MODOS, POR_VEZ, Respuestas, ajustar, ajustar_lugar, error, guardar, guardar_resultado, informe, leer_calibracion
 from comun import CALCULOS, DATOS, leer
-from decidir import REDES, S, VENTANAS, con_lugar, juntar, oir_ventanas, otra_cosa, otras_cosas, senales
+from decidir import REDES, S, VENTANAS, con_lugar, es_ave, juntar, oir_ventanas, otra_cosa, otras_cosas, seguridad, senales
 from decidir import cabeza as la_nuestra
 from entrenar_oido import ENTRENA, NUM, VALIDA, cabeza_birdnet, del_examen, fecha_util, ventanas_de
 from limpieza import limpiar, otras_cuentas, para_validar
@@ -51,19 +53,38 @@ class Oidas:
         v = {m: ventanas_de(carpeta, m, [x["id"] for x in f], VENTANAS) for m in REDES}
         hay = [i for i in range(len(f)) if all(i in v[m] for m in REDES)]
         self.faltan = [f[i]["id"] for i in set(range(len(f))) - set(hay)]
-        self.filas, self.v = [f[i] for i in hay], [{m: v[m][i] for m in REDES} for i in hay]
+        self.filas, self.v = [f[i] for i in hay], [{m: v[m][i][0] for m in REDES} for i in hay]
+        self.fuerte = [v[REDES[0]][i][1] for i in hay]
         self.real = np.array([NUM.get(x["especie"], -1) for x in self.filas])
 
-    def puntajes(self, i=slice(None), juntas=40, cabeza=None, filo=None):
+    def en_la_lista(self, i, g, c, juntas=40):
+        """{modo: (n, 2)}: si la especie anotada sale en "Aves en la grabacion", y cuantas aves salen ahi. Sale la que algun tramo
+        diga con seguridad de "ave" o de "quiza", igual que en motor.py."""
+        v, real, sale = self.v[i], self.real[i], {modo: np.zeros((len(self.v[i]), 2), np.int16) for modo in MODOS}
+        for k in range(0, len(v), juntas):
+            tanda = v[k:k + juntas]
+            t = {m: np.concatenate([x[m] for x in tanda]) for m in REDES}
+            s, cual = oir_ventanas(t), k + np.repeat(np.arange(len(tanda)), [len(x[REDES[0]]) for x in tanda])
+            hay = es_ave(senales(s, otras_cosas(t).max(1)), c) >= c["umbral_no_ave"]
+            for modo in MODOS:
+                p = seguridad(con_lugar(s, g[cual] if modo == "con_lugar" else None, c), c[modo]["temperatura"])
+                e, dice = p.argmax(1), hay & (p.max(1) >= c[modo]["umbral_quiza"])
+                for n in range(k, k + len(tanda)):
+                    lista = set(e[dice & (cual == n)].tolist())
+                    sale[modo][n] = real[n] in lista, len(lista)
+        return sale
+
+    def puntajes(self, i=slice(None), juntas=40, cabeza=None, filo=None, volumen=None):
         """(puntajes sin lugar (n, especies), senales de "aqui hay un ave"). Van varias grabaciones por cuenta: es mucho
         mas rapido que recorrer la cabeza completa en la memoria por cada una. cabeza: otra distinta de la nuestra."""
-        v, filo = self.v[i], filo or la_nuestra().get("filo", 1.0)
+        v, e, filo = self.v[i], self.fuerte[i], filo or la_nuestra().get("filo", 1.0)
+        volumen = la_nuestra().get("volumen", 0.0) if volumen is None else volumen
         s, otra = np.zeros((len(v), S), np.float32), np.zeros(len(v))
         for k in range(0, len(v), juntas):
             t = {m: np.concatenate([x[m] for x in v[k:k + juntas]]) for m in REDES}
             corte = np.cumsum([len(x[REDES[0]]) for x in v[k:k + juntas]])[:-1]
             for n, (p, o) in enumerate(zip(np.split(oir_ventanas(t, cabeza), corte), np.split(otras_cosas(t), corte)), k):
-                s[n], otra[n] = juntar(p, filo), otra_cosa(o)
+                s[n], otra[n] = juntar(p, filo, e[n], volumen), otra_cosa(o)
         return s, senales(s, otra)
 
 
@@ -109,16 +130,16 @@ def calibrar():
     todo = lambda q: {k: np.concatenate([x[k] for x in q]) for k in q[0]}
     print(f"calibra con {[len(a.filas) for a in aves]} grabaciones de aves y {[len(r.filas) for r in ruido]} de otras cosas")
     s, g = np.concatenate(s), lugares([x for a in aves for x in a.filas])
-    c = {"ventanas": VENTANAS, "filo": la_nuestra().get("filo", 1.0)} | ajustar(s, g, real, peso, todo(si), todo(no))
+    c = {"ventanas": VENTANAS, "filo": la_nuestra().get("filo", 1.0), "volumen": la_nuestra().get("volumen", 0.0)} | ajustar(s, g, real, peso, todo(si), todo(no))
     guardar("sonido", c)
     print(c)
     mejor = None
-    for filo in (0.5, 1.0, 2.0):
-        s = np.concatenate([a.puntajes(cabeza=solo_birdnet(), filo=filo)[0] for a in aves])
-        c = {"filo": filo} | ajustar_lugar(s, g, real, peso)
+    for filo, volumen in ((0.5, 0.0), (1.0, 0.0), (1.0, 0.35), (2.0, 0.0), (2.0, 0.35)):
+        s = np.concatenate([a.puntajes(cabeza=solo_birdnet(), filo=filo, volumen=volumen)[0] for a in aves])
+        c = {"filo": filo, "volumen": volumen} | ajustar_lugar(s, g, real, peso)
         e = min(error(con_lugar(s, g, c) / t, real, peso) for t in (0.7, 0.85, 1.0, 1.2))
-        mejor = min(mejor or (e, filo, c), (e, filo, c), key=lambda t: t[0])
-    guardar("birdnet", mejor[2])
+        mejor = min(mejor or (e, c), (e, c), key=lambda t: t[0])
+    guardar("birdnet", mejor[1])
 
 
 def revisar(examen):
@@ -138,7 +159,8 @@ def contestar(oidas, c, c_solo):
         j = slice(i, i + POR_VEZ)
         g = lugares(oidas.filas[j])
         r.sumar(*oidas.puntajes(j), g)
-        s = oidas.puntajes(j, cabeza=solo_birdnet(), filo=c_solo["filo"])[0]
+        r.partes[-1] |= {"lista_" + modo: x for modo, x in oidas.en_la_lista(j, g, c).items()}
+        s = oidas.puntajes(j, cabeza=solo_birdnet(), filo=c_solo["filo"], volumen=c_solo["volumen"])[0]
         for modo in MODOS:
             r.partes[-1]["birdnet_" + modo] = cinco_mejores(con_lugar(s, g if modo == "con_lugar" else None, c_solo))
     return r
@@ -150,6 +172,11 @@ def contar(r, oidas, otros):
     sale = informe(r, real, gente, quien, *coordenadas(f), otros)
     igual = 1 / np.bincount(real)[real]
     for modo in MODOS:
+        esta, cuantas = r["lista_" + modo].T
+        sale[modo]["en_la_lista"] = {"por_especie": np.average(esta, weights=igual), "gente": np.average(esta, weights=gente), "simple": esta.mean(),
+                                     "ic95": intervalo(esta, quien), "aves_por_lista": cuantas.mean()}
+        print("    la anotada sale entre las aves que oye en la grabacion, {}: por especie {por_especie:.1%}, gente {gente:.1%}, simple {simple:.1%}; "
+              "la lista trae {aves_por_lista:.1f} aves en promedio".format(modo.replace("_", " "), **sale[modo]["en_la_lista"]))
         otro = r["birdnet_" + modo]
         m = sale["birdnet_" + modo] = medidas(otro, real, gente)
         mas = (r[modo][:, 0] == real) * 1.0 - (otro[:, 0] == real)
