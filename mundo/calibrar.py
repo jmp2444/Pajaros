@@ -5,6 +5,7 @@ Calibrar es fijar, con personas que no entrenaron, cuanto pesa el lugar, la temp
 Medir es contestar con todo eso congelado y contar. El examen se mide una sola vez.
 """
 import json
+import re
 
 import numpy as np
 
@@ -209,5 +210,7 @@ def region(cinco, real, personas):
 
 
 def guardar_resultado(nombre, sale):
+    """Cada lista de numeros en una sola linea: son miles de especies y asi se pueden leer y comparar en git."""
     RESULTADOS.mkdir(exist_ok=True)
-    (RESULTADOS / f"{nombre}.json").write_text(json.dumps(sale, indent=1, ensure_ascii=False, default=float), encoding="utf-8")
+    t = json.dumps(sale, indent=1, ensure_ascii=False, default=float)
+    (RESULTADOS / f"{nombre}.json").write_text(re.sub(r"\[\s+([^\[\]{}]*?)\s+\]", lambda m: "[" + re.sub(r"\s+", " ", m[1]) + "]", t), encoding="utf-8")

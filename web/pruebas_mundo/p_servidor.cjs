@@ -44,10 +44,11 @@ module.exports = async () => {
         v.push(await p.evaluate(() => { const { r, momentos, completo } = quienCanta.estadoSonido(); return { ...r, momentos, completo }; }));
       }
       const [n, c] = v, dif = p5(n, c), esta = (m, v) => v.some(x => Math.abs(x.ini - m.ini) < 0.02 && x.i === m.i);
-      // los dos leen el archivo cada uno por su cuenta: un tramo que está justo en el corte puede caer a un lado o al otro
+      // los dos leen el archivo cada uno por su cuenta: un tramo que está justo en el corte puede caer a un lado o al otro, y en un casi empate puede
+      // ganar la otra. Es un solo tramo distinto aunque cada uno ponga un ave
       const solos = [...n.momentos.filter(m => !esta(m, c.momentos)), ...c.momentos.filter(m => !esta(m, n.momentos))], total = Math.max(n.momentos.length, c.momentos.length);
       ok(!n.completo && c.completo && n.estado === c.estado && n.otra === c.otra && n.lista[0].i === c.lista[0].i && dif < 0.1 && Math.abs(n.lista[0].lugar - c.lista[0].lugar) < 0.002, `${que}: los dos motores responden lo mismo`, `${c.estado}, p a ${dif.toFixed(4)}, ${deTexto(n) === deTexto(c) ? "mismas cinco" : "cambian las últimas"}, la primera es ${c.lista[0].i} y allí se espera ${c.lista[0].lugar}`);
-      ok(solos.length <= total / 40 && solos.every(m => Math.abs(m.p - corte) < 0.05), `${que}: la misma línea de tiempo`, `${total - solos.length} de ${total} momentos iguales${solos.map(m => `; en ${m.ini} s solo uno la pone, con ${(m.p * 100).toFixed(1)} %`).join("")}`);
+      ok(new Set(solos.map(m => m.ini)).size <= total / 40 && solos.every(m => Math.abs(m.p - corte) < 0.05 || solos.some(x => x !== m && Math.abs(x.ini - m.ini) < 0.02 && Math.abs(x.p - m.p) < 0.05)), `${que}: la misma línea de tiempo`, `${total - solos.length} de ${total} momentos iguales${solos.map(m => `; en ${m.ini} s solo uno la pone, con ${(m.p * 100).toFixed(1)} %`).join("")}`);
     }
 
     await estar("Bogotá y la Sabana");
@@ -55,7 +56,7 @@ module.exports = async () => {
     // foto: el servidor recorta solo, o donde diga la persona
     if (!hay.foto) console.log("        el servidor todavía no trae el ojo: la foto no se prueba");
     await p.click("#t-foto");
-    const cuadro = () => p.evaluate(() => { const { im, ...c } = quienCanta.encuadreActual(); return [c.x, c.y, c.ancho]; });
+    const cuadro = () => p.evaluate(() => { const { im, ...c } = quienCanta.encuadreActual(); return [c.x, c.y, c.ancho, Math.min(im.width, im.height)]; });
     const contestar = async (f, mover) => {
       const v = [];
       for (const completo of [false, true]) {
@@ -75,8 +76,10 @@ module.exports = async () => {
     for (const [f, mover, que] of hay.foto ? FOTOS : []) {
       const [n, c] = await contestar(f, mover && acercar), corre = Math.max(...n.cuadro.map((x, k) => Math.abs(x - c.cuadro[k])));
       // si las dos primeras empatan, cualquiera puede ir de primera
-      const [suya, p1] = n.lista[0], misma = c.lista.some(([e, v]) => e === suya && Math.abs(v - p1) <= 2 && c.lista[0][1] - v <= 1);
-      ok(!c.cayo && n.titulo === c.titulo && misma && Math.abs(p1 - c.lista[0][1]) <= 2 && corre < 12, `${f}, ${que}: los dos motores responden lo mismo`, `${n.titulo === c.titulo ? c.titulo : `${n.titulo} / ${c.titulo}`}, ${n.lista[0].join(" ")} y ${c.lista[0].join(" ")} %, cuadro a ${corre.toFixed(1)} px`);
+      // y contra las redes de verdad, la página lleva los pesos en 8 bits y el servidor no: se mueven unos puntos, y el cuadro, un pedazo del mapa de 18.
+      // Si los dos dicen que ahí no hay un ave, a cuál se parece no quiere decir nada
+      const [suya, p1] = n.lista[0], pocos = REAL ? 5 : 2, lejos = REAL ? n.cuadro[3] / 12 : 12, nada = REAL && /no parece un ave/.test(n.titulo), misma = nada || c.lista.some(([e, v]) => e === suya && Math.abs(v - p1) <= pocos && c.lista[0][1] - v <= (REAL ? 3 : 1));
+      ok(!c.cayo && n.titulo === c.titulo && misma && Math.abs(p1 - c.lista[0][1]) <= pocos && corre < lejos, `${f}, ${que}: los dos motores responden lo mismo`, `${n.titulo === c.titulo ? c.titulo : `${n.titulo} / ${c.titulo}`}, ${n.lista[0].join(" ")} y ${c.lista[0].join(" ")} %, cuadro a ${corre.toFixed(1)} px`);
     }
     ok(!falta.filter(x => !/ojo|cantos\.json/.test(x)).length, "el servidor tiene todo lo que pide la página", falta.join(", "));
     ok(!p.errores.length, "sin errores de la página", p.errores.join(" | "));
