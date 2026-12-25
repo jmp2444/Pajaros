@@ -106,7 +106,7 @@ El audio se pasa de 48 a 32 kHz aquí, con el filtro de ffmpeg. Si lo hace el na
 Son del 25 de diciembre de 2026 en un portátil con Ryzen 9 270 y Chrome. Las tres primeras filas, con la CPU y la tarjeta
 ocupadas en otros cálculos: en un PC libre es más rápido. La última, con el PC libre y el oído anterior, de 74 MB. En un
 celular no se ha medido. `node correr.cjs tiempos memoria` los repite y los deja en `salidas/`. La primera visita baja unos
-128 MB; después queda todo guardado.
+147 MB; después queda todo guardado.
 
 Los 4 hilos necesitan que el servidor mande `Cross-Origin-Opener-Policy: same-origin` y
 `Cross-Origin-Embedder-Policy: credentialless`. Están en `web/publico/_headers`, solo para `/mundo/*`. Safari no entiende

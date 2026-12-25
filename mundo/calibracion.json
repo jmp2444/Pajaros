@@ -31,5 +31,28 @@
   "lugar_peso": 0.3,
   "lugar_piso": 1e-07,
   "lugar_desconocida": 0.02
+ },
+ "foto": {
+  "cabeza": "82e74ef083dc",
+  "lugar_peso": 1.6,
+  "lugar_piso": 0.001,
+  "lugar_desconocida": 0.003,
+  "ave_base": 0.9851,
+  "ave_pesos": {
+   "ave": 1.5988,
+   "claro": 0.9319
+  },
+  "umbral_no_ave": 0.8973,
+  "comun_peso": 0.3,
+  "sin_lugar": {
+   "temperatura": 0.937,
+   "umbral_ave": 0.5,
+   "umbral_quiza": 0.264
+  },
+  "con_lugar": {
+   "temperatura": 1.168,
+   "umbral_ave": 0.5,
+   "umbral_quiza": 0.357
+  }
  }
 }
