@@ -36,7 +36,8 @@ La respuesta junta todo así (`decidir.py`, la misma cuenta en la página y en e
 
 1. Cada tramo de 5 segundos, o cada foto y su recorte, da un puntaje por especie.
 2. Los tramos se juntan dándoles más peso al mejor momento y a los que suenan más fuerte: casi siempre es el ave que la persona quiso grabar.
-3. Se suma el lugar: qué tan probable es ver esa ave ahí en esa semana del año.
+3. Se suma el lugar: qué tan probable es ver esa ave ahí en esa semana del año. Si no se sabe el lugar, en las fotos cuenta un poco qué tan común es
+   cada ave en el mundo, según cuántas veces la han visto en iNaturalist.
 4. Si no parece un ave, lo dice. Si es un ave y no está seguro, dice "quizá" o "no la conozco" y muestra las cinco más parecidas.
 
 **Las especies con pocas fotos.** De la mitad de las aves del mundo hay <!--=mediana_mediano-->CUANTAS<!--=--> fotos o menos para entrenar, y de
@@ -46,6 +47,13 @@ cada especie, y sus fotos van corrigiendo esa idea (`nombres_ojo.py` y `entrenar
 
 - **El ojo grande** acierta 74 % solo con el nombre, 62 % solo con 22.600 fotos y 76 % con las dos cosas. Casi todo lo trae BioCLIP de antes.
 - **El de la página** pasa de 67 % a 68 %.
+
+Para las que tienen menos de 12 buscamos además en Wikimedia Commons (`listar_commons.py`). Quedaron 1.503 fotos de 708 especies; 63 de ellas no tenían
+ninguna.
+
+Al entrenar la capa hacemos dos cosas más. Descontamos cuántas fotos tiene cada especie: sin eso, ante la duda gana la más fotografiada. Y una
+quinta parte de cada respuesta se reparte entre las especies que el ojo grande ve parecidas. Lo probamos con 5.025 especies, dejándoles a 609
+entre 1 y 20 fotos a propósito: esas pasaron de 39,2 % a 54,5 % de aciertos, y las demás, de 81,0 % a 80,1 %.
 
 ## Cómo se midió
 
@@ -75,6 +83,8 @@ Los exámenes:
 - Los audios se evaluaron con su primer minuto, o menos: para no cargar a las fuentes, de los archivos pesados se bajó solo el comienzo. La
   página acepta hasta cinco minutos.
 - "Especie correcta" es la que anotó la persona o la comunidad de iNaturalist, y a veces se equivocan.
+- En 41 de las 2.660 grabaciones de Xeno-canto del examen la especie anotada no vive ahí, según el modelo de lugar, pero una hermana suya sí. Unas son
+  aves perdidas y otras llevan el nombre de antes de que la especie se dividiera. No las cambiamos: si ahí la respuesta es la hermana, cuenta como error.
 - Casi todo viene de gente que sabe grabar y fotografiar aves. Con un celular lejos del ave le va peor.
 - "Con lugar" usa el punto exacto y la fecha. Si en la página se escoge un país entero, el lugar ayuda menos; eso no lo medimos.
 - El modelo de lugar pudo conocer parte de las observaciones del examen. Por eso siempre damos también la cifra sin lugar.
@@ -92,10 +102,14 @@ Se probó con las personas de ajuste. Lo dejamos escrito para que nadie lo repit
 | Otras diez formas de juntar los tramos: el promedio, el máximo, la probabilidad de cada tramo, que pesen más los primeros, y mezclas | La mejor sube 0,3 puntos, dentro del ruido |
 | Mirar la foto también en espejo | No mueve el resultado |
 | Entrenar el ojo también con los recortes | Baja de 86,0 % a 85,6 % en 800 especies |
+| Un adaptador más ancho en el ojo: 8.192 en vez de 4.096 | Acierta 75,9 % contra 75,8 % y pesa el doble. De 1.024 a 4.096 sí se notó: 74,9 % a 75,8 % |
+| Entrenar el ojo tres veces, de maneras distintas, y promediar | El mejor solo acierta 75,9 % y los mejores dos juntos, 76,1 %, con el mismo error: quedó uno |
+| Buscar en Observation.org fotos de las 1.607 especies que tienen menos de 12 | De 8,77 millones de observaciones con foto, solo unas 760 son de ellas, y muchas prohíben obras derivadas |
 | Otras nueve fórmulas para el lugar, contando qué tan común es cada ave por mes | Ninguna mejora la actual |
 | Achicar las capas de atención de BirdNET+ con matrices de rango 256 | Queda peor que sin ellas: le baja un punto justo a la especie correcta. En 4 bits sí conservan lo suyo |
 | Guardar también en 4 bits la recta de cada especie | La página pesa 15 MB menos y pierde 0,7 puntos: quedó en 8 bits |
 | Mezclar pares de grabaciones al entrenar (*mixup*) | Acierta más en las raras y menos en las comunes; el error total queda igual |
+| Descontar en el canto cuántas grabaciones hay de cada especie, como en las fotos | Si todas las especies pesan igual, sube de 0,8 a 1 punto; en lo que la gente sube, baja de 0,2 a 0,6. El error total queda igual |
 | WebGPU en los celulares | Pide más memoria de la que hay: se usa la CPU |
 
 ## Rehacerlo todo
@@ -109,10 +123,11 @@ Cada script explica arriba qué necesita y qué deja. Todos se pueden cortar y v
 |---|---|---|
 | Lista de especies y nombres | `.venv` | `inat_taxones.py`, `lista_maestra.py`, `armar_fichas.py` |
 | Qué fotos y qué cantos | `.venv` | `bajar_catalogo.py`, `listar_fotos.py`, `listar_no_aves_foto.py`, `listar_sonido.py`, `listar_escuela.py`, `listar_no_aves.py`, `listar_ruido.py`, `listar_examen.py` |
-| Bajarlos | `.venv` | `fotos.py`, `bajar_sonidos.py`, `audios_repetidos.py` |
+| Bajarlos | `.venv` | `fotos.py`, `listar_commons.py`, `bajar_sonidos.py`, `audios_repetidos.py` |
 | Preparar los modelos de partida | `.venv` | `armar_perch.py`, `armar_navegador.py --original`, `exportar_ojo.py`, `exportar_ojo_grande.py`, `nombres_ojo.py --exportar`, `armar_mapa.py`, `entrenar_recorte.py`, `atencion.py --comprimir` |
 | Medir qué tan fuerte suena cada tramo | `.venv` | `volumen.py` |
 | Oír y mirar todo | `.venv-gpu` | `escuchar.py --liviano`, `ver_fotos.py --de-a-varias`, `ver_fotos.py --grande`, `nombres_ojo.py` |
+| Sacar de lo que vino de Commons las fotos sin un ave a la vista | `.venv` | `listar_commons.py --revisar` |
 | Oír con BirdNET+ completo lo que se usa para comparar, y con sus capas de atención lo que valida y el examen | `.venv` | `escuchar.py --modelo birdnet --cpu`, `atencion.py --oir valida examen` |
 | Entrenar | `.venv-dml` | `entrenar_oido.py`, `entrenar_ojo.py --red grande`, `entrenar_ojo.py` |
 | Sumarle al oído las capas de atención | `.venv` | `atencion.py --juntar` |
@@ -120,6 +135,7 @@ Cada script explica arriba qué necesita y qué deja. Todos se pueden cortar y v
 | Armar la página | `.venv` | `armar_navegador.py`, `armar_ojo.py`, `web/construir_mundo.py` |
 | El examen, una sola vez | `.venv` | `medir_sonido.py`, `medir_foto.py` y `medir_foto.py --grande`, los tres con `--final`; `medir_bogota.py`, `contar_especies.py` |
 | Las cifras en los README y en la página, y los créditos | `.venv` | `escribir_resultados.py`, `creditos.py`, otra vez `web/construir_mundo.py` |
+| Juntar lo que iría a Hugging Face, sin subirlo | `.venv` | `armar_publicacion.py` |
 
 Un cuidado: iNaturalist pide no bajar más de 5 GB de audio por hora ni 24 GB por día. El 25 de diciembre de 2026 nos pasamos (25,2 GB) y nos
 cerró la descarga; `bajar_sonidos.py` ahora se frena solo antes. Las fotos salen de su cubo público en Amazon y no cuentan ahí.

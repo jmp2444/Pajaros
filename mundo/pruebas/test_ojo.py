@@ -90,7 +90,7 @@ def test_la_app_da_lo_mismo_que_el_entrenamiento(monkeypatch):
     """Las piezas que se guardan dan el puntaje de la red entrenada; con fuerza 0, el de la formula."""
     torch = pytest.importorskip("torch")
     import decidir
-    from entrenar_ojo import Cabeza
+    from entrenar_ojo import Cabeza, con_fuerza
     azar = np.random.default_rng(1)
     v, w0, b0 = azar.normal(size=(6, 32)), torch.tensor(azar.normal(size=(7, 32)) * 9).float(), torch.tensor(azar.normal(size=7)).float()
     x = torch.from_numpy(normalizar(v)).float()
@@ -101,7 +101,7 @@ def test_la_app_da_lo_mismo_que_el_entrenamiento(monkeypatch):
         red.sube.weight.normal_(0, 0.5)
         red.w.add_(0.1)
     for fuerza, espera in ((1.0, red(x) * 3), (0.0, x @ w0.T + b0)):
-        piezas = {k: q.numpy() for k, q in red.piezas(w0, b0, 3, fuerza).items()}
+        piezas = {k: q.numpy() for k, q in con_fuerza(red.piezas(3), w0, b0, fuerza).items()}
         monkeypatch.setattr(decidir, "cabeza_foto", lambda red="mediano": piezas | {"especies": np.arange(7) * 5, "w_ave": np.ones(32), "b_ave": 0.0})
         s = decidir.puntaje_foto(v, v)
         assert s.shape == (6, decidir.S) and np.allclose(s[:, ::5][:, :7], espera.detach().numpy(), atol=1e-3)
@@ -111,3 +111,26 @@ def test_la_app_da_lo_mismo_que_el_entrenamiento(monkeypatch):
     assert np.allclose(decidir.senales_foto(v, v, s)["ave"], x.numpy().sum(1), atol=1e-4)
     junto = decidir.con_el_grande(s, otra, {"peso_grande": 0.75})
     assert np.allclose(junto, 0.25 * s + 0.75 * otra, atol=1e-4)
+
+
+def test_descontar_la_cantidad_de_fotos_ayuda_a_las_que_tienen_pocas():
+    """30 especies con 60 fotos y 30 con 3. Sin el descuento, ante la duda contesta una de las primeras."""
+    torch = pytest.importorskip("torch")
+    from types import SimpleNamespace
+    from decidir import puntuar
+    from entrenar_ojo import Jurado, con_fuerza, entrenar, formula, parecido, resumir
+    azar = torch.Generator().manual_seed(0)
+    al = lambda *t: torch.randn(*t, generator=azar)
+    centro, y, ya = 0.8 * al(60, 24), torch.arange(60).repeat_interleave(torch.tensor([60] * 30 + [3] * 30)), torch.arange(60).repeat_interleave(40)
+    x, xa, hay = centro[y] + al(len(y), 24), centro[ya] + al(len(ya), 24), np.bincount(y)
+    w0, b0 = formula(resumir(x, y, torch.arange(60) // 4), 0.3, 1.0)
+    pocas, sale = (ya >= 30).numpy(), []
+    for reparto in (0.0, 1.0):
+        torch.manual_seed(0)
+        args = SimpleNamespace(vueltas=4, lote=90, adapta=16, seco=0.0, paso=1e-3, paso_propio=0.02, freno=0.0, reparto=reparto, suave=0.2, nitidez=12.0, fuerzas=(1.0,))
+        c, fuerza, m, historia = entrenar(x, y, hay, w0, b0, 1.0, Jurado(xa, xa, ya), "cpu", args, parecido(w0))
+        assert fuerza == 1.0 and 1 <= len(historia) <= 4
+        bien = puntuar(xa.numpy(), {k: v.numpy() for k, v in con_fuerza(c, w0, b0, fuerza).items()}).argmax(1) == ya.numpy()
+        sale.append((bien[pocas].mean(), bien.mean()))
+    (sin, sin_todas), (con, con_todas) = sale
+    assert con > sin + 0.05 and con_todas > sin_todas, sale
