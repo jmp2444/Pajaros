@@ -23,7 +23,7 @@ from comun import BASE, CABECERA, CALCULOS, RAIZ
 COCO = BASE / "coco"
 FOTOS = RAIZ / "data" / "coco_aves"
 CAJAS = FOTOS / "cajas.json"
-AVE, LADO, G = 16, 252, 18
+G = 18
 SIN_DERIVADAS = {3, 6}          # licencias NoDerivs en la tabla de COCO
 
 
@@ -92,17 +92,12 @@ def rejilla(x):
 
 
 def ver():
-    import onnxruntime as ort
-    from ojo import a_entrada, abrir, encuadrar
-    o = ort.SessionOptions()
-    o.enable_mem_pattern, o.intra_op_num_threads, o.log_severity_level = False, 2, 3
-    o.add_session_config_entry("session.intra_op.allow_spinning", "0")
-    red = ort.InferenceSession(str(BASE / "biodino" / "rope_deit3_m14_dino-v2-dist-bio" / "visual_mapa_fp16.onnx"), o,
-                               providers=[("DmlExecutionProvider", {"disable_metacommands": "true"}), "CPUExecutionProvider"])
+    from ojo import Ojo, a_entrada, abrir, encuadrar
+    red = Ojo().red
     datos = json.loads(CAJAS.read_text(encoding="utf-8"))
     ids, ped, rej = [], [], []
     for n, (i, x) in enumerate(datos.items(), 1):
-        ped.append(red.run(["pedazos"], {"foto": a_entrada([encuadrar(abrir(FOTOS / f"{i}.jpg"), LADO)], "mediano")})[0][0])
+        ped.append(red.run(["pedazos"], {"foto": a_entrada([encuadrar(abrir(FOTOS / f"{i}.jpg"))]).astype(np.float16)})[0][0])
         rej.append(rejilla(x))
         ids.append(int(i))
         if n % 500 == 0:
@@ -116,18 +111,21 @@ def entrenar():
     import torch
     import torch.nn.functional as F
     torch.manual_seed(0)
+    torch.set_num_threads(3)
     z = np.load(CALCULOS / "recorte_pedazos.npz")
-    p, r, val = torch.from_numpy(z["pedazos"].astype(np.float32)), torch.from_numpy(z["rejilla"]).flatten(1), torch.from_numpy(z["val"])
-    cuantas = val.sum().item()
-    if cuantas < 60:                     # pocas de validacion: se aparta ademas una de cada diez
-        val = val | (torch.arange(len(val)) % 10 == 0)
-    media, desv = p[~val].mean((0, 1)), p[~val].std((0, 1)).clamp_min(1e-4)
-    z1 = (p - media) / desv
-    w, b = torch.zeros(p.shape[2], requires_grad=True), torch.zeros(1, requires_grad=True)
-    x, y = z1[~val].flatten(0, 1), r[~val].flatten()
-    # el borde de la caja no se sabe: solo cuentan los pedazos claros
-    ok = (y >= 0) & ((y > 0.6) | (y < 0.05))
-    x, y = x[ok], (y[ok] > 0.6).float()
+    ped, rej = z["pedazos"], z["rejilla"].reshape(len(z["rejilla"]), -1)         # en 16 bits: en 32 pide 5 GB de memoria
+    val = z["val"] | (np.arange(len(ped)) % 10 == 0)
+    azar = np.random.default_rng(0)
+
+    def pedazos(cuales, tope):
+        """(vectores, hay ave) de los pedazos claros: el borde de la caja no se sabe."""
+        i, j = np.nonzero((rej >= 0) & ((rej > 0.6) | (rej < 0.05)) & cuales[:, None])
+        k = azar.permutation(len(i))[:tope]
+        return torch.from_numpy(ped[i[k], j[k]].astype(np.float32)), torch.from_numpy((rej[i[k], j[k]] > 0.6).astype(np.float32))
+    x, y = pedazos(~val, 200000)
+    media, desv = x.mean(0), x.std(0).clamp_min(1e-4)
+    x = (x - media) / desv
+    w, b = torch.zeros(x.shape[1], requires_grad=True), torch.zeros(1, requires_grad=True)
     opt = torch.optim.LBFGS([w, b], max_iter=120, line_search_fn="strong_wolfe")
 
     def paso():
@@ -137,10 +135,8 @@ def entrenar():
         return e
     opt.step(paso)
     with torch.no_grad():
-        s = (z1[val] @ w + b).flatten()
-        t = r[val].flatten()
-        ok = (t >= 0) & ((t > 0.6) | (t < 0.05))
-        s, t = s[ok], t[ok] > 0.6
+        xv, t = pedazos(val, 100000)
+        s, t = (xv - media) / desv @ w + b, t > 0.5
         for c in (-1.0, 0.0, 1.0):
             print(f"corte {c:+.0f}: de los pedazos con ave encuentra {(s[t] > c).float().mean():.1%}; de los que marca, {t[s > c].float().mean():.1%} son ave")
     w = (w / desv).detach()

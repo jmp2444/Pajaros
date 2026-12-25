@@ -7,7 +7,8 @@ Canto
   3. el lugar:             + peso x ln(probabilidad de estar ahi)
   4. seguridad = softmax(puntaje / temperatura)
 Foto
-  cada ojo tiene su cabeza (entrenar_ojo.py); se suman con pesos, se promedian la foto y su espejo, y siguen 3 y 4.
+  la red vuelve la foto un vector de 1.024 numeros y nuestra cabeza (entrenar_ojo.py) da s = w x vector + b. Si el ave
+  sale pequena se mira ademas su recorte, que pesa el doble que la foto entera. Siguen 3 y 4.
 Antes de contestar: es_ave(). Si no hay un ave, no se dice una especie.
 
 Los numeros viven en mundo/calibracion.json. Se ajustaron con la parte "ajuste", nunca con el examen.
@@ -75,33 +76,35 @@ def juntar(s):
     return m + np.log(np.exp(s - m).mean(0))
 
 
-@lru_cache(maxsize=4)
-def cabeza_foto(ojo):
-    with np.load(CALCULOS / f"cabeza_{ojo}.npz") as z:
-        return {k: z[k] for k in ("w", "b", "especies", "w_ave", "b_ave") if k in z}
+@lru_cache(maxsize=1)
+def cabeza_foto():
+    with np.load(CALCULOS / "ojo.npz") as z:
+        return {k: z[k] for k in ("w", "b", "especies", "w_ave", "b_ave")}
 
 
-def puntaje_ojo(v, ojo):
-    """Vectores de un ojo -> puntaje de cada especie (n, especies). Las que esa cabeza no conoce quedan muy abajo."""
+def puntaje_vista(v):
+    """Vectores de una vista -> (puntaje de cada especie (n, especies), que tanto parece que haya un ave (n,)).
+    Las especies que la cabeza no conoce quedan muy abajo."""
     from ojo import normalizar
-    c = cabeza_foto(ojo)
-    q = normalizar(v, ojo) @ c["w"].T + c["b"]
-    sale = np.repeat(q.min(1, keepdims=True) - 5, S, 1)
-    sale[:, c["especies"]] = q
-    return sale
+    c, x = cabeza_foto(), normalizar(v)
+    q = x @ c["w"].T + c["b"]
+    s = np.repeat(q.min(1, keepdims=True) - 5, S, 1)
+    s[:, c["especies"]] = q
+    return s, x @ c["w_ave"] + c["b_ave"]
 
 
-def puntaje_foto(vectores, c):
-    """vectores: {ojo: (n, largo)}. Suma con los pesos de la calibracion."""
-    return sum(a * puntaje_ojo(vectores[o], o) for o, a in c["peso"].items())
+RECORTE = 2 / 3             # cuanto pesa el recorte del ave; el resto es de la foto entera
 
 
-def senales_foto(s, vectores):
-    """s: puntaje sin lugar. "ave" es lo que dice la cabeza de ave o no ave de cada ojo, en promedio."""
-    from ojo import normalizar
-    ave = [normalizar(v, o) @ cabeza_foto(o)["w_ave"] + cabeza_foto(o)["b_ave"] for o, v in vectores.items()]
-    ave = np.mean(ave, 0)
-    return {"ave": ave.mean() if s.ndim == 1 else ave, "claro": log_softmax(s).max(-1)}
+def puntaje_foto(centro, recorte):
+    """Lo mismo, con las dos vistas de cada foto. Donde no hizo falta recortar, las dos son iguales."""
+    (a, ha), (b, hb) = puntaje_vista(centro), puntaje_vista(recorte)
+    return (1 - RECORTE) * a + RECORTE * b, (1 - RECORTE) * ha + RECORTE * hb
+
+
+def senales_foto(s, ave):
+    """Las dos senales de "aqui hay un ave". s: puntaje sin lugar; ave: lo que dice la cabeza de ave o no ave."""
+    return {"ave": ave, "claro": log_softmax(s).max(-1)}
 
 
 def con_lugar(s, g, c):
@@ -121,9 +124,9 @@ def otras_cosas(vectores):
     return vectores["birdnet"].astype(np.float32) @ c["w_otras"].T + c["b_otras"]
 
 
-def otra_cosa(vectores):
-    """El promedio entre ventanas del mayor puntaje de lo que no es un ave."""
-    return float(otras_cosas(vectores).max(1).mean())
+def otra_cosa(suena):
+    """El promedio entre ventanas del mayor puntaje de lo que no es un ave. suena: lo que da otras_cosas."""
+    return float(suena.max(1).mean())
 
 
 def senales(s, otra):

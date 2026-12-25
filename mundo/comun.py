@@ -77,6 +77,10 @@ def ffmpeg():
     return ruta
 
 
+class ArchivoMalo(ValueError):
+    """El archivo no se puede abrir o no trae nada util. Lo demas es una falla nuestra."""
+
+
 def abrir_audio(ruta, max_s=60):
     """Audio mono a 32 kHz. Abre mp3, wav, m4a, ogg, webm y lo que traiga un celular.
 
@@ -104,9 +108,9 @@ def abrir_audio(ruta, max_s=60):
     except ImportError:
         y = _con_programa(ruta, max_s)
     except (av.error.FFmpegError, IndexError) as e:
-        raise ValueError(f"no pude abrir el audio: {type(e).__name__}") from e
+        raise ArchivoMalo(f"no pude abrir el audio: {type(e).__name__}") from e
     if len(y) < SR // 2:
-        raise ValueError("sin audio util")
+        raise ArchivoMalo("sin audio util")
     return np.nan_to_num(y.astype(np.float32)).copy()
 
 

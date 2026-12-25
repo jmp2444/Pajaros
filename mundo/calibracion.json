@@ -1,0 +1,25 @@
+{
+ "sonido": {
+  "ventanas": 12,
+  "lugar_peso": 0.7,
+  "lugar_piso": 1e-05,
+  "lugar_desconocida": 0.003,
+  "ave_base": -3.2257,
+  "ave_pesos": {
+   "mejor": 0.4128,
+   "otra": -1.173,
+   "claro": 0.7272
+  },
+  "umbral_no_ave": 0.3478,
+  "sin_lugar": {
+   "temperatura": 0.91,
+   "umbral_ave": 0.644,
+   "umbral_quiza": 0.48
+  },
+  "con_lugar": {
+   "temperatura": 1.054,
+   "umbral_ave": 0.615,
+   "umbral_quiza": 0.459
+  }
+ }
+}

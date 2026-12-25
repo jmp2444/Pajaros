@@ -1,7 +1,7 @@
 """Calibrar, contestar y contar."""
 import numpy as np
 
-from calibrar import Respuestas, ajustar, descalibrado, temperatura, umbrales
+from calibrar import Respuestas, ajustar, descalibrado, las_que_compiten, temperatura, umbrales
 from decidir import S
 from medidas import cinco_mejores, medidas, por_especie
 
@@ -20,6 +20,14 @@ def test_la_temperatura_deshace_un_exceso_de_confianza():
     peso = np.ones(160)
     uno, dos = (temperatura(*respuestas_falsas(exceso=e), peso) for e in (1.0, 2.0))
     assert 1.7 < dos / uno < 2.3
+
+
+def test_las_que_compiten_no_pierden_la_correcta():
+    azar = np.random.default_rng(3)
+    s, g, real = azar.normal(0, 1, (50, 300)), azar.random((50, 300)), azar.integers(0, 300, 50)
+    q, h, r = las_que_compiten(s, g, real, 20)
+    i = np.arange(50)
+    assert q.shape == h.shape == (50, 20) and (q[i, r] == s[i, real]).all() and (h[i, r] == g[i, real]).all()
 
 
 def test_el_corte_de_ave_deja_nueve_aciertos_de_cada_diez():

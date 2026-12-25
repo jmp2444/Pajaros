@@ -5,7 +5,7 @@ Usa mundo/decidir.py y mundo/calibracion.json, lo mismo con lo que se midio.
 import numpy as np
 
 from comun import SEGUNDOS, SR, abrir_audio, ventanas
-from decidir import (cabeza, calibracion, con_lugar, decidir, es_ave, juntar, oir_ventanas, otras_cosas, puntaje_foto, seguridad,
+from decidir import (cabeza, calibracion, con_lugar, decidir, es_ave, juntar, oir_ventanas, otra_cosa, otras_cosas, puntaje_foto, seguridad,
                      senales, senales_foto)
 from lugar import Lugar
 
@@ -14,7 +14,7 @@ MAX_AUDIO = 300           # segundos: hasta 5 minutos
 
 def disponible():
     c = calibracion()
-    return {"sonido": "sonido" in c, "foto": "foto_completo" in c}
+    return {k: k in c for k in ("sonido", "foto")}
 
 
 class Motor:
@@ -66,7 +66,7 @@ class MotorSonido(Motor):
         j = [int(np.abs(ini - t).argmin()) for t in elegidos]
         todo = juntar(s[j])
         p, c = self.seguro(todo, g)
-        estado, k = decidir(p, c, es_ave(senales(todo, suena[j].max(1).mean()), self.c))
+        estado, k = decidir(p, c, es_ave(senales(todo, otra_cosa(suena[j])), self.c))
         sale = {"estado": estado, "lista": self.lista(k, p, g), "momentos": momentos, "segundos": round(len(y) / SR, 1)}
         if estado == "no_es_ave":
             sale["otra"] = str(cabeza()["otras"][suena[j].max(0).argmax()])
@@ -76,15 +76,21 @@ class MotorSonido(Motor):
 class MotorFoto(Motor):
     def __init__(self):
         from ojo import Ojo
-        self.c = calibracion()["foto_completo"]
-        self.ojos = {o: Ojo(o) for o in self.c["peso"]}
+        self.c, self.ojo = calibracion()["foto"], Ojo()
 
-    def responder(self, cosa, sitio=None):
+    def responder(self, cosa, sitio=None, cuadro=None):
+        """cuadro: el que escogio la persona (x sobre el ancho, y sobre el alto, lado sobre el lado menor); None: recorta solo."""
         from ojo import abrir
         foto = abrir(cosa)
-        vistas = [foto, foto.transpose(0)]          # la foto y su espejo
-        v = {o: ojo.ver(vistas) for o, ojo in self.ojos.items()}
-        s, g = puntaje_foto(v, self.c).mean(0), self.lugar(sitio)
-        p, c = self.seguro(s, g)
-        estado, k = decidir(p, c, es_ave(senales_foto(s, v), self.c))
-        return {"estado": estado, "lista": self.lista(k, p, g), "momentos": []}
+        w, h = foto.size
+        if cuadro:
+            l = cuadro[2] * min(w, h)
+            cuadro = min(cuadro[0] * w, w - l), min(cuadro[1] * h, h - l), l
+        centro, recorte, caja = self.ojo.mirar(foto, cuadro)
+        s, ave = puntaje_foto(centro[None], recorte[None])
+        g = self.lugar(sitio)
+        p, c = self.seguro(s[0], g)
+        estado, k = decidir(p, c, es_ave(senales_foto(s, ave), self.c)[0])
+        # donde miro, en partes del ancho y del alto: la pagina dibuja el cuadro
+        donde = caja and [round(v, 4) for v in (caja[0] / w, caja[1] / h, caja[2] / w, caja[2] / h)]
+        return {"estado": estado, "lista": self.lista(k, p, g), "momentos": [], "recorte": donde}

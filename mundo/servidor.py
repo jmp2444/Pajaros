@@ -1,4 +1,4 @@
-"""El motor completo en este computador: BirdNET + Perch para el canto, BioCLIP 2.5 + Bio-DINO para la foto.
+"""El motor completo en este computador: BirdNET y Perch para el canto, Bio-DINO para la foto, con nuestras cabezas.
 
   .venv-gpu/Scripts/python mundo/servidor.py            -> http://127.0.0.1:7890/mundo/
 
@@ -9,6 +9,7 @@ import argparse
 import math
 import tempfile
 import threading
+import traceback
 from datetime import date
 from pathlib import Path
 
@@ -18,7 +19,7 @@ from fastapi import FastAPI, File, Form, UploadFile
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from comun import RAIZ
+from comun import RAIZ, ArchivoMalo
 
 PUBLICO = RAIZ / "web" / "publico"
 TOPE_BYTES = 80 * 1024 * 1024
@@ -50,19 +51,32 @@ def sitio(lat, lon, fecha):
     return la, lo, f
 
 
-async def atender(cual, archivo, lat, lon, fecha):
+def cuadro(caja):
+    """El cuadro que escogio la persona, "x,y,lado" en fracciones de la foto; None si no movio nada o no es valido."""
+    try:
+        x, y, l = (float(v) for v in caja.split(","))
+    except ValueError:
+        return None
+    return (x, y, l) if 0 <= x < 1 and 0 <= y < 1 and 0.02 <= l <= 1 else None
+
+
+async def atender(cual, archivo, lat, lon, fecha, caja=""):
     cosa = await archivo.read(TOPE_BYTES + 1)
     if not cosa or len(cosa) > TOPE_BYTES:
         return JSONResponse({"error": "El archivo esta vacio o pesa mas de 80 MB."}, 413)
     try:
+        lugar = sitio(lat, lon, fecha)
         if cual == "foto":
-            return motor("foto").responder(cosa, sitio(lat, lon, fecha))
+            return motor("foto").responder(cosa, lugar, cuadro(caja))
         with tempfile.TemporaryDirectory() as t:           # ffmpeg necesita una ruta; se borra al terminar
             ruta = Path(t) / "audio"
             ruta.write_bytes(cosa)
-            return motor("sonido").responder(ruta, sitio(lat, lon, fecha))
-    except (ValueError, OSError, SyntaxError):
+            return motor("sonido").responder(ruta, lugar)
+    except ArchivoMalo:
         return JSONResponse({"error": "No pude abrir ese archivo."}, 415)
+    except Exception:
+        traceback.print_exc()                              # la causa queda en esta ventana, no en la pagina
+        return JSONResponse({"error": "El motor fallo con ese archivo."}, 500)
 
 
 @app.get("/api/estado")
@@ -80,8 +94,8 @@ async def sonido(archivo: UploadFile = File(...), lat: str = Form(""), lon: str 
 
 @app.post("/api/foto")
 @app.post("/mundo/api/foto")
-async def foto(archivo: UploadFile = File(...), lat: str = Form(""), lon: str = Form(""), fecha: str = Form("")):
-    return await atender("foto", archivo, lat, lon, fecha)
+async def foto(archivo: UploadFile = File(...), lat: str = Form(""), lon: str = Form(""), fecha: str = Form(""), caja: str = Form("")):
+    return await atender("foto", archivo, lat, lon, fecha, caja)
 
 
 @app.get("/")

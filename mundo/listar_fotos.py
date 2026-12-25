@@ -1,7 +1,8 @@
 """Saca del catalogo abierto de iNaturalist las fotos para entrenar, ajustar y examinar, y donde vive cada ave.
 
-BioCLIP 2.5 se publico el 10 de febrero de 2026. El ajuste y el examen solo usan fotos TOMADAS desde el 1 de
-marzo de 2026: el modelo base no las pudo ver. El reparto es por PERSONA: quien esta en el examen no entrena.
+El ajuste y el examen solo usan fotos TOMADAS desde el 1 de marzo de 2026. El reparto es por PERSONA: quien esta en el
+examen no entrena. La red de fotos (mundo/ojo.py) se publico el 31 de julio de 2026: el informe del examen cuenta aparte
+las fotos tomadas desde agosto, que esa red no pudo ver de ninguna manera.
 
   python mundo/listar_fotos.py observaciones   recorre las observaciones (unos 3 minutos)
       -> calculos/obs.parquet      candidatas por especie

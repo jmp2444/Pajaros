@@ -23,11 +23,23 @@ def error(q, real, peso):
 
 def temperatura(q, real, peso):
     """La que hace mas creible la respuesta correcta."""
-    return round(min((error(q / t, real, peso), float(t)) for t in np.geomspace(0.5, 3.0, 25))[1], 3)
+    from scipy.optimize import minimize_scalar
+    return round(float(np.exp(minimize_scalar(lambda t: error(q / np.exp(t), real, peso), bounds=np.log((0.3, 4)), method="bounded", options={"xatol": 0.01}).x)), 3)
+
+
+def las_que_compiten(s, g, real, cuantas=1500):
+    """Lo mismo solo con las especies que pelean la respuesta y la correcta: (s, g, posicion de la correcta). Diez veces mas rapido."""
+    if s.shape[1] <= cuantas:
+        return s, g, real
+    k = np.argpartition(-(s + 0.5 * np.log(np.maximum(np.nan_to_num(g, nan=0.02), 1e-4))), cuantas, 1)[:, :cuantas]
+    falta = ~(k == real[:, None]).any(1)
+    k[falta, -1] = real[falta]
+    return np.take_along_axis(s, k, 1), np.take_along_axis(g, k, 1), (k == real[:, None]).argmax(1)
 
 
 def ajustar_lugar(s, g, real, peso):
     """Peso y piso del lugar, y que se supone donde no hay dato. Se mueve un numero a la vez, dos rondas."""
+    s, g, real = las_que_compiten(s, g, real)
     c = {"lugar_peso": 0.7, "lugar_piso": 1e-4, "lugar_desconocida": 0.02}
     opciones = {"lugar_peso": (0.3, 0.5, 0.7, 0.9, 1.1, 1.3), "lugar_piso": (1e-5, 1e-4, 1e-3, 3e-3), "lugar_desconocida": (3e-3, 0.02, 0.1)}
     vale = lambda c: min(error(con_lugar(s, g, c) / t, real, peso) for t in (0.8, 1.2))

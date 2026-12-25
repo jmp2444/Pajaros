@@ -12,7 +12,7 @@ import numpy as np
 
 from calibrar import POR_VEZ, Respuestas, ajustar, guardar, guardar_resultado, informe, leer_calibracion
 from comun import DATOS, leer
-from decidir import REDES, S, VENTANAS, juntar, oir_ventanas, otra_cosa, senales
+from decidir import REDES, S, VENTANAS, juntar, oir_ventanas, otra_cosa, otras_cosas, senales
 from entrenar_oido import NUM, VALIDA, fecha_util, ventanas_de
 from limpieza import para_validar
 from lugar import Lugar
@@ -30,12 +30,16 @@ class Oidas:
         hay = [i for i in range(len(f)) if all(i in v[m] for m in REDES)]
         self.filas, self.v = [f[i] for i in hay], [{m: v[m][i] for m in REDES} for i in hay]
 
-    def puntajes(self, i=slice(None)):
-        """(puntajes sin lugar (n, especies), senales de "aqui hay un ave")"""
+    def puntajes(self, i=slice(None), juntas=40):
+        """(puntajes sin lugar (n, especies), senales de "aqui hay un ave"). Van varias grabaciones por cuenta: es mucho
+        mas rapido que recorrer la cabeza completa en la memoria por cada una."""
         v = self.v[i]
         s, otra = np.zeros((len(v), S), np.float32), np.zeros(len(v))
-        for n, t in enumerate(v):
-            s[n], otra[n] = juntar(oir_ventanas(t)), otra_cosa(t)
+        for k in range(0, len(v), juntas):
+            t = {m: np.concatenate([x[m] for x in v[k:k + juntas]]) for m in REDES}
+            corte = np.cumsum([len(x[REDES[0]]) for x in v[k:k + juntas]])[:-1]
+            for n, (p, o) in enumerate(zip(np.split(oir_ventanas(t), corte), np.split(otras_cosas(t), corte)), k):
+                s[n], otra[n] = juntar(p), otra_cosa(o)
         return s, senales(s, otra)
 
 
