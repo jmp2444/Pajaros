@@ -76,12 +76,12 @@ def main():
         if ruta.exists():
             with np.load(ruta) as z:
                 ids |= set(z["entreno"].tolist())
-    listas, extra = leer_lista(), [x for x in leer_lista(DATOS / "fotos_extra.csv.gz") if int(x["foto"]) in ids]
+    listas, extra, commons = leer_lista(), *([x for x in leer_lista(DATOS / f"fotos_{q}.csv.gz") if int(x["foto"]) in ids] for q in ("extra", "commons"))
     with gzip.open(DATOS / "fotos_extra_usadas.csv.gz", "wt", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(extra[0]))
         w.writeheader()
         w.writerows(extra)
-    foto = [x for x in listas if int(x["foto"]) in ids] + extra
+    foto = [x for x in listas if int(x["foto"]) in ids] + extra + commons
     foto_examen = [x for x in listas if x["parte"] == "examen"] + leer_lista(DATOS / "fotos_raras.csv.gz")
     gente = defaultdict(Counter)
     for tipo, filas in (("canto", canto + viejas + examen + las_que_validan()), ("foto", foto + foto_examen)):
@@ -90,7 +90,7 @@ def main():
     texto = [f"""# Créditos del modelo mundial
 
 Esto existe por {mil(len(gente['canto']))} personas que grabaron aves y {mil(len(gente['foto']))} que les tomaron fotos, y las compartieron con una licencia
-abierta en [Xeno-canto](https://xeno-canto.org) y en [iNaturalist](https://www.inaturalist.org). Gracias.
+abierta en [Xeno-canto](https://xeno-canto.org), en [iNaturalist](https://www.inaturalist.org) y en [Wikimedia Commons](https://commons.wikimedia.org). Gracias.
 
 El autor, la licencia y el enlace de cada archivo están uno por uno en `mundo/datos/` (`*_sonido.csv` y `fotos_*.csv.gz`). Los
 archivos no se redistribuyen. Uso académico y no comercial.
