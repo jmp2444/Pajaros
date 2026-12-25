@@ -5,7 +5,7 @@ Faltaban las 5.214 grabaciones suyas del examen. Se cambian antes de que nadie l
 personas de iNaturalist que no validan sale de TODAS las listas para entrenar y pasa al examen, de dos maneras:
 
   prueba_sonido.csv    hasta 3 grabaciones por especie, primero una por persona, igual que el sorteo original
-  comunes_sonido.csv   lo que esas personas subieron, al azar y sin emparejar especies: mide el uso real
+  comunes_sonido.csv   lo que esas personas subieron a iNaturalist, al azar y sin emparejar especies: casi todo aves comunes
 
 Las 5.214 originales quedan en la lista como "examen_pendiente", sin oir: sirven para un segundo examen.
 

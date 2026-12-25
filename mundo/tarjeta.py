@@ -3,26 +3,11 @@
 DirectML no tiene todas las operaciones y manda las que faltan a la CPU, que es lentisimo. Por eso los pasos de
 entrenamiento estan escritos aqui con sumas y productos sencillos.
 """
-import ctypes
-import sys
 import time
 
 import torch
 
-
-class _Memoria(ctypes.Structure):
-    _fields_ = [("largo", ctypes.c_ulong), ("uso", ctypes.c_ulong)] + [(k, ctypes.c_ulonglong) for k in (
-        "total", "libre", "total_pagina", "libre_pagina", "total_virtual", "libre_virtual", "extra")]
-
-
-def memoria_libre():
-    """MB de memoria sin usar en el computador."""
-    if sys.platform != "win32":
-        return 1e9
-    m = _Memoria()
-    m.largo = ctypes.sizeof(m)
-    ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
-    return m.libre / 2**20
+from comun import memoria_libre
 
 
 def esperar(perdida, minimo=2000, paciencia=120):

@@ -1,9 +1,11 @@
 """Lo que comparten los scripts del modelo mundial: rutas, tablas y lectura de audio."""
 import csv
+import ctypes
 import gc
 import gzip
 import shutil
 import subprocess
+import sys
 from functools import lru_cache
 from pathlib import Path
 
@@ -33,6 +35,21 @@ def escribir(ruta, filas, campos=None):
         w = csv.DictWriter(f, fieldnames=campos or list(filas[0]), extrasaction="ignore")
         w.writeheader()
         w.writerows(filas)
+
+
+class _Memoria(ctypes.Structure):
+    _fields_ = [("largo", ctypes.c_ulong), ("uso", ctypes.c_ulong)] + [(k, ctypes.c_ulonglong) for k in (
+        "total", "libre", "total_pagina", "libre_pagina", "total_virtual", "libre_virtual", "extra")]
+
+
+def memoria_libre():
+    """MB de memoria sin usar en el computador."""
+    if sys.platform != "win32":
+        return 1e9
+    m = _Memoria()
+    m.largo = ctypes.sizeof(m)
+    ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
+    return m.libre / 2**20
 
 
 @lru_cache(maxsize=1)

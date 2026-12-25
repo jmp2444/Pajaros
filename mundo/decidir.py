@@ -7,8 +7,9 @@ Canto
   3. el lugar:             + peso x ln(probabilidad de estar ahi)
   4. seguridad = softmax(puntaje / temperatura)
 Foto
-  la red vuelve la foto un vector de 1.024 numeros y nuestra cabeza (entrenar_ojo.py) da s = w x vector + b. Si el ave
-  sale pequena se mira ademas su recorte, que pesa el doble que la foto entera. Siguen 3 y 4.
+  la red vuelve la foto un vector x de 1.024 numeros y nuestra cabeza (entrenar_ojo.py) da
+  s = w x (x + sube x silu(baja x x + baja_b)) + b. Si el ave sale pequena se mira ademas su recorte, que pesa el doble que
+  la foto entera. En el computador hay ademas un ojo grande, con su propia cabeza, y se juntan los dos puntajes. Siguen 3 y 4.
 Antes de contestar: es_ave(). Si no hay un ave, no se dice una especie.
 
 Los numeros viven en mundo/calibracion.json. Se ajustaron con la parte "ajuste", nunca con el examen.
@@ -76,35 +77,42 @@ def juntar(s, filo=1.0):
     return m + np.log(np.exp(filo * (s - m)).mean(0)) / filo
 
 
-@lru_cache(maxsize=1)
-def cabeza_foto():
-    with np.load(CALCULOS / "ojo.npz") as z:
-        return {k: z[k] for k in ("w", "b", "especies", "w_ave", "b_ave")}
+CABEZAS_FOTO = {"mediano": CALCULOS / "ojo.npz", "grande": CALCULOS / "ojo_grande.npz"}
 
 
-def puntaje_vista(v):
-    """Vectores de una vista -> (puntaje de cada especie (n, especies), que tanto parece que haya un ave (n,)).
-    Las especies que la cabeza no conoce quedan muy abajo."""
-    from ojo import normalizar
-    c, x = cabeza_foto(), normalizar(v)
-    q = x @ c["w"].T + c["b"]
-    s = np.repeat(q.min(1, keepdims=True) - 5, S, 1)
-    s[:, c["especies"]] = q
-    return s, x @ c["w_ave"] + c["b_ave"]
+@lru_cache(maxsize=2)
+def cabeza_foto(red="mediano"):
+    with np.load(CABEZAS_FOTO[red]) as z:
+        return {k: z[k] for k in ("baja", "baja_b", "sube", "w", "b", "especies", "w_ave", "b_ave") if k in z}
 
 
 RECORTE = 2 / 3             # cuanto pesa el recorte del ave; el resto es de la foto entera
 
 
-def puntaje_foto(centro, recorte):
-    """Lo mismo, con las dos vistas de cada foto. Donde no hizo falta recortar, las dos son iguales."""
-    (a, ha), (b, hb) = puntaje_vista(centro), puntaje_vista(recorte)
-    return (1 - RECORTE) * a + RECORTE * b, (1 - RECORTE) * ha + RECORTE * hb
+def puntaje_foto(centro, recorte, red="mediano"):
+    """Vectores de las dos vistas de cada foto -> puntaje de cada especie (n, especies). Donde no hizo falta recortar, las
+    dos vistas son iguales. Las especies que la cabeza no conoce quedan muy abajo."""
+    from ojo import normalizar
+    c, q = cabeza_foto(red), 0
+    for peso, v in ((1 - RECORTE, centro), (RECORTE, recorte)):
+        x = normalizar(v, red)
+        q = q + peso * ((x + silu(x @ c["baja"].T + c["baja_b"]) @ c["sube"].T) @ c["w"].T + c["b"])
+    s = np.repeat(q.min(1, keepdims=True) - 5, S, 1)
+    s[:, c["especies"]] = q
+    return s
 
 
-def senales_foto(s, ave):
-    """Las dos senales de "aqui hay un ave". s: puntaje sin lugar; ave: lo que dice la cabeza de ave o no ave."""
-    return {"ave": ave, "claro": log_softmax(s).max(-1)}
+def con_el_grande(s, grande, c):
+    """Junta los puntajes de los dos ojos. Los dos ya vienen en la misma escala: la de un logaritmo de probabilidad."""
+    return (1 - c["peso_grande"]) * s + c["peso_grande"] * grande
+
+
+def senales_foto(centro, recorte, s):
+    """Las dos senales de "aqui hay un ave". Siempre salen del ojo mediano. s: su puntaje sin lugar."""
+    from ojo import normalizar
+    c = cabeza_foto()
+    return {"ave": sum(peso * (normalizar(v) @ c["w_ave"] + c["b_ave"]) for peso, v in ((1 - RECORTE, centro), (RECORTE, recorte))),
+            "claro": log_softmax(s).max(-1)}
 
 
 def con_lugar(s, g, c):

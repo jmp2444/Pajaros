@@ -10,7 +10,7 @@ derivadas (ND). Primero las de mejor calidad, sin otras especies de fondo y una 
 Uso: python mundo/listar_escuela.py [--por-especie 6]    -> mundo/datos/escuela_sonido.csv
      python mundo/listar_escuela.py --comunes            -> mundo/datos/comunes_sonido.csv
        una muestra al azar de lo que la gente subio desde abril de 2026, tal como lo subio: muchos mirlos y pocas
-       rarezas. Ensena las aves comunes con muchos ejemplos y, con personas aparte, mide el uso real.
+       rarezas. Ensena las aves comunes con muchos ejemplos y, con personas aparte, mide como le va con ellas.
      python mundo/listar_escuela.py --nuevas 20          -> mundo/datos/nuevas_sonido.csv
        hasta 20 por especie de lo subido desde abril de 2026, de personas distintas. Los modelos base se publicaron
        antes: con ellas se ven sus errores de verdad. Con las grabaciones viejas no, porque ya las habian oido.

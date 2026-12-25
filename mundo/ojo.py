@@ -1,7 +1,10 @@
 """El ojo: convierte una foto en un vector. Encima va nuestra cabeza (entrenar_ojo.py).
 
-Es Bio-DINO destilado M/14 (Apache 2.0), el mismo en este computador y en la pagina. Da 1.024 numeros por foto y un mapa
-de 18 x 18 con la probabilidad de que haya un ave en cada pedazo. Si el ave sale pequena, la recorta y mira otra vez.
+  Ojo         Bio-DINO destilado M/14 (Apache 2.0), el mismo en este computador y en la pagina. Da 1.024 numeros por foto y un
+              mapa de 18 x 18 con la probabilidad de que haya un ave en cada pedazo. Si el ave sale pequena, la recorta y
+              mira otra vez
+  OjoGrande   BioCLIP 2.5 H/14 (MIT), solo en este computador y con tarjeta grafica: pesa 1,3 GB. Con las mismas fotos para
+              aprender falla la mitad de veces. Mira la foto y el recorte que encontro el otro
 
   from ojo import Ojo, abrir
   centro, recorte, caja = Ojo().mirar(abrir("foto.jpg"))
@@ -15,7 +18,10 @@ from PIL import Image, ImageOps
 from comun import BASE, CALCULOS, ArchivoMalo
 
 RED = BASE / "biodino" / "rope_deit3_m14_dino-v2-dist-bio"
-NOMBRE = "mediano"            # la carpeta de sus vectores en mundo/calculos/<lista>/
+GRANDE = BASE / "bioclip25" / "visual_fp16.onnx"
+# {red: en cuantas partes se normaliza su vector}. El nombre es tambien la carpeta en mundo/calculos/<lista>/
+PARTES = {"mediano": 2, "grande": 1}
+NOMBRE = "mediano"
 LADO, G = 252, 18
 
 
@@ -31,12 +37,12 @@ def abrir(cosa):
         raise ArchivoMalo(f"no pude abrir la foto: {type(e).__name__}") from e
 
 
-def encuadrar(foto, caja=None):
-    """El cuadrado del centro, o la caja (x0, y0, lado) si se pide, a 252 x 252: (252, 252, 3) en bytes."""
+def encuadrar(foto, caja=None, lado=LADO):
+    """El cuadrado del centro, o la caja (x0, y0, lado) si se pide, reducido a lado x lado: (252, 252, 3) en bytes."""
     w, h = foto.size
     m = min(w, h)
     x0, y0, l = caja or ((w - m) / 2, (h - m) / 2, m)
-    return np.asarray(foto.resize((LADO, LADO), Image.BICUBIC, box=(x0, y0, x0 + l, y0 + l), reducing_gap=3.0), np.uint8)
+    return np.asarray(foto.resize((lado, lado), Image.BICUBIC, box=(x0, y0, x0 + l, y0 + l), reducing_gap=3.0), np.uint8)
 
 
 def a_entrada(pixeles):
@@ -44,21 +50,28 @@ def a_entrada(pixeles):
     return (np.asarray(pixeles, np.float32) / 127.5 - 1).transpose(0, 3, 1, 2)
 
 
+def hay_tarjeta():
+    return "DmlExecutionProvider" in ort.get_available_providers()
+
+
+def abrir_red(ruta, gpu, hilos=8):
+    o = ort.SessionOptions()
+    o.log_severity_level, o.intra_op_num_threads = 3, hilos
+    if not gpu:
+        return ort.InferenceSession(str(ruta), o, providers=["CPUExecutionProvider"])
+    o.enable_mem_pattern, o.intra_op_num_threads = False, 2
+    o.add_session_config_entry("session.intra_op.allow_spinning", "0")                # girando estorban a los demas
+    # de a una foto y con el tamano fijo, la tarjeta arma toda la red en un solo programa: tres veces mas rapido.
+    # Con el tamano libre va operacion por operacion y el controlador de AMD ademas resume mal la atencion
+    o.add_free_dimension_override_by_name("lote", 1)
+    return ort.InferenceSession(str(ruta), o, providers=["DmlExecutionProvider", "CPUExecutionProvider"])
+
+
 class Ojo:
     def __init__(self, gpu=True, hilos=8):
-        o = ort.SessionOptions()
-        o.log_severity_level = 3
-        prov, tipo = ["CPUExecutionProvider"], "fp32"
-        o.intra_op_num_threads = hilos
-        if gpu and "DmlExecutionProvider" in ort.get_available_providers():
-            tipo, o.enable_mem_pattern, o.intra_op_num_threads = "fp16", False, 2
-            o.add_session_config_entry("session.intra_op.allow_spinning", "0")        # girando estorban a los demas
-            # de a una foto y con el tamano fijo, la tarjeta arma toda la red en un solo programa: tres veces mas rapido.
-            # Con el tamano libre va operacion por operacion y el controlador de AMD ademas resume mal la atencion
-            o.add_free_dimension_override_by_name("lote", 1)
-            prov = ["DmlExecutionProvider"] + prov
-        self.tipo = np.float16 if tipo == "fp16" else np.float32
-        self.red = ort.InferenceSession(str(RED / f"visual_mapa_{tipo}.onnx"), o, providers=prov)
+        gpu = gpu and hay_tarjeta()
+        self.tipo = np.float16 if gpu else np.float32
+        self.red = abrir_red(RED / f"visual_mapa_{'fp16' if gpu else 'fp32'}.onnx", gpu, hilos)
         with np.load(CALCULOS / "recorte.npz") as z:
             self.w, self.b = z["w"], z["b"]
 
@@ -76,11 +89,31 @@ class Ojo:
         return v[0], (v if caja is None else self.correr(a_entrada([encuadrar(foto, caja)]))[0])[0], caja
 
 
-def normalizar(v):
-    """El vector trae dos mitades (el resumen y el promedio de los pedazos): cada una se lleva a largo 1."""
-    a, b = np.split(v.astype(np.float32), 2, axis=1)
-    largo = lambda q: np.maximum(np.linalg.norm(q, axis=1, keepdims=True), 1e-6)
-    return np.concatenate([a / largo(a), b / largo(b)], 1) / 2 ** 0.5
+class OjoGrande:
+    LADO = 224
+    MEDIA, ESCALA = np.array((0.48145466, 0.4578275, 0.40821073), np.float32), np.array((0.26862954, 0.26130258, 0.27577711), np.float32)
+
+    def __init__(self):
+        self.red = abrir_red(GRANDE, True)
+
+    def entrada(self, foto, caja=None):
+        x = encuadrar(foto, caja, self.LADO) / np.float32(255)
+        return ((x - self.MEDIA) / self.ESCALA).transpose(2, 0, 1)[None].astype(np.float16)
+
+    def correr(self, x):
+        return self.red.run(None, {"foto": x})[0].astype(np.float32)
+
+    def mirar(self, foto, caja=None):
+        """(vector de la foto entera, vector del recorte)"""
+        v = self.correr(self.entrada(foto))[0]
+        return v, v if caja is None else self.correr(self.entrada(foto, caja))[0]
+
+
+def normalizar(v, red=NOMBRE):
+    """El vector del ojo mediano trae dos mitades (el resumen y el promedio de los pedazos): cada una se lleva a largo 1.
+    El del grande es uno solo."""
+    n = PARTES[red]
+    return np.concatenate([q / np.maximum(np.linalg.norm(q, axis=1, keepdims=True), 1e-6) for q in np.split(v.astype(np.float32), n, axis=1)], 1) / n ** 0.5
 
 
 def caja_del_ave(mapa, ancho, alto, margen=1.35, minimo=0.25):

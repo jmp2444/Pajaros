@@ -43,7 +43,11 @@ def test_con_dos_aves_escoge_la_mas_grande():
 
 def test_los_vectores_quedan_de_largo_uno():
     v = np.random.default_rng(0).normal(size=(3, 1024))
-    assert np.allclose(np.linalg.norm(normalizar(v), axis=1), 1, atol=1e-5)
+    v[:, 512:] *= 9
+    dos, uno = normalizar(v), normalizar(v, "grande")
+    assert np.allclose(np.linalg.norm(dos, axis=1), 1, atol=1e-5) and np.allclose(np.linalg.norm(uno, axis=1), 1, atol=1e-5)
+    # en el mediano cada mitad vale igual; en el grande manda la mas larga
+    assert np.allclose(np.linalg.norm(dos[:, :512], axis=1), 0.5 ** 0.5, atol=1e-5) and np.linalg.norm(uno[:, :512], axis=1).max() < 0.2
     x = a_entrada(np.array([0, 255], np.uint8).repeat(252 * 252 * 3).reshape(2, 252, 252, 3))
     assert x.shape == (2, 3, 252, 252) and x[0].max() == -1 and x[1].min() == 1
 
@@ -57,6 +61,34 @@ def test_la_formula_usa_el_genero_cuando_hay_pocas_fotos():
     genero = torch.arange(40).repeat_interleave(5)
     centro = 2 * al(40, 24)[genero] + 0.8 * al(200, 24)
     y, ya = torch.arange(200).repeat_interleave(2), torch.arange(200).repeat_interleave(40)
-    x, juez = centro[y] + al(400, 24), Jurado(centro[ya] + al(8000, 24), ya)
-    con, sin = (juez.medir(*formula(resumir(x, y, g), 0.3, 1.0)) for g in (genero, 0 * genero))
+    x, xa = centro[y] + al(400, 24), centro[ya] + al(8000, 24)
+    juez = Jurado(xa, xa, ya)
+    con, sin = (juez.medir(dict(zip("wb", formula(resumir(x, y, g), 0.3, 1.0)))) for g in (genero, 0 * genero))
     assert con["top1"] > sin["top1"] + 0.005 and con["error"] < sin["error"]
+
+
+def test_la_app_da_lo_mismo_que_el_entrenamiento(monkeypatch):
+    """Las piezas que se guardan dan el puntaje de la red entrenada; con fuerza 0, el de la formula."""
+    torch = pytest.importorskip("torch")
+    import decidir
+    from entrenar_ojo import Cabeza
+    azar = np.random.default_rng(1)
+    v, w0, b0 = azar.normal(size=(6, 32)), torch.tensor(azar.normal(size=(7, 32)) * 9).float(), torch.tensor(azar.normal(size=7)).float()
+    x = torch.from_numpy(normalizar(v)).float()
+    torch.manual_seed(0)
+    red = Cabeza(w0 / 3, b0 / 3, x, 16, 0.5).eval()
+    assert torch.allclose(red(x) * 3, x @ w0.T + b0, atol=1e-4)
+    with torch.no_grad():
+        red.sube.weight.normal_(0, 0.5)
+        red.w.add_(0.1)
+    for fuerza, espera in ((1.0, red(x) * 3), (0.0, x @ w0.T + b0)):
+        piezas = {k: q.numpy() for k, q in red.piezas(w0, b0, 3, fuerza).items()}
+        monkeypatch.setattr(decidir, "cabeza_foto", lambda red="mediano": piezas | {"especies": np.arange(7) * 5, "w_ave": np.ones(32), "b_ave": 0.0})
+        s = decidir.puntaje_foto(v, v)
+        assert s.shape == (6, decidir.S) and np.allclose(s[:, ::5][:, :7], espera.detach().numpy(), atol=1e-3)
+        assert (s[:, 1] < s[:, 0:35:5].min(1)).all()                  # la que la cabeza no conoce queda debajo de todas
+    otra = decidir.puntaje_foto(v[::-1], v)                           # el recorte pesa el doble que la foto entera
+    assert np.allclose(otra[:, :35:5], (s[::-1] / 3 + 2 * s / 3)[:, :35:5], atol=1e-3)
+    assert np.allclose(decidir.senales_foto(v, v, s)["ave"], x.numpy().sum(1), atol=1e-4)
+    junto = decidir.con_el_grande(s, otra, {"peso_grande": 0.75})
+    assert np.allclose(junto, 0.25 * s + 0.75 * otra, atol=1e-4)

@@ -4,9 +4,9 @@ Usa mundo/decidir.py y mundo/calibracion.json, lo mismo con lo que se midio.
 """
 import numpy as np
 
-from comun import SEGUNDOS, SR, abrir_audio, ventanas
-from decidir import (cabeza, calibracion, con_lugar, decidir, es_ave, juntar, oir_ventanas, otra_cosa, otras_cosas, puntaje_foto, seguridad,
-                     senales, senales_foto)
+from comun import SEGUNDOS, SR, abrir_audio, memoria_libre, ventanas
+from decidir import (CABEZAS_FOTO, cabeza, calibracion, con_el_grande, con_lugar, decidir, es_ave, juntar, oir_ventanas, otra_cosa,
+                     otras_cosas, puntaje_foto, seguridad, senales, senales_foto)
 from lugar import Lugar
 
 MAX_AUDIO = 300           # segundos: hasta 5 minutos
@@ -75,8 +75,11 @@ class MotorSonido(Motor):
 
 class MotorFoto(Motor):
     def __init__(self):
-        from ojo import Ojo
-        self.c, self.ojo = calibracion()["foto"], Ojo()
+        from ojo import GRANDE, Ojo, OjoGrande, hay_tarjeta
+        self.c, self.ojo, self.grande = calibracion()["foto"], Ojo(), None
+        # el ojo grande acierta mas, pero pide tarjeta grafica y unos 3 GB de memoria
+        if "foto_grande" in calibracion() and GRANDE.exists() and CABEZAS_FOTO["grande"].exists() and hay_tarjeta() and memoria_libre() > 4000:
+            self.c, self.grande = calibracion()["foto_grande"], OjoGrande()
 
     def responder(self, cosa, sitio=None, cuadro=None):
         """cuadro: el que escogio la persona (x sobre el ancho, y sobre el alto, lado sobre el lado menor); None: recorta solo."""
@@ -87,10 +90,14 @@ class MotorFoto(Motor):
             l = cuadro[2] * min(w, h)
             cuadro = min(cuadro[0] * w, w - l), min(cuadro[1] * h, h - l), l
         centro, recorte, caja = self.ojo.mirar(foto, cuadro)
-        s, ave = puntaje_foto(centro[None], recorte[None])
+        s = puntaje_foto(centro[None], recorte[None])
+        ave = es_ave(senales_foto(centro[None], recorte[None], s), self.c)[0]
+        if self.grande:
+            a, b = self.grande.mirar(foto, caja)
+            s = con_el_grande(s, puntaje_foto(a[None], b[None], "grande"), self.c)
         g = self.lugar(sitio)
         p, c = self.seguro(s[0], g)
-        estado, k = decidir(p, c, es_ave(senales_foto(s, ave), self.c)[0])
+        estado, k = decidir(p, c, ave)
         # donde miro, en partes del ancho y del alto: la pagina dibuja el cuadro
         donde = caja and [round(v, 4) for v in (caja[0] / w, caja[1] / h, caja[2] / w, caja[2] / h)]
         return {"estado": estado, "lista": self.lista(k, p, g), "momentos": [], "recorte": donde}
