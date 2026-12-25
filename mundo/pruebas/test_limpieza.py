@@ -3,37 +3,39 @@ import pytest
 
 from fotos import leer_lista
 from comun import DATOS, leer
-from entrenar_oido import ENTRENA, VALIDA, para_entrenar
-from limpieza import choca, limpiar, para_validar
+from entrenar_oido import ENTRENA, del_examen, las_que_validan, para_entrenar
+from limpieza import choca, limpiar, otras_cuentas
 from listar_sonido import persona
 
-EXAMEN = [{"especie": "Turdus fuscater", "fecha": "2026-05-01", "lat": "4.71", "lon": "-74.07"},
-          {"especie": "Colibri coruscans", "fecha": "2026-06-02", "lat": "", "lon": ""}]
+
+def fila(e, f, la, lo, autor="Ana"):
+    return {"especie": e, "fecha": f, "lat": la, "lon": lo, "autor": autor}
 
 
-def fila(e, f, la, lo):
-    return {"especie": e, "fecha": f, "lat": la, "lon": lo}
+EXAMEN = [fila("Turdus fuscater", "2026-05-01", "4.71", "-74.07", "Luis Peña"), fila("Colibri coruscans", "2026-06-02", "", "", "luisp")]
 
 
 def test_choca():
     casos = [(fila("Turdus fuscater", "2026-05-01", "4.70", "-74.06"), True),      # el amigo que grabo al lado
-             (fila("Turdus fuscater", "2026-05-02", "4.70", "-74.06"), False),     # otro dia
+             (fila("Turdus fuscater", "2026-05-01", "4.55", "-74.20"), True),      # el sitio de una amenazada sale corrido
+             (fila("Turdus fuscater", "2026-08-15", "4.705", "-74.072"), True),    # volvio al mismo arbol
+             (fila("Turdus fuscater", "2026-05-02", "4.69", "-74.05"), False),     # otro dia, otra parte de la ciudad
              (fila("Turdus fuscater", "2026-05-01", "6.20", "-75.50"), False),     # otra ciudad
              (fila("Turdus merula", "2026-05-01", "4.71", "-74.07"), False),       # otra especie
              (fila("Turdus fuscater", "2026-05-01", "", ""), True),                # sin sitio: por si acaso, fuera
              (fila("Colibri coruscans", "2026-06-02", "4.7", "-74"), True)]
     assert choca([c for c, _ in casos], EXAMEN) == [r for _, r in casos]
     assert len(limpiar([c for c, _ in casos], EXAMEN)) == 3
+    assert not limpiar([fila("Turdus merula", "2026-01-01", "50", "3", "LUIS PENA")], EXAMEN)       # la misma persona, otra ave
 
 
 def test_nadie_del_examen_de_sonido_entrena_ni_valida():
     quien = lambda filas: {persona(x["autor"]) for x in filas}
-    leidas = {t: leer(DATOS / f"{t}.csv") for t in ("prueba_sonido", "comunes_sonido", "nuevas_sonido", "escuela_sonido")}
-    examen = [x for t in ("prueba_sonido", "comunes_sonido") for x in leidas[t] if x["parte"] == "examen"]
-    entrenan = [x for t, p, _ in ENTRENA for x in leidas[t] if x["parte"] == p and para_entrenar(x)]
-    valida = [x for t, p, _ in VALIDA for x in leidas[t] if x["parte"] == p and para_validar(x["autor"])]
+    examen, valida = [x for x in del_examen() if x["parte"] == "examen"], las_que_validan()
+    entrenan = [x for t, p, _ in ENTRENA for x in leer(DATOS / f"{t}.csv") if x["parte"] == p and para_entrenar(x)]
     assert len(examen) > 6000 and len(entrenan) > 20000 and len(valida) > 3000
     assert not quien(examen) & quien(entrenan) and not quien(examen) & quien(valida) and not quien(valida) & quien(entrenan)
+    assert len(otras_cuentas()) > 40 and not otras_cuentas() & quien(entrenan + valida)
     assert not {x["id"] for x in examen} & {x["id"] for x in entrenan + valida}
     assert all(x["fecha"] >= "2026-04-01" for x in examen + valida)
     assert not any("ND" in x["licencia"].upper().replace("-", " ").split() for x in entrenan)

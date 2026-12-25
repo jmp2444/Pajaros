@@ -26,8 +26,8 @@ class Motor:
             return None
         if Motor._lugar is None:
             Motor._lugar = Lugar()
-        la, lo, f = sitio
-        return Motor._lugar.probabilidad([la], [lo], [f])[0]
+        puntos, f = sitio                    # un lugar grande tiene varios puntos: vale donde sea mas probable
+        return np.fmax.reduce(Motor._lugar.probabilidad([la for la, _ in puntos], [lo for _, lo in puntos], [f] * len(puntos)))
 
     def seguro(self, s, g):
         """(seguridad por especie, los cortes que tocan): se calibran aparte con lugar y sin lugar."""

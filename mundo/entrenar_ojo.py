@@ -35,12 +35,13 @@ def vectores(parte, campo="vector", listas=LISTAS):
     campo: "vector", la foto entera; "recorte", el recorte del ave."""
     numero = {x["nombre_cientifico"]: i for i, x in enumerate(aves())}
     v, y, ids, ya = [], [], [], set()
-    examen = leer_lista(parte="examen") if parte != "examen" else []
+    # lo que entrena no puede parecerse a nada del examen ni de ajuste; lo de ajuste, a nada del examen
+    aparte = [x for p in {"entrena": ("examen", "ajuste"), "ajuste": ("examen",)}.get(parte, ()) for x in leer_lista(parte=p)]
     for lista in listas:
         ruta, carpeta = DATOS / f"{lista}.csv.gz", CALCULOS / lista / NOMBRE
         if not ruta.exists() or not carpeta.exists():
             continue
-        de = {int(x["foto"]): numero[x["especie"]] for x in limpiar(leer_lista(ruta, parte), examen)}
+        de = {int(x["foto"]): numero[x["especie"]] for x in limpiar(leer_lista(ruta, parte), aparte)}
         for p in sorted(carpeta.glob(f"{parte}-*.npz")):
             with np.load(p) as z:
                 k = [i for i, f in enumerate(z["foto"].tolist()) if f in de and f not in ya] if campo in z else []
@@ -162,11 +163,11 @@ def main():
     torch.set_num_threads(args.hilos)
     torch.manual_seed(42)
     donde, inicio = tarjeta(args.cpu), time.time()
-    x, y, _ = vectores("entrena")
+    x, y, ids = vectores("entrena")
     xa, ya, _ = vectores("ajuste", "recorte")
     if args.cuantas:
         k = np.random.default_rng(0).permutation(len(y))[:args.cuantas]
-        x, y = x[k], y[k]
+        x, y, ids = x[k], y[k], ids[k]
     S = len(aves())
     hay = np.bincount(y, minlength=S)
     especies = np.flatnonzero(hay)
@@ -210,7 +211,7 @@ def main():
                 mejor = m["error"], wf, bf, vuelta, fuerza, m
     _, w, b, vuelta, fuerza, m = mejor
     np.savez(CALCULOS / f"ojo{args.salida}.npz", w=w.numpy().astype(np.float32), b=b.numpy().astype(np.float32),
-             especies=especies, fotos=hay[especies], historia=json.dumps(historia), ajustes=json.dumps(vars(args)), **cabeza_ave(x, xa))
+             especies=especies, fotos=hay[especies], historia=json.dumps(historia), ajustes=json.dumps(vars(args)), entreno=ids, **cabeza_ave(x, xa))
     print(f"LISTA la cabeza de fotos: {len(especies)} especies, vuelta {vuelta} x{fuerza}: {texto(m)}")
 
 

@@ -6,7 +6,7 @@ Sirve la misma pagina de web/publico y ademas responde en api/. Nada sale de est
 127.0.0.1, no guarda los archivos que recibe y no los manda a ninguna parte.
 """
 import argparse
-import math
+import json
 import tempfile
 import threading
 import traceback
@@ -36,19 +36,19 @@ def motor(cual):
         return motores[cual]
 
 
-def sitio(lat, lon, fecha):
-    """(lat, lon, fecha) si sirven; None si falta el lugar o no es valido."""
+def sitio(lat, lon, fecha, puntos=""):
+    """([(lat, lon), ...], fecha) si sirven; None si falta el lugar o no es valido. Un pais de la lista trae varios puntos."""
     try:
-        la, lo = float(lat), float(lon)
+        p = [(float(la), float(lo)) for la, lo in (json.loads(puntos) if puntos else [(lat, lon)])]
     except (TypeError, ValueError):
         return None
-    if not (math.isfinite(la) and math.isfinite(lo) and -90 <= la <= 90 and -180 <= lo <= 180):
+    if not 0 < len(p) <= 50 or not all(-90 <= la <= 90 and -180 <= lo <= 180 for la, lo in p):      # nan tampoco pasa
         return None
     try:
         f = date.fromisoformat((fecha or "")[:10]).isoformat()
     except ValueError:
         f = date.today().isoformat()
-    return la, lo, f
+    return p, f
 
 
 def cuadro(caja):
@@ -69,12 +69,11 @@ async def aislada(pedido, seguir):
     return r
 
 
-async def atender(cual, archivo, lat, lon, fecha, caja=""):
+async def atender(cual, archivo, lugar, caja=""):
     cosa = await archivo.read(TOPE_BYTES + 1)
     if not cosa or len(cosa) > TOPE_BYTES:
         return JSONResponse({"error": "El archivo esta vacio o pesa mas de 80 MB."}, 413)
     try:
-        lugar = sitio(lat, lon, fecha)
         if cual == "foto":
             return motor("foto").responder(cosa, lugar, cuadro(caja))
         with tempfile.TemporaryDirectory() as t:           # ffmpeg necesita una ruta; se borra al terminar
@@ -97,14 +96,15 @@ def estado():
 
 @app.post("/api/sonido")
 @app.post("/mundo/api/sonido")
-async def sonido(archivo: UploadFile = File(...), lat: str = Form(""), lon: str = Form(""), fecha: str = Form("")):
-    return await atender("sonido", archivo, lat, lon, fecha)
+async def sonido(archivo: UploadFile = File(...), lat: str = Form(""), lon: str = Form(""), fecha: str = Form(""), puntos: str = Form("")):
+    return await atender("sonido", archivo, sitio(lat, lon, fecha, puntos))
 
 
 @app.post("/api/foto")
 @app.post("/mundo/api/foto")
-async def foto(archivo: UploadFile = File(...), lat: str = Form(""), lon: str = Form(""), fecha: str = Form(""), caja: str = Form("")):
-    return await atender("foto", archivo, lat, lon, fecha, caja)
+async def foto(archivo: UploadFile = File(...), lat: str = Form(""), lon: str = Form(""), fecha: str = Form(""), puntos: str = Form(""),
+               caja: str = Form("")):
+    return await atender("foto", archivo, sitio(lat, lon, fecha, puntos), caja)
 
 
 @app.get("/")

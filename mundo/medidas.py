@@ -1,7 +1,10 @@
 """Como se cuenta un acierto. Una respuesta por grabacion o por foto; la correcta es la especie que anoto la persona.
 
   por especie           cada especie pesa igual, tenga una o tres muestras. Castiga fallar en las raras.
-  como lo hace la gente cada especie pesa lo que pesa entre todo lo que se subio en esas fechas.
+  como lo hace la gente cada especie pesa lo que pesa entre lo que se sube: en cantos, lo subido desde abril de 2026; en
+                        fotos, todas las observaciones de iNaturalist.
+
+Los intervalos son de 95 % y remuestrean PERSONAS: varias muestras de la misma persona no son independientes.
 """
 from collections import Counter
 
@@ -9,7 +12,32 @@ import numpy as np
 
 from comun import DATOS, leer
 
-REGIONES = {"Colombia": lambda la, lo: (la > -4.3) & (la < 12.6) & (lo > -79.1) & (lo < -66.8),
+# El borde de Colombia continental, "lon,lat" (Natural Earth 1:110 millones, dominio publico)
+BORDE = """
+-66.88,1.25 -67.06,1.13 -67.26,1.72 -67.54,2.04 -67.87,1.69 -69.82,1.72 -69.81,1.09 -69.22,0.99 -69.25,0.60 -69.45,0.71
+-70.02,0.54 -70.02,-0.18 -69.58,-0.55 -69.42,-1.12 -69.44,-1.56 -69.89,-4.30 -70.39,-3.77 -70.69,-3.74 -70.05,-2.73
+-70.81,-2.26 -71.41,-2.34 -71.78,-2.17 -72.33,-2.43 -73.07,-2.31 -73.66,-1.26 -74.12,-1.00 -74.44,-0.53 -75.11,-0.06
+-75.37,-0.15 -75.80,0.09 -76.29,0.42 -76.58,0.26 -77.42,0.40 -77.67,0.83 -77.86,0.81 -78.86,1.38 -78.99,1.69 -78.62,1.77
+-78.66,2.27 -78.43,2.63 -77.93,2.70 -77.51,3.33 -77.13,3.85 -77.50,4.09 -77.31,4.67 -77.53,5.58 -77.32,5.84 -77.48,6.69
+-77.88,7.22 -77.75,7.71 -77.43,7.64 -77.24,7.93 -77.47,8.52 -77.35,8.67 -76.84,8.64 -76.09,9.34 -75.67,9.44 -75.67,9.77
+-75.48,10.62 -74.91,11.08 -74.28,11.10 -74.20,11.31 -73.42,11.23 -72.63,11.73 -72.24,11.96 -71.75,12.44 -71.40,12.38
+-71.14,12.11 -71.33,11.78 -71.97,11.61 -72.23,11.11 -72.61,10.82 -72.91,10.45 -73.03,9.74 -73.31,9.15 -72.79,9.09 -72.66,8.62
+-72.44,8.40 -72.36,8.00 -72.48,7.63 -72.44,7.42 -72.20,7.34 -71.96,6.99 -70.67,7.09 -70.09,6.96 -69.39,6.10 -68.98,6.21
+-68.27,6.15 -67.69,6.27 -67.34,6.09 -67.52,5.56 -67.75,5.22 -67.82,4.50 -67.62,3.84 -67.34,3.54 -67.30,3.32 -67.81,2.82
+-67.45,2.60 -67.18,2.25
+"""
+
+
+def en_colombia(la, lo):
+    """Cuenta cuantas veces cruza el borde una linea hacia el oriente: si es impar, el punto esta adentro."""
+    x, y = np.array([[float(v) for v in p.split(",")] for p in BORDE.split()]).T
+    la, lo, x2, y2 = np.asarray(la)[:, None], np.asarray(lo)[:, None], np.roll(x, -1), np.roll(y, -1)
+    cruza = (y > la) != (y2 > la)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return (cruza & (lo < (x2 - x) * (la - y) / (y2 - y) + x)).sum(1) % 2 == 1
+
+
+REGIONES = {"Colombia": en_colombia,
             "Suramerica": lambda la, lo: (la < 12.6) & (lo > -82) & (lo < -34),
             "Norteamerica": lambda la, lo: (la >= 12.6) & (lo < -50),
             "Europa": lambda la, lo: (la > 35) & (lo > -25) & (lo < 45),
@@ -74,14 +102,15 @@ def linea(nombre, m):
             f"{m['gente']:6.1%} (top-5 {m['gente5']:.1%})   acierta alguna vez {m['con_acierto']} de {m['especies']} especies")
 
 
-def intervalo(aciertos, personas, veces=1000, semilla=0):
-    """Intervalo de 95 % remuestreando PERSONAS: varias muestras de la misma persona no son independientes."""
+def intervalo(aciertos, personas, peso=None, veces=1000, semilla=0):
+    """[desde, hasta]: intervalo de 95 % del promedio con ese peso, remuestreando personas."""
     aciertos, azar = np.asarray(aciertos, float), np.random.default_rng(semilla)
+    peso = np.ones(len(aciertos)) if peso is None else peso
     _, inv = np.unique(personas, return_inverse=True)
-    n, s = np.bincount(inv), np.bincount(inv, aciertos)
+    n, s = np.bincount(inv, peso), np.bincount(inv, aciertos * peso)
     k = azar.integers(0, len(n), (veces, len(n)))
     r = s[k].sum(1) / n[k].sum(1)
-    return float(np.quantile(r, 0.025)), float(np.quantile(r, 0.975))
+    return [float(np.quantile(r, 0.025)), float(np.quantile(r, 0.975))]
 
 
 def por_especie(cinco, real):

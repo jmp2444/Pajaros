@@ -30,7 +30,7 @@ import torch.nn.functional as F
 
 from comun import CALCULOS, DATOS, aves, leer
 from decidir import REDES, SIN_SALIDA, conoce, log_softmax
-from limpieza import limpiar, para_validar
+from limpieza import limpiar, otras_cuentas, para_validar
 from listar_sonido import persona
 from lugar import Lugar
 from medidas import como_graba_la_gente
@@ -62,7 +62,7 @@ def del_examen():
 
 @lru_cache(maxsize=1)
 def no_entrenan():
-    return validan() | {persona(x["autor"]) for x in del_examen()}
+    return validan() | {persona(x["autor"]) for x in del_examen()} | otras_cuentas()
 
 
 def para_entrenar(x):
@@ -135,15 +135,18 @@ def de_byte(b):
     return ((b.float() - 1) / 254 - 1) * float(-np.log(1e-6)), (b == 0).float()
 
 
-class Datos:
-    """Grabaciones con todas sus ventanas, su especie y su lugar."""
+def las_que_validan():
+    return [x for lista, parte, _ in VALIDA for x in leer(DATOS / f"{lista}.csv") if x["parte"] == parte and para_validar(x["autor"])]
 
-    def __init__(self, listas, filtro, tope):
+
+class Datos:
+    """Grabaciones con todas sus ventanas, su especie y su lugar. aparte: lo que no puede parecerse a nada de aqui."""
+
+    def __init__(self, listas, filtro, tope, aparte):
         self.filas, self.lista, partes, ya = [], [], {m: [] for m in REDES}, set()
-        examen = del_examen()
         for k, (lista, parte, carpeta) in enumerate(listas):
             f = [x for x in leer(DATOS / f"{lista}.csv") if x["parte"] == parte and filtro(x) and x["especie"] in NUM and x["id"] not in ya]
-            f = limpiar(f, examen)                     # ni el mismo pajaro el mismo dia en el mismo sitio
+            f = limpiar(f, aparte)
             g = {m: ventanas_de(carpeta, m, [x["id"] for x in f], tope) for m in REDES}
             hay = [i for i in range(len(f)) if all(i in g[m] for m in REDES)]
             self.filas += [f[i] for i in hay]
@@ -372,8 +375,8 @@ def main():
     torch.set_num_threads(args.hilos)
     donde, inicio = tarjeta(args.cpu), time.time()
     listas = [x for x in ENTRENA if not args.listas or x[0] in args.listas.split(",")]
-    d = Datos(listas, para_entrenar, 6)
-    juez = Examinador(Datos(VALIDA, lambda x: para_validar(x["autor"]), 12), d.y.unique().numpy())
+    d = Datos(listas, para_entrenar, 6, del_examen() + las_que_validan())
+    juez = Examinador(Datos(VALIDA, lambda x: para_validar(x["autor"]), 12, del_examen()), d.y.unique().numpy())
     val = juez.d
     print(f"entrena con {len(d.y)} grabaciones ({d.ini[-1]} ventanas) de {len(d.y.unique())} especies: "
           f"{dict(zip([x[0] for x in listas], np.bincount(d.lista).tolist()))}; valida con {np.bincount(val.lista).tolist()} de "
@@ -394,7 +397,8 @@ def main():
     piezas, numeros = red.para_usar(fuerza)
     numeros |= {"vueltas": [p["vuelta"] for p in partes], "fuerza": fuerza, "opciones": vars(o), "antes": recuerda["antes"], "despues": m,
                 "entrena": len(d.y), "valida": len(val.y)}
-    np.savez(CALCULOS / "oido.npz", numeros=json.dumps(numeros), **piezas)
+    # con la lista de lo que entreno, el examen se niega a empezar si algo se colo
+    np.savez(CALCULOS / "oido.npz", numeros=json.dumps(numeros), entreno=np.array([x["id"] for x in d.filas], "S"), **piezas)
     print("guardado oido.npz")
 
 

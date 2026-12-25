@@ -53,7 +53,7 @@ SIN_SALIDA = -12.0          # punto de partida de una especie que BirdNET no con
 def cabeza():
     """La cabeza de sonido ya entrenada, la misma en este computador y en la pagina."""
     with np.load(CALCULOS / "oido.npz") as z:
-        c = {k: z[k] for k in z if k != "numeros"} | json.loads(str(z["numeros"]))
+        c = {k: z[k] for k in z if k not in ("numeros", "entreno")} | json.loads(str(z["numeros"]))
     with np.load(CALCULOS / "cabeza_original.npz") as o:
         c["w_otras"], c["b_otras"], c["otras"] = o["w_otras"].astype(np.float32), o["b_otras"], o["otras"]
     return c

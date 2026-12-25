@@ -1,9 +1,11 @@
 """Calibrar, contestar y contar."""
 import numpy as np
 
-from calibrar import Respuestas, ajustar, descalibrado, las_que_compiten, temperatura, umbrales
+import pytest
+
+from calibrar import Respuestas, ajustar, descalibrado, informe, las_que_compiten, temperatura, umbrales
 from decidir import S
-from medidas import cinco_mejores, medidas, por_especie
+from medidas import cinco_mejores, en_colombia, intervalo, medidas, por_especie
 
 
 def respuestas_falsas(n=160, exceso=1.0, semilla=0):
@@ -50,7 +52,23 @@ def test_cinco_mejores_y_medidas():
     assert por_especie(c, real) == {7: [2, 1, 2], 20: [1, 1, 1]}
 
 
-def test_ajustar_y_contestar_por_partes():
+def test_el_borde_de_colombia():
+    sitios = {"Bogota": (4.71, -74.07, True), "Leticia": (-4.2, -69.95, True), "Quito": (-0.2, -78.5, False), "Caracas": (10.5, -66.9, False),
+              "Riohacha": (11.5, -72.9, True), "Iquitos": (-3.75, -73.25, False), "Ciudad de Panama": (9.0, -79.5, False)}
+    la, lo, si = zip(*sitios.values())
+    assert en_colombia(la, lo).tolist() == list(si)
+
+
+def test_el_intervalo_cuenta_personas_y_no_grabaciones():
+    bien = np.r_[np.ones(500), np.zeros(500)]
+    muchas, pocas = np.arange(1000), np.repeat(np.arange(10), 100)
+    ancho = lambda quien, peso=None: np.ptp(intervalo(bien, quien, peso))
+    assert ancho(pocas) > 5 * ancho(muchas)
+    a, b = intervalo(bien, muchas, np.r_[np.ones(500), np.full(500, 0.25)])
+    assert a < 0.8 < b and b - a < 0.1
+
+
+def test_ajustar_y_contestar_por_partes(tmp_path):
     s, real = respuestas_falsas()
     g = np.full_like(s, 0.5)
     azar = np.random.default_rng(5)
@@ -64,4 +82,20 @@ def test_ajustar_y_contestar_por_partes():
     assert (entero["con_lugar"] == partes["con_lugar"]).all()
     e = entero.estados("con_lugar")
     assert sum(e.values()) == 160 and e["no es un ave"] <= 0.03 * 160
-    assert Respuestas(c).sumar(s[:100], no).estados("sin_lugar")["no es un ave"] > 90
+    otros = Respuestas(c).sumar(s[:100], no)
+    assert otros.estados("sin_lugar")["no es un ave"] > 90
+    # el examen se puede volver a contar sin volver a contestar, pero no con otros ajustes ni con otra lista
+    ids = [f"IN{i}" for i in range(160)]
+    entero.guardar(tmp_path / "r.npz", ids)
+    otra_vez = Respuestas.abrir(tmp_path / "r.npz", c, ids)
+    assert otra_vez.estados("con_lugar") == e and (otra_vez["con_lugar"] == entero["con_lugar"]).all()
+    for mal in ((c | {"filo": 3}, ids), (c, ids[1:])):
+        with pytest.raises(SystemExit):
+            Respuestas.abrir(tmp_path / "r.npz", *mal)
+    # un ave que la app rechaza es un error, aunque la especie fuera la correcta
+    cuenta = lambda r: informe(r, real, np.full(160, 1 / 160), [str(i % 50) for i in range(160)], np.full(160, 4.7), np.full(160, -74.1), {"ruido": otros})
+    media = c | {"umbral_no_ave": float(np.median(entero["ave"]))}
+    con, sin = cuenta(entero), cuenta(Respuestas(media).sumar(s, si, g))
+    assert con["con_lugar"]["top1"] > 0.9 and 0.4 < sin["con_lugar"]["top1"] < 0.55 and sin["con_lugar"]["sin_rechazar"]["top1"] > 0.9
+    a, b = con["con_lugar"]["ic95"]["simple"]
+    assert a <= con["con_lugar"]["top1"] <= b and con["regiones"]["Colombia"]["n"] == 160

@@ -1,31 +1,41 @@
 """Calibra y mide la respuesta de sonido, con la misma cuenta que usa la app (mundo/decidir.py).
 
-  python mundo/medir_sonido.py                calibra con las personas que no entrenaron
+  python mundo/medir_sonido.py                calibra con las personas que no entrenaron, y las mide
   python mundo/medir_sonido.py --final        el EXAMEN: una sola vez, con todo congelado
 
+Son dos examenes, de personas que no entrenaron ni validaron:
+  parejo      hasta 3 grabaciones por especie: dice cuantas especies reconoce
+  comunes     lo que la gente sube a iNaturalist, casi todo de aves comunes, sin emparejar
 Lo que no es un ave son ranas, insectos y mamiferos de iNaturalist, y ruidos de casa y de calle de ESC-50.
-Con las mismas grabaciones cuenta tambien que haria BirdNET solo, tal como lo publicaron, con el mismo lugar.
-Escribe los bloques "sonido" y "birdnet_solo" de mundo/calibracion.json. El examen deja mundo/resultados/sonido.json.
+Con las mismas grabaciones cuenta tambien que contesta BirdNET sin lo nuestro: su cabeza original con las mismas ventanas, el
+mismo lugar y sus propios ajustes. No es la app de BirdNET: es para saber cuanto aporta lo que entrenamos.
+
+Escribe los bloques "sonido" y "birdnet" de mundo/calibracion.json. El examen guarda primero las respuestas una por una en
+mundo/calculos/examen_sonido_*.npz y despues la cuenta en mundo/resultados/sonido.json: repetir --final solo repite la cuenta.
 """
 import argparse
+from collections import Counter
 from functools import lru_cache
 
 import numpy as np
 
-from calibrar import POR_VEZ, Respuestas, ajustar, ajustar_lugar, guardar, guardar_resultado, informe, leer_calibracion
-from comun import DATOS, leer
+from calibrar import MODOS, POR_VEZ, Respuestas, ajustar, ajustar_lugar, error, guardar, guardar_resultado, informe, leer_calibracion
+from comun import CALCULOS, DATOS, leer
 from decidir import REDES, S, VENTANAS, con_lugar, juntar, oir_ventanas, otra_cosa, otras_cosas, senales
 from decidir import cabeza as la_nuestra
-from entrenar_oido import NUM, VALIDA, cabeza_birdnet, fecha_util, ventanas_de
-from limpieza import para_validar
+from entrenar_oido import ENTRENA, NUM, VALIDA, cabeza_birdnet, del_examen, fecha_util, ventanas_de
+from limpieza import limpiar, otras_cuentas, para_validar
+from listar_sonido import persona
 from lugar import Lugar
-from medidas import cinco_mejores, como_graba_la_gente, linea, medidas
+from medidas import cinco_mejores, como_graba_la_gente, intervalo, linea, medidas
 
-NO_AVES = ("prueba_no_aves", "prueba_ruido")
+NOMBRES = ("parejo", "comunes")                      # en el orden de VALIDA
+# (tabla, carpeta de calculos). Todo se oye con el mismo tope de tramos que las aves; los ruidos duran 5 s
+NO_AVES = [("prueba_no_aves", "prueba_no_aves_12"), ("prueba_ruido", "prueba_ruido")]
 
 
 @lru_cache(maxsize=1)
-def birdnet_solo():
+def solo_birdnet():
     """La cabeza original de BirdNET escrita como la nuestra: sin Perch y sin adaptador."""
     (w, b), perch = cabeza_birdnet(), 1536
     return {"w": np.pad(w, ((0, 0), (0, perch))), "b": b, "baja": np.zeros((1, w.shape[1] + perch), np.float32),
@@ -33,18 +43,21 @@ def birdnet_solo():
 
 
 class Oidas:
-    """Las grabaciones de una tabla que ya se oyeron, con sus vectores."""
+    """Las grabaciones de una tabla que ya se oyeron, con sus vectores. Una grabacion con varias especies anotadas no cuenta."""
 
-    def __init__(self, tabla, carpeta, sirve):
-        f = [x for x in leer(DATOS / f"{tabla}.csv") if sirve(x)]
+    def __init__(self, tabla, carpeta, filas):
+        veces = Counter(x["id"] for x in filas)
+        f = [x for x in filas if veces[x["id"]] == 1]
         v = {m: ventanas_de(carpeta, m, [x["id"] for x in f], VENTANAS) for m in REDES}
         hay = [i for i in range(len(f)) if all(i in v[m] for m in REDES)]
+        self.faltan = [f[i]["id"] for i in set(range(len(f))) - set(hay)]
         self.filas, self.v = [f[i] for i in hay], [{m: v[m][i] for m in REDES} for i in hay]
+        self.real = np.array([NUM.get(x["especie"], -1) for x in self.filas])
 
-    def puntajes(self, i=slice(None), juntas=40, cabeza=None):
+    def puntajes(self, i=slice(None), juntas=40, cabeza=None, filo=None):
         """(puntajes sin lugar (n, especies), senales de "aqui hay un ave"). Van varias grabaciones por cuenta: es mucho
         mas rapido que recorrer la cabeza completa en la memoria por cada una. cabeza: otra distinta de la nuestra."""
-        v, filo = self.v[i], (cabeza or la_nuestra()).get("filo", 1.0)
+        v, filo = self.v[i], filo or la_nuestra().get("filo", 1.0)
         s, otra = np.zeros((len(v), S), np.float32), np.zeros(len(v))
         for k in range(0, len(v), juntas):
             t = {m: np.concatenate([x[m] for x in v[k:k + juntas]]) for m in REDES}
@@ -56,7 +69,7 @@ class Oidas:
 
 def lugares(filas):
     g = np.full((len(filas), S), np.nan, np.float32)
-    la, lo = (np.array([float(x[k] or "nan") for x in filas]) for k in ("lat", "lon"))
+    la, lo = coordenadas(filas)
     ok, red = np.flatnonzero(~np.isnan(la) & ~np.isnan(lo)), Lugar()
     for i in range(0, len(ok), 500):
         k = ok[i:i + 500]
@@ -64,54 +77,104 @@ def lugares(filas):
     return g
 
 
+def coordenadas(filas):
+    return tuple(np.array([float(x[k] or "nan") for x in filas]) for k in ("lat", "lon"))
+
+
+def las_de(tabla, parte):
+    f = [x for x in leer(DATOS / f"{tabla}.csv") if x["parte"] == parte]
+    return f if parte == "examen" else limpiar([x for x in f if para_validar(x["autor"])], del_examen())
+
+
 def calibrar():
     """Con las personas de ajuste que no entrenaron: las especies pesan igual y ademas cuenta como graba la gente."""
-    aves = [Oidas(t, c, lambda x: x["parte"] == p and para_validar(x["autor"])) for t, p, c in VALIDA]
-    ruido = [Oidas(t, t, lambda x: x["parte"] == "ajuste") for t in NO_AVES]
+    aves = [Oidas(t, c, las_de(t, p)) for t, p, c in VALIDA]
+    ruido = [Oidas(t, c, [x for x in leer(DATOS / f"{t}.csv") if x["parte"] == "ajuste"]) for t, c in NO_AVES]
     s, si = zip(*[a.puntajes() for a in aves])
     no = [r.puntajes()[1] for r in ruido]
-    filas = [x for a in aves for x in a.filas]
-    real = np.array([NUM[x["especie"]] for x in filas])
-    n = len(aves[0].filas)
-    peso = np.r_[1 / np.bincount(real[:n])[real[:n]], np.ones(len(filas) - n)]
-    peso = np.r_[peso[:n] / peso[:n].sum(), peso[n:] / max(len(filas) - n, 1)]
+    real, n = np.concatenate([a.real for a in aves]), len(aves[0].filas)
+    peso = np.r_[1 / np.bincount(real[:n])[real[:n]], np.ones(len(real) - n)]
+    peso = np.r_[peso[:n] / peso[:n].sum(), peso[n:] / max(len(real) - n, 1)]
     todo = lambda q: {k: np.concatenate([x[k] for x in q]) for k in q[0]}
     print(f"calibra con {[len(a.filas) for a in aves]} grabaciones de aves y {[len(r.filas) for r in ruido]} de otras cosas")
-    s, g = np.concatenate(s), lugares(filas)
+    s, g = np.concatenate(s), lugares([x for a in aves for x in a.filas])
     c = {"ventanas": VENTANAS, "filo": la_nuestra().get("filo", 1.0)} | ajustar(s, g, real, peso, todo(si), todo(no))
     guardar("sonido", c)
     print(c)
-    s = np.concatenate([a.puntajes(cabeza=birdnet_solo())[0] for a in aves])
-    guardar("birdnet_solo", ajustar_lugar(s, g, real, peso))
+    mejor = None
+    for filo in (0.5, 1.0, 2.0):
+        s = np.concatenate([a.puntajes(cabeza=solo_birdnet(), filo=filo)[0] for a in aves])
+        c = {"filo": filo} | ajustar_lugar(s, g, real, peso)
+        e = min(error(con_lugar(s, g, c) / t, real, peso) for t in (0.7, 0.85, 1.0, 1.2))
+        mejor = min(mejor or (e, filo, c), (e, filo, c), key=lambda t: t[0])
+    guardar("birdnet", mejor[2])
+
+
+def revisar(examen):
+    """El examen no empieza si algo de lo que entreno es de una persona o de un pajaro que esta en el."""
+    with np.load(CALCULOS / "oido.npz") as z:
+        ids = set(z["entreno"].astype(str).tolist())
+    filas = list({x["id"]: x for t, _, _ in ENTRENA for x in leer(DATOS / f"{t}.csv") if x["id"] in ids}.values())
+    malas = len(ids) - len([x for x in limpiar(filas, examen) if persona(x["autor"]) not in otras_cuentas()])
+    if malas:
+        raise SystemExit(f"{malas} grabaciones con que se entreno se parecen a algo del examen: hay que entrenar otra vez")
+
+
+def contestar(oidas, c, c_solo):
+    """Las respuestas de una tabla: las nuestras y las de BirdNET sin lo nuestro."""
+    r = Respuestas(c)
+    for i in range(0, len(oidas.filas), POR_VEZ):
+        j = slice(i, i + POR_VEZ)
+        g = lugares(oidas.filas[j])
+        r.sumar(*oidas.puntajes(j), g)
+        s = oidas.puntajes(j, cabeza=solo_birdnet(), filo=c_solo["filo"])[0]
+        for modo in MODOS:
+            r.partes[-1]["birdnet_" + modo] = cinco_mejores(con_lugar(s, g if modo == "con_lugar" else None, c_solo))
+    return r
+
+
+def contar(r, oidas, otros):
+    f, gente = oidas.filas, como_graba_la_gente(oidas.filas)
+    quien, real = [persona(x["autor"]) for x in f], oidas.real
+    sale = informe(r, real, gente, quien, *coordenadas(f), otros)
+    igual = 1 / np.bincount(real)[real]
+    for modo in MODOS:
+        otro = r["birdnet_" + modo]
+        m = sale["birdnet_" + modo] = medidas(otro, real, gente)
+        mas = (r[modo][:, 0] == real) * 1.0 - (otro[:, 0] == real)
+        m["le_ganamos_ic95"] = {k: intervalo(mas, quien, w) for k, w in (("por_especie", igual), ("gente", gente), ("simple", None))}
+        print(linea(f"BirdNET sin lo nuestro, {modo.replace('_', ' ')}", m))
+        print("    le ganamos (sin contar rechazos) entre " + "; ".join(f"{k.replace('_', ' ')} {a:+.1%} y {b:+.1%}" for k, (a, b) in m["le_ganamos_ic95"].items()))
+    return sale
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--final", action="store_true")
     args = ap.parse_args()
-    if not args.final:
-        calibrar()
-    c, parte = leer_calibracion("sonido"), "examen" if args.final else "ajuste"
-    aves = Oidas("prueba_sonido", "prueba_sonido_12", lambda x: x["parte"] == parte and (args.final or para_validar(x["autor"])))
-    r, otros, solo, c_solo = Respuestas(c), {}, {"sin_lugar": [], "con_lugar": []}, leer_calibracion("birdnet_solo")
-    for i in range(0, len(aves.filas), POR_VEZ):
-        j = slice(i, i + POR_VEZ)
-        g = lugares(aves.filas[j])
-        r.sumar(*aves.puntajes(j), g)
-        s = aves.puntajes(j, cabeza=birdnet_solo())[0]
-        for modo in solo:
-            solo[modo].append(cinco_mejores(con_lugar(s, g if modo == "con_lugar" else None, c_solo)))
-    for t in NO_AVES:
-        otros[t] = Respuestas(c).sumar(*Oidas(t, t, lambda x: x["parte"] == parte).puntajes())
-    f = aves.filas
-    la, lo = (np.array([float(x[k] or "nan") for x in f]) for k in ("lat", "lon"))
-    real, gente = np.array([NUM[x["especie"]] for x in f]), como_graba_la_gente(f)
-    sale = informe(r, real, gente, [x["autor"] for x in f], la, lo, otros)
-    sale["birdnet_solo"] = {modo: medidas(np.concatenate(q), real, gente) for modo, q in solo.items()}
-    for modo, m in sale["birdnet_solo"].items():
-        print(linea(f"BirdNET solo, {modo.replace('_', ' ')}", m))
     if args.final:
-        guardar_resultado("sonido", sale)
+        revisar([x for x in del_examen() if x["parte"] == "examen"])
+    else:
+        calibrar()
+    c, c_solo, todo, otros = leer_calibracion("sonido"), leer_calibracion("birdnet"), {}, {}
+    for t, carpeta in NO_AVES:
+        o = Oidas(t, carpeta, [x for x in leer(DATOS / f"{t}.csv") if x["parte"] == ("examen" if args.final else "ajuste")])
+        otros[t] = Respuestas(c).sumar(*o.puntajes())
+    for nombre, (t, parte, carpeta) in zip(NOMBRES, VALIDA):
+        o = Oidas(t, f"{t}_12", las_de(t, "examen")) if args.final else Oidas(t, carpeta, las_de(t, parte))
+        print(f"\n{nombre}: {len(o.filas)} grabaciones; {len(o.faltan)} no se pudieron abrir o no se han oido")
+        ruta = CALCULOS / f"examen_sonido_{nombre}.npz"
+        if args.final and len(o.faltan) > 0.01 * len(o.filas):
+            raise SystemExit(f"Falta oir parte del examen: {o.faltan[:10]}")
+        if args.final and ruta.exists():
+            r = Respuestas.abrir(ruta, c, [x["id"] for x in o.filas])
+        else:
+            r = contestar(o, c, c_solo)
+            if args.final:
+                r.guardar(ruta, [x["id"] for x in o.filas])
+        todo[nombre] = contar(r, o, otros if nombre == "parejo" else {}) | {"sin_abrir": len(o.faltan)}
+    if args.final:
+        guardar_resultado("sonido", todo)
 
 
 if __name__ == "__main__":

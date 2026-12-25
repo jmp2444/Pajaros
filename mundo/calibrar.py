@@ -112,6 +112,19 @@ class Respuestas:
     def __getitem__(self, k):
         return np.concatenate([p[k] for p in self.partes])
 
+    def guardar(self, ruta, ids):
+        """Las respuestas una por una, con los ajustes con que se dieron: asi la cuenta se puede repetir sin volver a contestar."""
+        np.savez(ruta, id=np.array(ids), ajustes=json.dumps(self.c), **{k: self[k] for k in self.partes[0]})
+
+    @classmethod
+    def abrir(cls, ruta, c, ids):
+        with np.load(ruta) as z:
+            if json.loads(str(z["ajustes"])) != c or z["id"].tolist() != list(ids):
+                raise SystemExit(f"El examen ya se contesto con otros ajustes o con otra lista: {ruta}")
+            r = cls(c)
+            r.partes = [{k: z[k] for k in z if k not in ("id", "ajustes")}]
+            return r
+
     def estados(self, modo):
         """Lo que diria la app: cuantas veces cada cosa."""
         c, p = self.c[modo], self[modo + "_seguro"]
@@ -128,37 +141,48 @@ def descalibrado(seguro, bien, peso):
 
 
 def informe(r, real, gente, personas, la, lo, otros):
-    """Cuenta e imprime. r: Respuestas de las aves; otros: {nombre: Respuestas} de lo que no es un ave."""
+    """Cuenta e imprime. r: Respuestas de las aves; otros: {nombre: Respuestas} de lo que no es un ave.
+    Un ave que la app rechaza ("no es un ave") cuenta como error, aunque la especie fuera la correcta."""
     igual = 1 / np.bincount(real)[real]
-    igual /= igual.sum()
+    igual, pesos = igual / igual.sum(), {"por_especie": igual / igual.sum(), "gente": gente, "simple": np.full(len(real), 1 / len(real))}
+    es = r["ave"] >= r.c["umbral_no_ave"]
     sale = {"muestras": len(real), "especies": len(set(real.tolist())), "personas": len(set(personas))}
     print(f"{sale['muestras']} muestras de {sale['especies']} especies y {sale['personas']} personas")
     for modo in MODOS:
-        cinco, seguro = r[modo], r[modo + "_seguro"]
-        bien, pasa = cinco[:, 0] == real, seguro >= r.c[modo]["umbral_ave"]
-        a, b = intervalo(bien, personas)
-        m = medidas(cinco, real, gente) | {"top1_ic95": [a, b], "descalibrado": descalibrado(seguro, bien, igual + gente), "estados": r.estados(modo)}
+        cinco, seguro = np.where(es[:, None], r[modo], -1), r[modo + "_seguro"]
+        bien, pasa = cinco[:, 0] == real, es & (seguro >= r.c[modo]["umbral_ave"])
+        m = medidas(cinco, real, gente) | {"descalibrado": descalibrado(seguro[es], bien[es], (igual + gente)[es]), "estados": r.estados(modo),
+                                           "sin_rechazar": medidas(r[modo], real, gente)}
+        m["ic95"] = {k: intervalo(bien, personas, w) for k, w in pesos.items()}
         for k, w in (("gente", gente), ("especie", igual)):
             m[f"dice_ave_{k}"] = np.average(pasa, weights=w)
             m[f"acierta_si_dice_ave_{k}"] = np.average(bien[pasa], weights=w[pasa])
         print(linea(modo.replace("_", " "), m))
-        print(f"    acierto simple {m['top1']:.1%} ({a:.1%} a {b:.1%}); lo que dice contra lo que acierta: {m['descalibrado']:.3f} de diferencia\n"
+        print("    entre " + "; ".join(f"{k.replace('_', ' ')} {a:.1%} y {b:.1%}" for k, (a, b) in m["ic95"].items())
+              + f"\n    acierto simple {m['top1']:.1%}; lo que dice contra lo que acierta: {m['descalibrado']:.3f} de diferencia\n"
               f"    dice \"ave\" en {m['dice_ave_gente']:.0%} de lo que hace la gente y acierta {m['acierta_si_dice_ave_gente']:.1%}; "
               f"por especie, en {m['dice_ave_especie']:.0%} y acierta {m['acierta_si_dice_ave_especie']:.1%}")
         sale[modo] = m
-    cinco = r["con_lugar"]
     sale["por_especie"], sale["regiones"] = por_especie(cinco, real), {}
     for k, f in REGIONES.items():
         t = f(la, lo)
         if t.sum() >= 30:
-            sale["regiones"][k] = medidas(cinco[t], real[t], gente[t])
-            print("    " + linea(f"{k} (n {t.sum()})", sale["regiones"][k]))
-    sale["no_ave"] = {"aves_rechazadas": float((r["ave"] < r.c["umbral_no_ave"]).mean())}
+            sale["regiones"][k] = region(cinco[t], real[t], np.array(personas)[t])
+            print("    {}: por especie {por_especie:.1%}, acierto simple {top1:.1%} (entre {ic95[0]:.1%} y {ic95[1]:.1%}); {n} de {especies} especies "
+                  "y {personas} personas".format(k, **sale["regiones"][k]))
+    sale["no_ave"] = {"aves_rechazadas": float((~es).mean())}
     print(f"  aves que rechaza por error: {sale['no_ave']['aves_rechazadas']:.1%}")
     for k, q in otros.items():
         sale["no_ave"][k] = q.estados("sin_lugar")
         print(f"  {k}: {sale['no_ave'][k]}")
     return sale
+
+
+def region(cinco, real, personas):
+    """Por region no se pesa como graba la gente: esos pesos son del mundo entero."""
+    m = medidas(cinco, real)
+    return {k: m[k] for k in ("n", "especies", "top1", "top5", "por_especie")} | {
+        "personas": len(set(personas.tolist())), "ic95": intervalo(cinco[:, 0] == real, personas)}
 
 
 def guardar_resultado(nombre, sale):
