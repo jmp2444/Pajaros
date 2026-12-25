@@ -55,8 +55,18 @@ def validan():
     return {persona(x["autor"]) for lista, parte, _ in VALIDA for x in leer(DATOS / f"{lista}.csv") if x["parte"] == parte and para_validar(x["autor"])}
 
 
+def del_examen():
+    """Las grabaciones de los examenes, tambien las que faltan por bajar."""
+    return [x for t in ("prueba_sonido", "comunes_sonido") for x in leer(DATOS / f"{t}.csv") if x["parte"].startswith("examen")]
+
+
+@lru_cache(maxsize=1)
+def no_entrenan():
+    return validan() | {persona(x["autor"]) for x in del_examen()}
+
+
 def para_entrenar(x):
-    return persona(x["autor"]) not in validan()
+    return persona(x["autor"]) not in no_entrenan()
 
 
 def ventanas_de(carpeta, modelo, ids, tope):
@@ -130,7 +140,7 @@ class Datos:
 
     def __init__(self, listas, filtro, tope):
         self.filas, self.lista, partes, ya = [], [], {m: [] for m in REDES}, set()
-        examen = [x for x in leer(DATOS / "prueba_sonido.csv") if x["parte"] == "examen"]
+        examen = del_examen()
         for k, (lista, parte, carpeta) in enumerate(listas):
             f = [x for x in leer(DATOS / f"{lista}.csv") if x["parte"] == parte and filtro(x) and x["especie"] in NUM and x["id"] not in ya]
             f = limpiar(f, examen)                     # ni el mismo pajaro el mismo dia en el mismo sitio

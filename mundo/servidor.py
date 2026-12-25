@@ -60,6 +60,15 @@ def cuadro(caja):
     return (x, y, l) if 0 <= x < 1 and 0 <= y < 1 and 0.02 <= l <= 1 else None
 
 
+@app.middleware("http")
+async def aislada(pedido, seguir):
+    """Con estas dos cabeceras el navegador deja usar varios nucleos: cada tramo tarda cerca de la tercera parte."""
+    r = await seguir(pedido)
+    r.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+    r.headers["Cross-Origin-Embedder-Policy"] = "credentialless"
+    return r
+
+
 async def atender(cual, archivo, lat, lon, fecha, caja=""):
     cosa = await archivo.read(TOPE_BYTES + 1)
     if not cosa or len(cosa) > TOPE_BYTES:

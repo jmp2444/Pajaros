@@ -3,8 +3,9 @@ import pytest
 
 from fotos import leer_lista
 from comun import DATOS, leer
-from limpieza import choca, limpiar
-from listar_sonido import parte_de, persona
+from entrenar_oido import ENTRENA, VALIDA, para_entrenar
+from limpieza import choca, limpiar, para_validar
+from listar_sonido import persona
 
 EXAMEN = [{"especie": "Turdus fuscater", "fecha": "2026-05-01", "lat": "4.71", "lon": "-74.07"},
           {"especie": "Colibri coruscans", "fecha": "2026-06-02", "lat": "", "lon": ""}]
@@ -25,16 +26,18 @@ def test_choca():
     assert len(limpiar([c for c, _ in casos], EXAMEN)) == 3
 
 
-def test_sonido_sin_personas_ni_grabaciones_repetidas():
-    prueba, escuela = leer(DATOS / "prueba_sonido.csv"), leer(DATOS / "escuela_sonido.csv")
-    examen = [x for x in prueba if x["parte"] == "examen"]
-    resto = [x for x in prueba if x["parte"] == "ajuste"] + escuela
-    assert not {x["id"] for x in examen} & {x["id"] for x in resto}
-    assert not {persona(x["autor"]) for x in examen} & {persona(x["autor"]) for x in resto}
-    assert all(parte_de(x["autor"]) == "examen" for x in examen)
-    assert all(x["fecha"] >= "2026-04-01" for x in prueba)
-    assert not any("ND" in x["licencia"].upper().replace("-", " ").split() for x in escuela)
-    assert not any(choca(limpiar(resto, examen), examen))
+def test_nadie_del_examen_de_sonido_entrena_ni_valida():
+    quien = lambda filas: {persona(x["autor"]) for x in filas}
+    leidas = {t: leer(DATOS / f"{t}.csv") for t in ("prueba_sonido", "comunes_sonido", "nuevas_sonido", "escuela_sonido")}
+    examen = [x for t in ("prueba_sonido", "comunes_sonido") for x in leidas[t] if x["parte"] == "examen"]
+    entrenan = [x for t, p, _ in ENTRENA for x in leidas[t] if x["parte"] == p and para_entrenar(x)]
+    valida = [x for t, p, _ in VALIDA for x in leidas[t] if x["parte"] == p and para_validar(x["autor"])]
+    assert len(examen) > 6000 and len(entrenan) > 20000 and len(valida) > 3000
+    assert not quien(examen) & quien(entrenan) and not quien(examen) & quien(valida) and not quien(valida) & quien(entrenan)
+    assert not {x["id"] for x in examen} & {x["id"] for x in entrenan + valida}
+    assert all(x["fecha"] >= "2026-04-01" for x in examen + valida)
+    assert not any("ND" in x["licencia"].upper().replace("-", " ").split() for x in entrenan)
+    assert not any(choca(limpiar(entrenan, examen), examen))
 
 
 @pytest.mark.parametrize("campo", ["foto", "persona"])
