@@ -1,11 +1,13 @@
 """Calibrar, contestar y contar."""
-import numpy as np
+import json
 
+import numpy as np
 import pytest
 
-from calibrar import Respuestas, ajustar, descalibrado, informe, las_que_compiten, temperatura, umbrales
-from decidir import S
-from medidas import cinco_mejores, en_colombia, intervalo, medidas, por_especie
+import calibrar
+from calibrar import Respuestas, ajustar, descalibrado, informe, las_que_compiten, leer_calibracion, temperatura, umbrales
+from decidir import S, huella
+from medidas import cinco_mejores, continente, en_colombia, intervalo, medidas, por_especie
 
 
 def respuestas_falsas(n=160, exceso=1.0, semilla=0):
@@ -36,8 +38,28 @@ def test_el_corte_de_ave_deja_nueve_aciertos_de_cada_diez():
     seguro = np.linspace(0, 1, 2000)
     bien = np.random.default_rng(0).random(2000) < seguro
     c = umbrales(seguro, bien, np.ones(2000))
-    assert 0.75 < c["umbral_ave"] < 0.85 and 0.3 < c["umbral_quiza"] < 0.5
+    assert 0.75 < c["umbral_ave"] < 0.85 and 0.15 < c["umbral_quiza"] < 0.35
     assert descalibrado(seguro, bien, np.ones(2000)) < 0.05
+
+
+def test_el_corte_de_ave_no_se_cae_cuando_casi_todo_se_acierta():
+    azar = np.random.default_rng(0)
+    seguro = np.r_[azar.uniform(0.9, 1, 1900), azar.uniform(0.05, 0.4, 100)]
+    bien = np.r_[azar.random(1900) < 0.95, azar.random(100) < 0.2]
+    c = umbrales(seguro, bien, np.ones(2000))
+    assert bien.mean() > 0.9 and c["umbral_ave"] == 0.5 and c["umbral_quiza"] <= c["umbral_ave"]
+
+
+def test_la_calibracion_es_de_la_cabeza_que_se_va_a_usar(tmp_path, monkeypatch):
+    una, otra = tmp_path / "una.npz", tmp_path / "otra.npz"
+    una.write_bytes(b"pesos")
+    otra.write_bytes(b"otros pesos")
+    assert huella(una) != huella(otra) and huella(una, otra) == f"{huella(una)}-{huella(otra)}"
+    monkeypatch.setattr(calibrar, "RUTA", tmp_path / "calibracion.json")
+    calibrar.RUTA.write_text(json.dumps({"sonido": {"cabeza": huella(una), "filo": 1}}))
+    assert leer_calibracion("sonido", huella(una))["filo"] == 1 == leer_calibracion("sonido")["filo"]
+    with pytest.raises(SystemExit):
+        leer_calibracion("sonido", huella(otra))
 
 
 def test_cinco_mejores_y_medidas():
@@ -57,6 +79,17 @@ def test_el_borde_de_colombia():
               "Riohacha": (11.5, -72.9, True), "Iquitos": (-3.75, -73.25, False), "Ciudad de Panama": (9.0, -79.5, False)}
     la, lo, si = zip(*sitios.values())
     assert en_colombia(la, lo).tolist() == list(si)
+
+
+def test_cada_punto_cae_en_su_continente():
+    sitios = {"Suramerica": [(4.7, -74.1), (10.5, -66.9), (-0.7, -90.3), (-54.8, -68.3), (-3.9, -32.4), (8.0, -77.1), (12.2, -69.0), (6.2, -77.4)],
+              "Norteamerica": [(9.9, -84.1), (9.0, -79.5), (12.1, -86.3), (19.4, -99.1), (18.5, -66.1), (64.1, -51.7), (61.2, -149.9), (8.6, -80.1)],
+              "Europa": [(40.4, -3.7), (36.0, -5.6), (64.1, -21.9), (38.7, -27.2), (35.3, 25.1), (59.9, 30.3), (56.8, 53.2), (37.5, 15.1), (41.9, 12.5)],
+              "Africa": [(35.7, -5.9), (36.8, 10.2), (30.0, 31.2), (15.0, -23.5), (-1.3, 36.8), (-33.9, 18.4), (-18.9, 47.5), (-20.9, 55.5), (9.0, 38.7), (11.6, 43.1), (32.9, 13.2)],
+              "Asia": [(41.0, 29.1), (31.8, 35.2), (24.7, 46.7), (15.4, 44.2), (17.0, 54.1), (28.6, 77.2), (6.9, 79.9), (-6.2, 106.8), (35.7, 139.7), (53.0, 158.6), (43.2, 76.9), (0.8, 127.4), (14.6, 121.0)],
+              "Oceania": [(-33.9, 151.2), (-41.3, 174.8), (-9.4, 147.2), (-9.4, 160.0), (13.5, 144.8), (-17.8, 178.0), (21.3, -157.9), (-17.5, -149.6), (-12.5, 130.8), (-0.9, 134.1)]}
+    for k, puntos in sitios.items():
+        assert dict(zip(puntos, continente(*zip(*puntos)))) == dict.fromkeys(puntos, k)
 
 
 def test_el_intervalo_cuenta_personas_y_no_grabaciones():
@@ -97,5 +130,9 @@ def test_ajustar_y_contestar_por_partes(tmp_path):
     media = c | {"umbral_no_ave": float(np.median(entero["ave"]))}
     con, sin = cuenta(entero), cuenta(Respuestas(media).sumar(s, si, g))
     assert con["con_lugar"]["top1"] > 0.9 and 0.4 < sin["con_lugar"]["top1"] < 0.55 and sin["con_lugar"]["sin_rechazar"]["top1"] > 0.9
+    # y lo mismo si contesta "no la conozco"
+    timida = c | {"con_lugar": c["con_lugar"] | {"umbral_ave": 0.9999, "umbral_quiza": float(np.median(entero["con_lugar_seguro"]))}}
+    poco = cuenta(Respuestas(timida).sumar(s, si, g))["con_lugar"]
+    assert 0.4 < poco["top1"] < 0.55 and poco["sin_rechazar"]["top1"] > 0.9
     a, b = con["con_lugar"]["ic95"]["simple"]
     assert a <= con["con_lugar"]["top1"] <= b and con["regiones"]["Colombia"]["n"] == 160

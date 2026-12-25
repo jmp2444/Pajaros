@@ -10,7 +10,7 @@ import numpy as np
 
 from comun import RAIZ
 from decidir import RUTA, con_lugar, es_ave, log_softmax, seguridad
-from medidas import REGIONES, cinco_mejores, intervalo, linea, medidas, por_especie
+from medidas import REGIONES, cinco_mejores, continente, en_colombia, intervalo, linea, medidas, por_especie
 
 RESULTADOS = RAIZ / "mundo" / "resultados"
 MODOS = ("sin_lugar", "con_lugar")
@@ -50,18 +50,20 @@ def ajustar_lugar(s, g, real, peso):
 
 
 def umbrales(seguro, bien, peso):
-    """"ave": el corte mas bajo que deja 90 % de aciertos. "quiza": desde donde acierta al menos 4 de cada 10."""
+    """"ave": el corte mas bajo que deja 90 % de aciertos, pero nunca menos de 0,5. Si casi todo se acierta, el corte se iria a cero y
+    diria "ave" hasta donde ni el modelo lo cree. "quiza": desde donde acierta al menos 1 de cada 4. Entre 11.131 especies eso ya
+    dice mucho, y la app avisa que no esta segura."""
     k = np.argsort(-seguro)
     acum = np.cumsum((bien * peso)[k]) / np.cumsum(peso[k])
     sirve = np.flatnonzero(acum >= 0.90)
-    ave = float(seguro[k][sirve[-1]]) if len(sirve) else 0.9
+    ave = max(float(seguro[k][sirve[-1]]), 0.5) if len(sirve) else 0.9
     quiza, tramos = 0.15, np.linspace(0.02, ave, 20)
     for a, b in zip(tramos[:-1], tramos[1:]):
         t = (seguro >= a) & (seguro < b)
-        if t.sum() > 25 and np.average(bien[t], weights=peso[t]) >= 0.4:
+        if t.sum() > 25 and np.average(bien[t], weights=peso[t]) >= 0.25:
             quiza = float(a)
             break
-    return {"umbral_ave": round(ave, 3), "umbral_quiza": round(quiza, 3)}
+    return {"umbral_ave": round(ave, 3), "umbral_quiza": round(min(quiza, ave), 3)}
 
 
 def ajustar_es_ave(si, no, perder=0.02):
@@ -90,8 +92,12 @@ def guardar(bloque, c):
     RUTA.write_text(json.dumps(todo | {bloque: c}, indent=1, ensure_ascii=False), encoding="utf-8")
 
 
-def leer_calibracion(bloque):
-    return json.loads(RUTA.read_text(encoding="utf-8"))[bloque]
+def leer_calibracion(bloque, cabeza=None):
+    """cabeza: la huella de lo que se va a usar. Tiene que ser lo mismo que se calibro."""
+    c = json.loads(RUTA.read_text(encoding="utf-8"))[bloque]
+    if cabeza and c.get("cabeza") != cabeza:
+        raise SystemExit(f"La calibracion de {bloque} es de otra cabeza ({c.get('cabeza')}, y la de ahora es {cabeza}): hay que calibrar otra vez")
+    return c
 
 
 class Respuestas:
@@ -125,6 +131,11 @@ class Respuestas:
             r.partes = [{k: z[k] for k in z if k not in ("id", "ajustes")}]
             return r
 
+    def contestadas(self, modo):
+        """Las cinco mejores, y -1 donde la app no se compromete: "no es un ave" o "no la conozco"."""
+        dice = (self["ave"] >= self.c["umbral_no_ave"]) & (self[modo + "_seguro"] >= self.c[modo]["umbral_quiza"])
+        return np.where(dice[:, None], self[modo], -1)
+
     def estados(self, modo):
         """Lo que diria la app: cuantas veces cada cosa."""
         c, p = self.c[modo], self[modo + "_seguro"]
@@ -142,17 +153,18 @@ def descalibrado(seguro, bien, peso):
 
 def informe(r, real, gente, personas, la, lo, otros):
     """Cuenta e imprime. r: Respuestas de las aves; otros: {nombre: Respuestas} de lo que no es un ave.
-    Un ave que la app rechaza ("no es un ave") cuenta como error, aunque la especie fuera la correcta."""
+    Un ave que la app rechaza ("no es un ave" o "no la conozco") cuenta como error, aunque la especie fuera la correcta."""
     igual = 1 / np.bincount(real)[real]
     igual, pesos = igual / igual.sum(), {"por_especie": igual / igual.sum(), "gente": gente, "simple": np.full(len(real), 1 / len(real))}
     es = r["ave"] >= r.c["umbral_no_ave"]
     sale = {"muestras": len(real), "especies": len(set(real.tolist())), "personas": len(set(personas))}
     print(f"{sale['muestras']} muestras de {sale['especies']} especies y {sale['personas']} personas")
     for modo in MODOS:
-        cinco, seguro = np.where(es[:, None], r[modo], -1), r[modo + "_seguro"]
+        seguro = r[modo + "_seguro"]
+        cinco = r.contestadas(modo)
         bien, pasa = cinco[:, 0] == real, es & (seguro >= r.c[modo]["umbral_ave"])
-        m = medidas(cinco, real, gente) | {"descalibrado": descalibrado(seguro[es], bien[es], (igual + gente)[es]), "estados": r.estados(modo),
-                                           "sin_rechazar": medidas(r[modo], real, gente)}
+        m = medidas(cinco, real, gente) | {"descalibrado": descalibrado(seguro[es], (r[modo][:, 0] == real)[es], (igual + gente)[es]),
+                                           "estados": r.estados(modo), "sin_rechazar": medidas(r[modo], real, gente)}
         m["ic95"] = {k: intervalo(bien, personas, w) for k, w in pesos.items()}
         for k, w in (("gente", gente), ("especie", igual)):
             m[f"dice_ave_{k}"] = np.average(pasa, weights=w)
@@ -164,8 +176,9 @@ def informe(r, real, gente, personas, la, lo, otros):
               f"por especie, en {m['dice_ave_especie']:.0%} y acierta {m['acierta_si_dice_ave_especie']:.1%}")
         sale[modo] = m
     sale["por_especie"], sale["regiones"] = por_especie(cinco, real), {}
-    for k, f in REGIONES.items():
-        t = f(la, lo)
+    cual = continente(la, lo)
+    for k in ("Colombia", *REGIONES):
+        t = en_colombia(la, lo) if k == "Colombia" else cual == k
         if t.sum() >= 30:
             sale["regiones"][k] = region(cinco[t], real[t], np.array(personas)[t])
             print("    {}: por especie {por_especie:.1%}, acierto simple {top1:.1%} (entre {ic95[0]:.1%} y {ic95[1]:.1%}); {n} de {especies} especies "

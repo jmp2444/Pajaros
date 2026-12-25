@@ -366,6 +366,15 @@ def calibracion():
     ruta = RAIZ / "mundo" / "calibracion.json"
     medida = json.loads(ruta.read_text(encoding="utf-8")) if ruta.exists() else {}
     faltan = [k for k in CALIBRACION if k not in medida]
+    for bloque, cual in (("sonido", "oido"), ("foto", "ojo")):
+        if bloque in medida and (PUB / f"{cual}.json").exists():
+            va, medido = json.loads((PUB / f"{cual}.json").read_text(encoding="utf-8")).get("cabeza"), medida[bloque].get("cabeza")
+            assert va == medido, f"{cual}.json lleva la cabeza {va} y la calibracion es de {medido}: falta armar el modelo de la pagina o calibrar"
+    # para que la pagina cuente que tan seguido acierta: el examen, con cada especie pesando igual y con el lugar puesto
+    examen = {k: RAIZ / "mundo" / "resultados" / f"{k}.json" for k in ("sonido", "foto")}
+    if all(p.exists() for p in examen.values()):
+        r = {k: json.loads(p.read_text(encoding="utf-8")) for k, p in examen.items()}
+        medida["examen"] = {k: round(x.get("parejo", x)["con_lugar"]["por_especie"], 3) for k, x in r.items()}
     guardar("calibracion.json", CALIBRACION | medida | ({"provisional": faltan} if faltan else {}))
     print(f"OJO: calibracion.json queda con valores de arranque, sin medir, en: {', '.join(faltan)}" if faltan
           else "calibracion.json: la de mundo/calibracion.json")

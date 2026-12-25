@@ -8,7 +8,9 @@ Las fotos de ajuste y de examen son de personas distintas y se tomaron desde mar
 cuentan ademas aparte: la red mediana se publico el 31 de julio y no las pudo ver. Las que no son aves salen de COCO y de
 otros grupos de iNaturalist. Un segundo examen, "raras", tiene las especies que al primero no le tocaron: ahi quien aporta la
 foto puede haber entrenado con otras especies, pero con ninguna foto de esa.
-Escribe el bloque "foto" o "foto_grande" de mundo/calibracion.json. El examen guarda primero las respuestas en
+Con --grande cuenta tambien que contesta BioCLIP 2.5 sin lo nuestro: la especie cuyo nombre se parece mas a la foto, mirando la
+foto entera y nuestro recorte. Es para saber cuanto aporta lo que entrenamos.
+Escribe el bloque "foto" o "foto_grande" (y "bioclip") de mundo/calibracion.json. El examen guarda primero las respuestas en
 mundo/calculos/examen_foto*.npz y despues la cuenta en mundo/resultados/: repetir --final solo repite la cuenta.
 """
 import argparse
@@ -16,17 +18,28 @@ from collections import defaultdict
 
 import numpy as np
 
-from calibrar import MODOS, POR_VEZ, Respuestas, ajustar, error, guardar, guardar_resultado, informe, leer_calibracion
+from calibrar import MODOS, POR_VEZ, Respuestas, ajustar, ajustar_lugar, error, guardar, guardar_resultado, informe, leer_calibracion
 from comun import CALCULOS, DATOS, aves
-from decidir import CABEZAS_FOTO, con_el_grande, con_lugar, puntaje_foto, senales_foto
-from entrenar_ojo import LISTAS
+from decidir import CABEZAS_FOTO, RECORTE, con_el_grande, con_lugar, huella, puntaje_foto, senales_foto
+from entrenar_ojo import LISTAS, nombres
 from fotos import leer_lista
 from limpieza import fotos_limpias
 from lugar import Lugar
-from medidas import como_fotografia_la_gente, linea, medidas
-from ojo import NOMBRE
+from medidas import cinco_mejores, como_fotografia_la_gente, intervalo, linea, medidas
+from ojo import NOMBRE, normalizar
 
 CALIBRAN = 5000              # fotos de ajuste para calibrar: alcanzan, y sus puntajes caben en la memoria
+
+
+def una_por_observacion(filas):
+    """La primera foto de cada ave que alguien vio: dos del mismo rato son casi la misma prueba."""
+    ya, sale = set(), []
+    for x in filas:
+        cual = tuple(x[k] for k in ("especie", "persona", "fecha", "lat", "lon"))
+        if cual not in ya:
+            ya.add(cual)
+            sale.append(x)
+    return sale
 
 
 class Vistas:
@@ -36,6 +49,8 @@ class Vistas:
         f = leer_lista(DATOS / f"{lista}.csv.gz", parte)
         if lista == "fotos_mundo" and parte != "examen":
             f = fotos_limpias(f, parte)
+        if parte == "examen" and lista != "fotos_no_aves":
+            f = una_por_observacion(f)
         v = {}
         for red in redes:
             ids, partes = [], ([], [])
@@ -59,6 +74,11 @@ class Vistas:
 
     def grande(self, j):
         return puntaje_foto(*(q[j] for q in self.v["grande"]), "grande")
+
+    def solo_nombres(self, j):
+        """BioCLIP sin lo nuestro: que tanto se parece la foto al nombre de cada especie, en la escala con que el aprendio (100)."""
+        t = nombres().numpy()
+        return 100 * sum(peso * (normalizar(q[j], "grande") @ t.T) for peso, q in zip((1 - RECORTE, RECORTE), self.v["grande"]))
 
 
 def lugares(filas):
@@ -99,8 +119,9 @@ def revisar(red):
         raise SystemExit(f"{malas} fotos con que se entreno se parecen a algo del examen: hay que entrenar otra vez")
 
 
-def contar(v, c, otros, ruta=None):
-    """Contesta las fotos de v y cuenta. ruta: donde quedan las respuestas, si es un examen; si ya existe, no contesta otra vez."""
+def contar(v, c, otros, ruta=None, c_solo=None):
+    """Contesta las fotos de v y cuenta. ruta: donde quedan las respuestas, si es un examen; si ya existe, no contesta otra vez.
+    c_solo: los ajustes de BioCLIP sin lo nuestro, si esta el ojo grande."""
     filas, numero = v.filas, {x["nombre_cientifico"]: i for i, x in enumerate(aves())}
     print(f"\n{len(filas)} fotos; {v.faltan} no se pudieron abrir o no se han mirado")
     if ruta and v.faltan > 0.01 * len(filas):
@@ -112,15 +133,29 @@ def contar(v, c, otros, ruta=None):
         r = Respuestas(c)
         for i in range(0, len(filas), POR_VEZ):
             j = np.arange(i, min(i + POR_VEZ, len(filas)))
-            r.sumar(*v.puntajes(j, c), lugares([filas[t] for t in j]))
+            g = lugares([filas[t] for t in j])
+            r.sumar(*v.puntajes(j, c), g)
+            if c_solo:
+                s = v.solo_nombres(j)
+                r.partes[-1] |= {"bioclip_" + modo: cinco_mejores(con_lugar(s, g if modo == "con_lugar" else None, c_solo)) for modo in MODOS}
         if ruta:
             r.guardar(ruta, ids)
-    la, lo = (np.array([float(x[k]) for x in filas]) for k in ("lat", "lon"))
-    sale = informe(r, real, gente, [x["persona"] for x in filas], la, lo, otros) | {"sin_abrir": v.faltan}
-    nadie = np.array([x["fecha"] >= "2026-08" for x in filas])
+    la, lo, quien = *(np.array([float(x[k]) for x in filas]) for k in ("lat", "lon")), np.array([x["persona"] for x in filas])
+    sale = informe(r, real, gente, quien, la, lo, otros) | {"sin_abrir": v.faltan}
+    nadie, igual = np.array([x["fecha"] >= "2026-08" for x in filas]), 1 / np.bincount(real)[real]
     for modo in MODOS:
-        sale[modo]["desde_agosto"] = medidas(r[modo][nadie], real[nadie], gente[nadie])
-        print("    " + linea(f"solo desde agosto, {modo.replace('_', ' ')} (n {nadie.sum()})", sale[modo]["desde_agosto"]))
+        cinco = r.contestadas(modo)[nadie]
+        m = sale[modo]["desde_agosto"] = medidas(cinco, real[nadie], gente[nadie])
+        m["ic95"] = {k: intervalo(cinco[:, 0] == real[nadie], quien[nadie], w) for k, w in (
+            ("por_especie", 1 / np.bincount(real[nadie])[real[nadie]]), ("gente", gente[nadie]))}
+        print("    " + linea(f"solo desde agosto, {modo.replace('_', ' ')} (n {nadie.sum()})", m))
+        if c_solo:
+            otro = r["bioclip_" + modo]
+            m = sale["bioclip_" + modo] = medidas(otro, real, gente)
+            mas = (r[modo][:, 0] == real) * 1.0 - (otro[:, 0] == real)
+            m["le_ganamos_ic95"] = {k: intervalo(mas, quien, w) for k, w in (("por_especie", igual), ("gente", gente))}
+            print("    " + linea(f"BioCLIP sin lo nuestro, {modo.replace('_', ' ')}", m))
+            print("    le ganamos (sin contar rechazos) entre " + "; ".join(f"{k.replace('_', ' ')} {a:+.1%} y {b:+.1%}" for k, (a, b) in m["le_ganamos_ic95"].items()))
     return sale
 
 
@@ -130,6 +165,7 @@ def main():
     ap.add_argument("--final", action="store_true")
     args = ap.parse_args()
     redes, bloque, parte = (NOMBRE, "grande") if args.grande else (NOMBRE,), "foto_grande" if args.grande else "foto", "examen" if args.final else "ajuste"
+    cabeza = huella(*(CABEZAS_FOTO[red] for red in redes))
     if args.final:
         for red in redes:
             revisar(red)
@@ -141,10 +177,12 @@ def main():
         igual = 1 / np.bincount(real[k])[real[k]]
         peso = igual / igual.sum() + gente[k] / gente[k].sum()
         c = {"peso_grande": escoger_mezcla(v, k, real[k], peso)} if args.grande else {}
-        s, si = v.puntajes(k, c)
-        guardar(bloque, c | ajustar(s, lugares([filas[i] for i in k]), real[k], peso, si, no.puntajes(slice(None))[1]))
-        del s
-    c = leer_calibracion(bloque)
+        (s, si), g = v.puntajes(k, c), lugares([filas[i] for i in k])
+        guardar(bloque, {"cabeza": cabeza} | c | ajustar(s, g, real[k], peso, si, no.puntajes(slice(None))[1]))
+        if args.grande:
+            guardar("bioclip", ajustar_lugar(v.solo_nombres(k), g, real[k], peso))
+        del s, g
+    c, c_solo = leer_calibracion(bloque, cabeza), leer_calibracion("bioclip") if args.grande else None
     print(c)
     # si hay un ave o no lo decide siempre el ojo mediano: con el grande lo que no es ave da lo mismo
     por, otros = defaultdict(list), {}
@@ -153,10 +191,10 @@ def main():
     for grupo, i in por.items():
         otros[grupo] = Respuestas(c).sumar(*no.puntajes(np.array(i)))
     if not args.final:
-        contar(v, c, otros)
+        contar(v, c, otros, c_solo=c_solo)
         return
-    sale = contar(v, c, otros, CALCULOS / f"examen_{bloque}.npz")
-    sale["raras"] = contar(Vistas("fotos_raras", parte, redes), c, {}, CALCULOS / f"examen_{bloque}_raras.npz")
+    sale = contar(v, c, otros, CALCULOS / f"examen_{bloque}.npz", c_solo)
+    sale["raras"] = contar(Vistas("fotos_raras", parte, redes), c, {}, CALCULOS / f"examen_{bloque}_raras.npz", c_solo)
     guardar_resultado(bloque, sale)
 
 

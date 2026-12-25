@@ -37,13 +37,25 @@ def en_colombia(la, lo):
         return (cruza & (lo < (x2 - x) * (la - y) / (y2 - y) + x)).sum(1) % 2 == 1
 
 
-REGIONES = {"Colombia": en_colombia,
-            "Suramerica": lambda la, lo: (la < 12.6) & (lo > -82) & (lo < -34),
-            "Norteamerica": lambda la, lo: (la >= 12.6) & (lo < -50),
-            "Europa": lambda la, lo: (la > 35) & (lo > -25) & (lo < 45),
-            "Africa": lambda la, lo: (la <= 35) & (lo > -20) & (lo < 52),
-            "Asia": lambda la, lo: (la > -11) & (lo >= 60) & (lo < 150),
-            "Oceania": lambda la, lo: (la <= -11) & (lo > 110)}
+def continente(la, lo):
+    """El continente de cada punto, a grandes rasgos. Norteamerica llega hasta Panama. Turquia y Arabia cuentan en Asia, y Nueva Guinea y las
+    islas del Pacifico, en Oceania. Lo que queda al sur de 60 grados no es de ninguno."""
+    la, lo = np.asarray(la, float), np.asarray(lo, float)
+    america = lo < np.where(la >= 0, -32, -28)
+    # la costa norte de Africa sube y baja; el mar Rojo va de Suez a Yemen
+    norte_de_africa = np.select([lo < -1, lo < 11.6, lo < 25.5], [35.95, 37.5, 33.5], 31.9)
+    mar_rojo = np.maximum(34.2, 32.5 + (30 - la) * 0.617)
+    return np.select(
+        [la < -60,
+         ((lo < -130) & (la < 30)) | ((lo > 130.5) & (la < 21)) | ((lo > 112) & (la < -11)),
+         america & ((la >= 12.6) | ((la >= 7.2) & (lo < -77.2) & ~en_colombia(la, lo))),
+         america,
+         ((la < norte_de_africa) & (lo < 51.5) & ((la < 12.5) | (lo < mar_rojo))) | ((la < 5) & (lo < 64)),
+         ((la > 41.2) & (lo < 40)) | (lo < 26.2) | ((la > 43.5) & (lo < 48)) | ((la > 50) & (lo < 60))],
+        ["", "Oceania", "Norteamerica", "Suramerica", "Africa", "Europa"], "Asia")
+
+
+REGIONES = ("Suramerica", "Norteamerica", "Europa", "Africa", "Asia", "Oceania")
 
 
 def como_graba_la_gente(filas):
