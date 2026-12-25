@@ -6,7 +6,8 @@ despues de publicarse los modelos base. El examen no se toca aqui.
   python mundo/entrenar_ojo.py --ojo mediano
   python mundo/entrenar_ojo.py --ojo grande --textos       arranca desde los nombres (BioCLIP entiende texto)
 
-Deja mundo/calculos/cabeza_<ojo>.npz con: w, b, especies (columna -> numero de especie) y la historia.
+Deja mundo/calculos/cabeza_<ojo>.npz con: w, b, especies (columna -> numero de especie), w_ave y b_ave (si hay un ave
+o no) y la historia.
 """
 import argparse
 import json
@@ -44,6 +45,38 @@ def vectores(ojo, parte, listas=LISTAS):
     v, y, ids = np.concatenate(v), np.concatenate(y), np.concatenate(ids)
     _, uno = np.unique(ids, return_index=True)          # una foto repetida en dos lotes cuenta una vez
     return v[uno], y[uno], ids[uno]
+
+
+def no_aves(ojo, parte):
+    """Vectores de fotos donde no hay ningun ave: COCO y otros grupos de iNaturalist."""
+    v = [np.load(p)["vector"] for p in sorted((CALCULOS / "fotos_no_aves" / ojo).glob(f"{parte}-*.npz"))]
+    return np.concatenate([x for x in v if x.shape[1] > 1]).astype(np.float32) if v else None
+
+
+def cabeza_ave(x, xa, ojo, norma):
+    """(w, b) de una recta que separa ave de no ave. Las aves que mas se parecen a otra cosa pesan igual que las faciles."""
+    n, na = no_aves(ojo, "entrena"), no_aves(ojo, "ajuste")
+    if n is None:
+        return {}
+    n = norma(torch.from_numpy(n))
+    k = torch.randperm(len(x))[:4 * len(n)]
+    z, y = torch.cat([x[k], n]), torch.cat([torch.ones(len(k)), torch.zeros(len(n))])
+    peso = torch.where(y > 0, 0.5 / len(k), 0.5 / len(n))
+    w, b = torch.zeros(x.shape[1], requires_grad=True), torch.zeros(1, requires_grad=True)
+    opt = torch.optim.LBFGS([w, b], max_iter=200, line_search_fn="strong_wolfe")
+
+    def paso():
+        opt.zero_grad()
+        e = (peso * F.binary_cross_entropy_with_logits(z @ w + b, y, reduction="none")).sum() + 2e-5 * w.pow(2).sum()
+        e.backward()
+        return e
+    opt.step(paso)
+    w, b = w.detach(), b.detach()
+    if na is not None:
+        si, no = xa @ w + b, norma(torch.from_numpy(na)) @ w + b
+        corte = si.quantile(0.02)
+        print(f"ave o no ave: dejando pasar el 98 % de las aves de ajuste, rechaza {(no < corte).float().mean():.1%} de {len(no)} fotos sin ave", flush=True)
+    return {"w_ave": w.numpy(), "b_ave": b.numpy()}
 
 
 class Norma(torch.nn.Module):
@@ -148,7 +181,8 @@ def main():
                   f"por especie {pe:.1%}  escala {esc.exp().item():.0f}  {time.time() - inicio:.0f} s", flush=True)
     w, b, vuelta = mejor[1]
     np.savez(CALCULOS / f"cabeza_{args.ojo}{args.salida}.npz", w=w.numpy().astype(np.float32), b=b.numpy().astype(np.float32),
-             especies=especies, fotos=hay[especies], historia=json.dumps(historia), ajustes=json.dumps(vars(args)))
+             especies=especies, fotos=hay[especies], historia=json.dumps(historia), ajustes=json.dumps(vars(args)),
+             **cabeza_ave(x, xa, args.ojo, norma))
     print(f"LISTA la cabeza de {args.ojo}: {len(especies)} especies, mejor vuelta {vuelta}, por especie {mejor[0]:.1%} en ajuste")
 
 

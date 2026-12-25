@@ -3,9 +3,10 @@
   cada ventana:    s = a x BirdNET + c x Perch + W x vector + b
   la grabacion:    logaritmo del promedio de exp(s) entre ventanas (manda el mejor momento) + el lugar
 
-W arranca en cero, asi que el punto de partida es exactamente el de los modelos originales. Se entrena con la
-"escuela" (mundo/listar_escuela.py) y con parte de "ajuste"; se escoge con personas de "ajuste" que no entrenan.
-El examen no se toca aqui.
+W arranca en cero, asi que el punto de partida es exactamente el de los modelos originales. En "doble" la parte de
+Perch arranca copiando su cabeza original (que pesa 360 MB) con una recta que la imita a partir del vector.
+Se entrena con la "escuela" (mundo/listar_escuela.py) y con parte de "ajuste"; se escoge con personas de "ajuste"
+que no entrenan. El examen no se toca aqui.
 
   python mundo/entrenar_oido.py navegador            BirdNET liviano: W se funde con su cabeza y no pesa mas
   python mundo/entrenar_oido.py doble                BirdNET liviano + el vector de Perch: tambien cabe en el navegador
@@ -69,6 +70,34 @@ def ventanas_de(lista, modelo, ids, con_cifras):
     return sale
 
 
+def imitar_perch(listas, filtro, freno=30.0):
+    """(w, b): la recta que mejor imita, a partir del vector de Perch, el puntaje que Perch le da a cada especie.
+    No usa las especies anotadas, solo lo que dice Perch, y nada de las personas que validan."""
+    sirve, A, C = conoce("perch"), 0, 0
+    for lista, parte in listas:
+        ids = {x["id"] for x in leer(DATOS / f"{lista}.csv") if x["parte"] == parte and filtro(x)}
+        for p in sorted((CALCULOS / lista / "perch").glob("0*.npz")):
+            with np.load(p) as z:
+                if "vector" not in z:
+                    continue
+                q = np.array([i in ids for i in z["id"].tolist()])
+                v = z["vector"][q].astype(np.float32)
+                if "logits" in z:
+                    y = log_softmax(z["logits"][q].astype(np.float32))
+                else:
+                    k = log_softmax(z["v"][q].astype(np.float32))
+                    y = np.full((len(v), S), -16.0, np.float32)
+                    np.put_along_axis(y, z["k"][q].astype(np.int64), k, 1)
+            y = np.maximum(y[:, sirve], -16.0)
+            x = np.concatenate([v, np.ones((len(v), 1), np.float32)], 1)
+            A, C = A + x.T.astype(np.float64) @ x, C + x.T @ y
+    escala = np.diag(A)[:-1].mean()
+    r = np.linalg.solve(A + np.diag(np.r_[np.full(len(A) - 1, freno * escala / A[-1, -1]), 0]), C)
+    w, b = np.zeros((S, r.shape[0] - 1), np.float32), np.full(S, -16.0, np.float32)
+    w[sirve], b[sirve] = r[:-1].T, r[-1]
+    return w, b
+
+
 def fecha_util(f):
     return f[:10] if len(f) >= 10 and f[5:7] not in ("00", "") and f[8:10] != "00" else "2026-06-15"
 
@@ -76,12 +105,12 @@ def fecha_util(f):
 class Datos:
     """Grabaciones con todas sus ventanas, su especie y su lugar."""
 
-    def __init__(self, listas, modelos, con_cifras, filtro=lambda x: True):
+    def __init__(self, listas, modelos, con_cifras, filtro=lambda x: True, solo=None):
         self.filas, self.modelos, self.con_cifras = [], modelos, con_cifras
         partes = {m: [] for m in modelos}
         examen = [x for x in leer(DATOS / "prueba_sonido.csv") if x["parte"] == "examen"]
         for lista, parte in listas:
-            f = [x for x in leer(DATOS / f"{lista}.csv") if x["parte"] == parte and filtro(x) and x["especie"] in NUM]
+            f = [x for x in leer(DATOS / f"{lista}.csv") if x["parte"] == parte and filtro(x) and x["especie"] in NUM and (solo is None or x["id"] in solo)]
             f = limpiar(f, examen)                     # ni el mismo pajaro el mismo dia en el mismo sitio
             g = {m: ventanas_de(lista, m, [x["id"] for x in f], con_cifras) for m in modelos}
             hay = [i for i in range(len(f)) if all(i in g[m] for m in modelos)]
@@ -132,7 +161,7 @@ class Oido(torch.nn.Module):
     """La mezcla de los modelos originales mas la correccion. En cada paso solo compiten las especies que tienen
     alguna opcion (las 15 mejores de cada ventana y las correctas del lote): da casi lo mismo y es mucho mas rapido."""
 
-    def __init__(self, nombre, d):
+    def __init__(self, nombre, d, perch=None):
         super().__init__()
         self.nombre, self.modelos, self.liviano = nombre, d.modelos, nombre in LIVIANOS
         base = ("birdnet",) if self.liviano else d.modelos
@@ -154,6 +183,9 @@ class Oido(torch.nn.Module):
             z = np.load(CALCULOS / "cabeza_original.npz")
             self.w0, self.b0 = torch.zeros(S, 1280), torch.full((S,), SIN_SALIDA)
             self.w0[z["especies"]], self.b0[z["especies"]] = torch.from_numpy(z["w"].astype(np.float32)), torch.from_numpy(z["b"])
+        self.imita = None if perch is None else tuple(torch.from_numpy(x) for x in perch)
+        if self.imita:
+            self.peso["perch"] = P(np.log(0.15))
 
     def mezcla(self):
         return [*self.peso.parameters(), *self.neutro.parameters(), self.lugar_peso, self.lugar_piso, self.lugar_nada]
@@ -161,7 +193,10 @@ class Oido(torch.nn.Module):
     def original(self, d, j, c):
         """Lo que dicen los modelos originales en las ventanas j de las especies c."""
         if self.liviano:
-            return self.peso["birdnet"].exp() * (d.vec["birdnet"][j].float() @ self.w0[c].T + self.b0[c])
+            s = self.peso["birdnet"].exp() * (d.vec["birdnet"][j].float() @ self.w0[c].T + self.b0[c])
+            if self.imita:
+                s = s + self.peso["perch"].exp() * (d.vec["perch"][j].float() @ self.imita[0][c].T + self.imita[1][c])
+            return s
         s = 0
         for m in self.modelos:
             x = torch.full((len(j), S), FONDO[m]).scatter_(1, d.k[m][j].long(), d.v[m][j].float())[:, c]
@@ -172,9 +207,9 @@ class Oido(torch.nn.Module):
         """Las especies con mas opcion en cada ventana, segun los modelos originales."""
         if not self.liviano:
             return torch.cat([torch.gather(d.k[m].long(), 1, d.v[m].float().topk(cuantas, 1).indices) for m in self.modelos], 1)
+        todas = torch.arange(S)
         with torch.no_grad():
-            return torch.cat([(d.vec["birdnet"][j].float() @ self.w0.T + self.b0).topk(cuantas, 1).indices
-                              for j in torch.arange(len(d.vec["birdnet"])).split(1500)])
+            return torch.cat([self.original(d, j, todas).topk(cuantas, 1).indices for j in torch.arange(len(d.vec["birdnet"])).split(1500)])
 
     def forward(self, d, i, c, con_lugar, azar=None, corrige=True, tope=VENT):
         j, de = d.ventanas(i, azar, tope)
@@ -236,19 +271,24 @@ def main():
     ap.add_argument("--freno", type=float, default=1e-3)
     ap.add_argument("--tope", type=int, default=3, help="ventanas por grabacion en cada vuelta")
     ap.add_argument("--hilos", type=int, default=6)
+    ap.add_argument("--sin-imitar", action="store_true", help="doble: la parte de Perch arranca en cero")
     args = ap.parse_args()
     torch.set_num_threads(args.hilos)
     torch.manual_seed(0)
     azar = np.random.default_rng(0)
     modelos, cifras = MODELOS[args.nombre], args.nombre not in LIVIANOS
-    val = Datos([("prueba_sonido", "ajuste")], modelos, cifras, lambda x: para_validar(x["autor"]))
-    d = Datos([("prueba_sonido", "ajuste")] + ([] if args.tanteo else [("escuela_sonido", "entrena")]), modelos, cifras,
-              lambda x: not para_validar(x["autor"]))
+    # todas las variantes se comparan con las mismas grabaciones: las que ya oyeron los dos modelos
+    solo = set.intersection(*[{i for p in (CALCULOS / "prueba_sonido" / m).glob("0*.npz") for i in np.load(p)["id"].tolist()}
+                              for m in ("birdnet", "perch")])
+    val = Datos([("prueba_sonido", "ajuste")], modelos, cifras, lambda x: para_validar(x["autor"]), solo)
+    listas = [("prueba_sonido", "ajuste")] + ([] if args.tanteo else [("escuela_sonido", "entrena")])
+    d = Datos(listas, modelos, cifras, lambda x: not para_validar(x["autor"]))
     from medidas import como_graba_la_gente
     gente = como_graba_la_gente(val.filas)
     print(f"{args.nombre}: entrena con {len(d.y)} grabaciones ({d.ini[-1]} ventanas) de {len(d.y.unique())} especies; valida con "
           f"{len(val.y)} de {len(val.y.unique())} especies y {len({x['autor'] for x in val.filas})} personas", flush=True)
-    red = Oido(args.nombre, d)
+    perch = imitar_perch(listas, lambda x: not para_validar(x["autor"])) if args.nombre == "doble" and not args.sin_imitar else None
+    red = Oido(args.nombre, d, perch)
     top = red.mejores(d)
     # cada especie pesa parecido, sin que las de una sola grabacion manden demasiado
     peso = torch.from_numpy(1 / np.bincount(d.y.numpy(), minlength=S)[d.y.numpy()] ** 0.5).float()
@@ -292,6 +332,9 @@ def main():
     esc, cen = torch.cat([red.escala[k] for k in modelos]), torch.cat([red.centro[k] for k in modelos])
     w = estado["w.weight"] * esc
     b = estado["b.weight"][:, 0] - w @ cen
+    if red.imita:                                   # la imitacion de Perch queda sumada en la misma matriz
+        w[:, -red.imita[0].shape[1]:] += estado["peso.perch"].exp() * red.imita[0]
+        b = b + estado["peso.perch"].exp() * red.imita[1]
     numeros = {"peso": {k: float(estado[f"peso.{k}"].exp()) for k in red.peso},
                "neutro": {k: float(estado[f"neutro.{k}"].clamp(-14, -3)) for k in red.neutro}, "vectores": list(modelos),
                "lugar_peso": float(estado["lugar_peso"].exp()), "lugar_piso": float(estado["lugar_piso"].clamp(-13, -3).exp()),

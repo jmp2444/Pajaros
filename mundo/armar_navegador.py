@@ -1,26 +1,32 @@
-"""Arma el oido que corre en el navegador: la red liviana de BirdNET con todas las aves de la lista.
+"""Arma el oido que corre en el navegador: una o dos redes livianas y encima nuestra cabeza, en un solo archivo.
 
-La version podada oficial (72 MB) reconoce 9.788 aves con una sola cabeza lineal. Esa cabeza es un recorte de
-la del modelo fuente, que tiene 10.952. Aqui se toma la red podada y se le pone una cabeza propia:
-  - una salida por cada especie de AviList que se puede reconocer, en el orden de especies_mundo.csv
-  - detras, las clases que no son aves de la version oficial (ranas, insectos, mamiferos, voces, motores)
-Si existe calculos/cabeza_navegador.npz (la que entrena mundo/entrenar_navegador.py), usa esos pesos.
+  BirdNET liviano (podado oficial, 43 MB)  -> vector de 1.280 numeros --+
+                                                                         +--> una salida por especie, y al final
+  Perch 2 (solo el vector, 25 MB)          -> vector de 1.536 numeros --+     lo que no es un ave
+  (solo si la cabeza es "doble")
+
+La cabeza es la que entrena mundo/entrenar_oido.py; si todavia no existe, la original de BirdNET. Los pesos grandes
+se guardan en 8 bits con una escala por fila, y se comprueba que la respuesta sea la misma.
 
 Deja en web/publico/mundo/: oido.onnx en partes de menos de 25 MB (limite de Cloudflare) y oido.json.
-Uso: python mundo/armar_navegador.py
+Uso: python mundo/armar_navegador.py [doble | navegador | original] [--salida carpeta]
 """
+import argparse
 import json
-import sys
+from pathlib import Path
 
 import numpy as np
 import onnx
 import onnxruntime as ort
 from onnx import TensorProto, helper, numpy_helper
 
-from comun import BASE, CALCULOS, DATOS, RAIZ, aves, leer
+from comun import BASE, CALCULOS, DATOS, RAIZ, abrir_audio, aves, leer, ventanas
+from decidir import S, SIN_SALIDA, cabeza
+from liviano import a_fp16, a_int8, peso_mb
 
 PODADO = BASE / "zenodo" / "birdnet_fp16_pruned.onnx"
 FUENTE = BASE / "zenodo" / "x_source_checkpoint" / "BiophonyNET_26.10.1.onnx"
+PERCH = BASE / "perch" / "vector_fp32.onnx"
 WEB = RAIZ / "web" / "publico" / "mundo"
 PARTE = 24 * 1024 * 1024
 
@@ -40,12 +46,99 @@ def salidas():
     return [por_especie[e] for e in especies] + [s for s, _ in otras], especies, [n for _, n in otras]
 
 
-def cambiar(grafo, nombre, valor):
-    for i, ini in enumerate(grafo.initializer):
-        if ini.name == nombre:
-            grafo.initializer[i].CopyFrom(numpy_helper.from_array(valor, nombre))
-            return
-    raise KeyError(nombre)
+def guardar_original():
+    """La cabeza original de BirdNET, ordenada por especie: es el punto de partida de la nuestra."""
+    filas, especies, _ = salidas()
+    fuente = {i.name: i for i in onnx.load(FUENTE).graph.initializer if i.name.startswith("head.")}
+    w = numpy_helper.to_array(fuente["head.weight"])[filas].astype(np.float16)
+    b = numpy_helper.to_array(fuente["head.bias"])[filas].astype(np.float32)
+    n = len(especies)
+    np.savez(CALCULOS / "cabeza_original.npz", w=w[:n], b=b[:n], especies=np.array(especies), w_otras=w[n:], b_otras=b[n:])
+
+
+def nuestra(nombre):
+    """(especies, {modelo: w}, b, w_otras, b_otras) de la cabeza que va al navegador."""
+    with np.load(CALCULOS / "cabeza_original.npz") as z:
+        o = {k: z[k] for k in z}
+    if nombre == "original":
+        return o["especies"], {"birdnet": o["w"].astype(np.float32)}, o["b"], o["w_otras"].astype(np.float32), o["b_otras"]
+    c = cabeza(nombre)
+    w = {"birdnet": c["w"][:, :1280] + c["peso"]["birdnet"] * c["w0"]}
+    if nombre == "doble":
+        w["perch"] = c["w"][:, 1280:]
+    b = c["b"] + c["peso"]["birdnet"] * c["b0"]
+    # quedan las que ya conocia BirdNET y las que aprendio de la escuela
+    sirve = np.flatnonzero((c["b0"] > SIN_SALIDA) | (np.abs(c["w"]).max(1) > 1e-3))
+    return sirve, {m: x[sirve] for m, x in w.items()}, b[sirve], c["w_otras"], c["b_otras"]
+
+
+def sin_fp16(m):
+    """Los pesos guardados en 16 bits vuelven a 32 y se quitan sus conversiones."""
+    ini = {i.name: k for k, i in enumerate(m.graph.initializer)}
+    cambia, quedan = {}, []
+    for n in m.graph.node:
+        k = ini.get(n.input[0]) if n.op_type == "Cast" else None
+        if k is not None and m.graph.initializer[k].data_type == TensorProto.FLOAT16:
+            cambia[k] = n.output[0]
+        else:
+            quedan.append(n)
+    for k, nombre in cambia.items():
+        m.graph.initializer[k].CopyFrom(numpy_helper.from_array(numpy_helper.to_array(m.graph.initializer[k]).astype(np.float32), nombre))
+    del m.graph.node[:]
+    m.graph.node.extend(quedan)
+    return m
+
+
+def hasta(m, salida):
+    """Deja solo lo que hace falta para esa salida."""
+    de = {o: n for n in m.graph.node for o in n.output}
+    pila, vistos, sirven = [salida], set(), set()
+    while pila:
+        x = pila.pop()
+        if x not in vistos:
+            vistos.add(x)
+            if x in de:
+                sirven.add(id(de[x]))
+                pila += [i for i in de[x].input if i]
+    return [n for n in m.graph.node if id(n) in sirven], [i for i in m.graph.initializer if i.name in vistos]
+
+
+def con_prefijo(nodos, pesos, prefijo, cambios):
+    nombre = lambda x: cambios.get(x, prefijo + x) if x else x
+    nuevos = []
+    for n in nodos:
+        q = helper.make_node(n.op_type, [nombre(x) for x in n.input], [nombre(x) for x in n.output], name=prefijo + n.name, domain=n.domain)
+        q.attribute.extend(n.attribute)
+        nuevos.append(q)
+    for p in pesos:
+        p.name = nombre(p.name)
+    return nuevos, pesos
+
+
+def armar(nombre):
+    especies, w, b, wo, bo = nuestra(nombre)
+    a = sin_fp16(onnx.load(PODADO))
+    nodos, pesos = con_prefijo(*hasta(a, "embeddings"), "b/", {"input": "audio"})
+    vector = {"birdnet": "b/embeddings"}
+    if "perch" in w:
+        n, p = con_prefijo(*hasta(onnx.load(PERCH), "embedding"), "p/", {"inputs": "audio"})
+        nodos, pesos, vector["perch"] = nodos + n, pesos + p, "p/embedding"
+    t = lambda x, n: numpy_helper.from_array(np.ascontiguousarray(x, np.float32), n)
+    pesos += [t(w["birdnet"], "cabeza.b"), t(b, "cabeza.sesgo"), t(wo, "otras.w"), t(bo, "otras.sesgo")]
+    nodos += [helper.make_node("Gemm", ["b/embeddings", "cabeza.b", "cabeza.sesgo"], ["aves.b"], transB=1),
+              helper.make_node("Gemm", ["b/embeddings", "otras.w", "otras.sesgo"], ["otras"], transB=1)]
+    aves_ = "aves.b"
+    if "perch" in w:
+        pesos.append(t(w["perch"], "cabeza.p"))
+        nodos += [helper.make_node("Gemm", ["p/embedding", "cabeza.p"], ["aves.p"], transB=1),
+                  helper.make_node("Add", ["aves.b", "aves.p"], ["aves"])]
+        aves_ = "aves"
+    nodos.append(helper.make_node("Concat", [aves_, "otras"], ["logits"], axis=1))
+    g = helper.make_graph(nodos, "oido", [helper.make_tensor_value_info("audio", TensorProto.FLOAT, ["n", 160000])],
+                          [helper.make_tensor_value_info("logits", TensorProto.FLOAT, ["n", len(especies) + len(wo)])], pesos)
+    m = helper.make_model(g, opset_imports=a.opset_import, ir_version=a.ir_version)
+    onnx.checker.check_model(m)
+    return m, especies
 
 
 def partir(ruta):
@@ -59,60 +152,32 @@ def partir(ruta):
 
 
 def main():
-    filas, especies, otras = salidas()
-    fuente = {i.name: i for i in onnx.load(FUENTE).graph.initializer}
-    w = numpy_helper.to_array(fuente["head.weight"])[filas].astype(np.float16)
-    b = numpy_helper.to_array(fuente["head.bias"])[filas].astype(np.float32)
-    # la original se guarda aparte: con ella y los vectores se mide el navegador sin volver a oir nada
+    ap = argparse.ArgumentParser()
+    ap.add_argument("nombre", nargs="?", default="doble", choices=["doble", "navegador", "original"])
+    ap.add_argument("--salida", type=Path, default=WEB)
+    args = ap.parse_args()
+    guardar_original()
+    m, especies = armar(args.nombre)
+    args.salida.mkdir(parents=True, exist_ok=True)
+    ruta, entero = args.salida / "oido.onnx", args.salida / "oido_32.onnx"
+    onnx.save(m, entero)
+    onnx.save(a_fp16(a_int8(m)), ruta)
+    x = np.concatenate([ventanas(abrir_audio(a), 2)[0] for a in sorted((RAIZ / "data" / "para_probar").iterdir())[:8]])
+    corre = lambda r: (lambda s: np.concatenate([s.run(None, {"audio": x[i:i + 1]})[0] for i in range(len(x))]))(
+        ort.InferenceSession(str(r), providers=["CPUExecutionProvider"]))
+    uno, dos = corre(entero), corre(ruta)
     n = len(especies)
-    np.savez(CALCULOS / "cabeza_original.npz", w=w[:n], b=b[:n], especies=np.array(especies), w_otras=w[n:], b_otras=b[n:])
-    propia = CALCULOS / "cabeza_navegador.npz"
-    if propia.exists():
-        z = np.load(propia)
-        w, b = z["w"].astype(np.float16), z["b"].astype(np.float32)
-        assert len(w) == len(filas)
-    m = onnx.load(PODADO)
-    viejo = next(list(i.dims) for i in m.graph.initializer if i.name == "head.bias")[0]
-    cambiar(m.graph, "head.weight_stored_fp16", w)
-    cambiar(m.graph, "head.bias", b)
-    for i, ini in enumerate(m.graph.initializer):
-        if ini.data_type == TensorProto.INT64 and np.prod(ini.dims or [1]) <= 8:
-            v = numpy_helper.to_array(ini)
-            if (v == viejo).any():
-                m.graph.initializer[i].CopyFrom(numpy_helper.from_array(np.where(v == viejo, len(filas), v), ini.name))
-    ultimo = m.graph.node[-1]
-    assert ultimo.op_type == "Sigmoid" and ultimo.output[0] == "predictions"
-    ultimo.op_type, ultimo.output[0] = "Identity", "logits"
-    del m.graph.value_info[:]
-    emb = [o for o in m.graph.output if o.name == "embeddings"]
-    del m.graph.output[:]
-    m.graph.output.extend([helper.make_tensor_value_info("logits", TensorProto.FLOAT, ["batch_size", len(filas)]), *emb])
-    onnx.checker.check_model(m)
-    WEB.mkdir(parents=True, exist_ok=True)
-    ruta = WEB / "oido.onnx"
-    onnx.save(m, ruta)
-
-    sys.path.insert(0, str(RAIZ / "src"))
-    from audio import cargar, cortar
-    x = np.concatenate([cortar(cargar(a), 2) for a in sorted((RAIZ / "data" / "para_probar").iterdir())[:4]])
-    a = ort.InferenceSession(str(ruta), providers=["CPUExecutionProvider"])
-    la = a.run(["logits"], {a.get_inputs()[0].name: x})[0]
-    if not propia.exists():
-        o = ort.InferenceSession(str(PODADO), providers=["CPUExecutionProvider"])
-        po = o.run(["predictions"], {o.get_inputs()[0].name: x})[0]
-        of = {int(r["avilist"]): int(r["salida"]) for r in leer(DATOS / "etiquetas_birdnet.csv") if r["regla"] == "nombre"}
-        k = [i for i, e in enumerate(especies) if e in of]
-        dif = np.abs(1 / (1 + np.exp(-la[:, k])) - po[:, [of[especies[i]] for i in k]]).max()
-        print(f"contra la version oficial, en {len(k)} aves comunes: diferencia maxima {dif:.1e}")
-        assert dif < 5e-3
+    k = np.argsort(-uno[:, :n], 1)[:, :5]
+    print(f"8 bits contra 32 bits en {len(x)} ventanas: misma primera respuesta en {(uno[:, :n].argmax(1) == dos[:, :n].argmax(1)).mean():.0%}, "
+          f"diferencia media en los cinco mejores {np.abs(np.take_along_axis(uno, k, 1) - np.take_along_axis(dos, k, 1)).mean():.3f}")
+    entero.unlink()
     total, partes = partir(ruta)
     ruta.unlink()
-    (WEB / "oido.json").write_text(json.dumps({
-        "partes": partes, "bytes": total, "sr": 32000, "muestras": 160000, "entrada": a.get_inputs()[0].name,
-        "especies": especies, "otras": otras}, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
+    (args.salida / "oido.json").write_text(json.dumps({
+        "partes": partes, "bytes": total, "sr": 32000, "muestras": 160000, "entrada": "audio", "cabeza": args.nombre,
+        "especies": [int(e) for e in especies], "otras": salidas()[2]}, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
     lista = aves()
-    vivas = sum(lista[e]["extinta"] == "0" for e in especies)
-    print(f"oido.onnx: {total / 1e6:.0f} MB en {len(partes)} partes, {vivas} aves vivas y {len(otras)} sonidos que no son aves")
+    print(f"oido.onnx: {total / 1e6:.0f} MB en {len(partes)} partes, {sum(lista[e]['extinta'] == '0' for e in especies)} aves vivas de {S}")
 
 
 if __name__ == "__main__":

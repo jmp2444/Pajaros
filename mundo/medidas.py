@@ -26,6 +26,16 @@ def como_graba_la_gente(filas):
     return _peso(filas, todas)
 
 
+def como_fotografia_la_gente(filas):
+    """Peso de cada foto segun cuantas observaciones de esa especie hay en iNaturalist."""
+    veces = Counter()
+    obs = {x["inat_id"]: int(x["observaciones"]) for x in leer(DATOS / "inat_taxones.csv")}
+    for x in leer(DATOS / "etiquetas_inat.csv"):
+        if x["especie"]:
+            veces[x["especie"]] += obs[x["salida"]]
+    return _peso(filas, veces)
+
+
 def _contar(pareja):
     todas = Counter()
     for f in ("xeno", "inat"):
