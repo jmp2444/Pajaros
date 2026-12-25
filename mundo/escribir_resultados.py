@@ -1,7 +1,7 @@
 """Pasa las cifras a los README. Nadie copia numeros a mano.
 
 Cada documento tiene un bloque entre <!-- resultados --> y <!-- fin resultados -->. Aqui se vuelve a escribir con lo que hay en
-mundo/resultados/: sonido.json, foto.json y foto_grande.json (los examenes) y especies.json (contar_especies.py).
+mundo/resultados/: sonido.json, foto.json y foto_grande.json (los examenes), bogota.json (medir_bogota.py) y especies.json (contar_especies.py).
 Los numeros sueltos van en medio del texto entre <!--=nombre--> y <!--=-->. Los de con cuanto se entreno salen de las cabezas.
 
 Uso: python mundo/escribir_resultados.py
@@ -86,7 +86,7 @@ def cuantas_reconoce(e):
     k = "canto o foto, computador" if "canto o foto, computador" in m else "canto o foto, pagina"
     c, p, vivas = m[k], m["canto o foto, pagina"], m["vivas"]
     sale = [f"**Reconoció {mil(c['una vez'])} especies de aves**, el {redondo(c['una vez'] / vivas)} de las {mil(vivas)} que viven hoy: las acertó de primera, al menos "
-            f"una vez, con cantos o fotos que los modelos no habían visto. En {mil(c['la mitad'])} acertó la mitad de las veces o más."
+            f"una vez, con cantos y fotos recientes de personas que no entrenaron nada de esa especie. En {mil(c['la mitad'])} acertó la mitad de las veces o más."
             + (f" En la página, que no usa la red grande, son {mil(p['una vez'])} y {mil(p['la mitad'])}." if p is not c else "")
             + f" Otras {mil(vivas - c['probada'])} no quedaron en ningún examen: de la mayoría no hay un canto ni una foto reciente de alguien que no haya entrenado.", ""]
     filas = []
@@ -145,7 +145,7 @@ def lo_que_no_es_ave(r):
 
 def contra(r, otro):
     """Nosotros contra una de las redes de partida, sin contar los rechazos. otro: birdnet o bioclip."""
-    van = [("Canto, parejo", r["sonido"]["parejo"], ("por_especie",)), ("Canto, aves comunes", r["sonido"]["comunes"], ("gente",))] if otro == "birdnet" else [
+    van = [("Canto, parejo", r["sonido"]["parejo"], ("por_especie", "gente")), ("Canto, aves comunes", r["sonido"]["comunes"], ("gente",))] if otro == "birdnet" else [
         ("Foto, parejo", r["foto_grande"], ("por_especie", "gente")), ("Foto, especies raras", r["foto_grande"]["raras"], ("por_especie",))]
     sale = []
     for nombre, x, medidas in van:
@@ -157,6 +157,21 @@ def contra(r, otro):
     return tabla(["Examen", "Con lo nuestro", {"birdnet": "BirdNET+ solo", "bioclip": "BioCLIP 2.5 solo"}[otro], "Diferencia en puntos (95 %)"], sale)
 
 
+def contra_la_hackathon(r):
+    """El modelo de 23 aves y este, con las mismas grabaciones de campo."""
+    if "bogota" not in r:
+        return []
+    b = r["bogota"]
+    fila = lambda nombre, k: [nombre, f"**{pct(b[k]['top1'])}** {entre(b[k]['ic95'])}", pct(b[k]["top3"]), pct(b[k]["por_especie"])]
+    return ["### Frente al modelo de la hackathon", "",
+            f"Las grabaciones de campo de Bogotá con que se midió el modelo de 23 aves: {mil(b['grabaciones'])}, de {b['especies']} especies y {b['personas']} personas. Quedaron fuera las {b['quitadas']} "
+            "que este modelo usó para entrenar o calibrar. Aquí los dos contestan siempre un ave, sin rechazos. Es una referencia y no un examen limpio: casi todas son de antes de abril "
+            "de 2026, y las redes de partida pudieron oírlas al entrenarse.", "",
+            *tabla(["Modelo", "Acierta de primera", "Entre las 3 primeras", "Por especie"], [
+                fila("El de la hackathon, entre 23 aves", "hackathon"), fila("Este, entre las mismas 23", "entre_23"),
+                fila("Este, entre las 11.131", "entre_todas"), fila("Este, entre las 11.131, diciendo que es en Bogotá", "entre_todas_en_bogota")])]
+
+
 def completo(r, e):
     frase, cuentas = cuantas_reconoce(e)
     comunes = r["sonido"]["comunes"]["con_lugar"]["en_la_lista"]
@@ -164,7 +179,7 @@ def completo(r, e):
             "cuesta lo mismo que en una común. \"Como lo hace la gente\": cada especie pesa lo que pesa entre lo que se sube.", "", *aciertos(r),
             f"En una grabación suelen cantar varias aves y la persona anotó una sola. La página también dice qué oye en cada momento: ahí aparece la anotada en el {pct(comunes['gente'])} "
             f"de las grabaciones de aves comunes, en listas de {uno(comunes['aves_por_lista'])} aves en promedio.", "",
-            "### Por región", "", "Aciertos por especie, con el lugar puesto.", "", *por_region(r), "### Cuándo creerle", "", *confianza(r), *lo_que_no_es_ave(r),
+            *contra_la_hackathon(r), "### Por región", "", "Aciertos por especie, con el lugar puesto.", "", *por_region(r), "### Cuándo creerle", "", *confianza(r), *lo_que_no_es_ave(r),
             "### Cuánto aporta lo nuestro", "", "Las mismas pruebas y el mismo lugar, sin lo que entrenamos. Aquí no se cuentan los rechazos.", "",
             "**Canto.** BirdNET+ V3.0.1 completo, sin nuestra capa ni Perch. No es la app de BirdNET, que tiene sus propios ajustes.", "", *contra(r, "birdnet"),
             *(["**Foto.** BioCLIP 2.5 sin nuestra capa: la especie cuyo nombre se parece más a la foto. Es el ojo del computador; el de la página no trae nombres.", "",
@@ -173,7 +188,7 @@ def completo(r, e):
 
 def corto(r, e):
     frase, cuentas = cuantas_reconoce(e)
-    return [*frase, *cuentas, "Qué tan seguido acierta de primera, con el lugar puesto y entre paréntesis el intervalo de 95 %:", "", *aciertos(r)]
+    return [*frase, *cuentas, "Qué tan seguido acierta de primera, con el lugar puesto y entre paréntesis el intervalo de 95 %:", "", *aciertos(r), *contra_la_hackathon(r)]
 
 
 DOCUMENTOS = {RAIZ / "mundo" / "README.md": completo, RAIZ / "README.md": corto, RAIZ / "huggingface" / "mundo" / "README.md": corto}
@@ -186,8 +201,11 @@ def poner(texto, bloque):
 
 
 def main():
+    viejo = [p.name for p in RESULTADOS.glob("*.json") if p.stat().st_mtime > (RESULTADOS / "especies.json").stat().st_mtime]
+    if viejo:
+        raise SystemExit(f"La cuenta de especies es anterior a {', '.join(viejo)}: falta correr contar_especies.py")
     leer = lambda n: json.loads((RESULTADOS / f"{n}.json").read_text(encoding="utf-8"))
-    r, e, n = {n: leer(n) for n in ("sonido", "foto", "foto_grande") if (RESULTADOS / f"{n}.json").exists()}, leer("especies"), con_que_se_entreno()
+    r, e, n = {n: leer(n) for n in ("sonido", "foto", "foto_grande", "bogota") if (RESULTADOS / f"{n}.json").exists()}, leer("especies"), con_que_se_entreno()
     for ruta, escribe in DOCUMENTOS.items():
         if ruta.exists():
             ruta.write_text(sueltos(poner(ruta.read_text(encoding="utf-8"), escribe(r, e)), n), encoding="utf-8", newline="\n")

@@ -124,8 +124,6 @@ def contar(v, c, otros, ruta=None, c_solo=None):
     c_solo: los ajustes de BioCLIP sin lo nuestro, si esta el ojo grande."""
     filas, numero = v.filas, {x["nombre_cientifico"]: i for i, x in enumerate(aves())}
     print(f"\n{len(filas)} fotos; {v.faltan} no se pudieron abrir o no se han mirado")
-    if ruta and v.faltan > 0.01 * len(filas):
-        raise SystemExit("Falta mirar parte del examen")
     ids, real, gente = [x["foto"] for x in filas], np.array([numero[x["especie"]] for x in filas]), como_fotografia_la_gente(filas)
     if ruta and ruta.exists():
         r = Respuestas.abrir(ruta, c, ids)
@@ -170,7 +168,12 @@ def main():
         for red in redes:
             revisar(red)
     v, no = Vistas("fotos_mundo", parte, redes), Vistas("fotos_no_aves", parte, (NOMBRE,))
-    if not args.final:
+    if args.final:                                   # antes de contestar la primera: el examen no puede quedar a medias
+        raras = Vistas("fotos_raras", parte, redes)
+        for nombre, x in (("fotos_mundo", v), ("fotos_raras", raras), ("fotos_no_aves", no)):
+            if x.faltan > 0.01 * len(x.filas):
+                raise SystemExit(f"Falta mirar parte de {nombre}: {x.faltan} fotos")
+    else:
         filas, numero = v.filas, {x["nombre_cientifico"]: i for i, x in enumerate(aves())}
         real, gente = np.array([numero[x["especie"]] for x in filas]), como_fotografia_la_gente(filas)
         k = np.random.default_rng(0).permutation(len(filas))[:CALIBRAN]
@@ -194,7 +197,7 @@ def main():
         contar(v, c, otros, c_solo=c_solo)
         return
     sale = contar(v, c, otros, CALCULOS / f"examen_{bloque}.npz", c_solo)
-    sale["raras"] = contar(Vistas("fotos_raras", parte, redes), c, {}, CALCULOS / f"examen_{bloque}_raras.npz", c_solo)
+    sale["raras"] = contar(raras, c, {}, CALCULOS / f"examen_{bloque}_raras.npz", c_solo)
     guardar_resultado(bloque, sale)
 
 

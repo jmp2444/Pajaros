@@ -39,14 +39,14 @@ def en_colombia(la, lo):
 
 def continente(la, lo):
     """El continente de cada punto, a grandes rasgos. Norteamerica llega hasta Panama. Turquia y Arabia cuentan en Asia, y Nueva Guinea y las
-    islas del Pacifico, en Oceania. Lo que queda al sur de 60 grados no es de ninguno."""
+    islas del Pacifico, en Oceania. Lo que queda al sur de 60 grados, o no trae el sitio, no es de ninguno."""
     la, lo = np.asarray(la, float), np.asarray(lo, float)
     america = lo < np.where(la >= 0, -32, -28)
     # la costa norte de Africa sube y baja; el mar Rojo va de Suez a Yemen
     norte_de_africa = np.select([lo < -1, lo < 11.6, lo < 25.5], [35.95, 37.5, 33.5], 31.9)
     mar_rojo = np.maximum(34.2, 32.5 + (30 - la) * 0.617)
     return np.select(
-        [la < -60,
+        [(la < -60) | np.isnan(la) | np.isnan(lo),
          ((lo < -130) & (la < 30)) | ((lo > 130.5) & (la < 21)) | ((lo > 112) & (la < -11)),
          america & ((la >= 12.6) | ((la >= 7.2) & (lo < -77.2) & ~en_colombia(la, lo))),
          america,

@@ -1,25 +1,35 @@
 {
  "sonido": {
+  "cabeza": "f955f0c07a41",
   "ventanas": 12,
+  "filo": 0.7,
+  "volumen": 0.35,
   "lugar_peso": 0.7,
-  "lugar_piso": 1e-05,
+  "lugar_piso": 1e-06,
   "lugar_desconocida": 0.003,
-  "ave_base": -3.2257,
+  "ave_base": -3.185,
   "ave_pesos": {
-   "mejor": 0.4128,
-   "otra": -1.173,
-   "claro": 0.7272
+   "mejor": 0.2311,
+   "otra": -1.1109,
+   "claro": 1.0325
   },
-  "umbral_no_ave": 0.3478,
+  "umbral_no_ave": 0.3564,
   "sin_lugar": {
-   "temperatura": 0.91,
-   "umbral_ave": 0.644,
-   "umbral_quiza": 0.48
+   "temperatura": 0.96,
+   "umbral_ave": 0.608,
+   "umbral_quiza": 0.131
   },
   "con_lugar": {
-   "temperatura": 1.054,
-   "umbral_ave": 0.615,
-   "umbral_quiza": 0.459
+   "temperatura": 1.111,
+   "umbral_ave": 0.556,
+   "umbral_quiza": 0.188
   }
+ },
+ "birdnet": {
+  "filo": 1.0,
+  "volumen": 0.35,
+  "lugar_peso": 0.3,
+  "lugar_piso": 1e-07,
+  "lugar_desconocida": 0.02
  }
 }

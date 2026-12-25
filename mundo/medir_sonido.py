@@ -22,6 +22,7 @@ from functools import lru_cache
 
 import numpy as np
 
+import atencion
 from calibrar import MODOS, POR_VEZ, Respuestas, ajustar, ajustar_lugar, error, guardar, guardar_resultado, informe, leer_calibracion
 from comun import CALCULOS, DATOS, leer
 from decidir import CABEZA_SONIDO, REDES, S, VENTANAS, con_lugar, es_ave, huella, juntar, oir_ventanas, otra_cosa, otras_cosas, seguridad, senales
@@ -37,6 +38,16 @@ NOMBRES = ("parejo", "comunes")                      # en el orden de VALIDA
 # (tabla, carpeta de calculos). Todo se oye con el mismo tope de tramos que las aves; los ruidos duran 5 s
 NO_AVES = [("prueba_no_aves", "prueba_no_aves_12"), ("prueba_ruido", "prueba_ruido")]
 BIRDNET = {"parejo": ("prueba_sonido_12", "prueba_sonido_completo"), "comunes": ("comunes_sonido_completo",)}   # lo que dijo BirdNET+ completo
+
+
+def falta_por_birdnet(nombre, ids):
+    """Las grabaciones que BirdNET+ completo no ha oido."""
+    faltan = set(ids)
+    for p in [p for c in BIRDNET[nombre] for p in sorted((CALCULOS / c / "birdnet").glob("0*.npz"))]:
+        with np.load(p) as z:
+            if "logits" in z:
+                faltan -= set(z["id"].tolist())
+    return faltan
 
 
 def solo_birdnet(nombre, ids, ajustes):
@@ -66,25 +77,36 @@ class Oidas:
         veces = Counter(x["id"] for x in filas)
         f = [x for x in filas if veces[x["id"]] == 1]
         v = {m: ventanas_de(carpeta, m, [x["id"] for x in f], VENTANAS) for m in REDES}
-        hay = [i for i in range(len(f)) if all(i in v[m] for m in REDES)]
+        self.atento = bool(la_nuestra().get("atencion"))
+        hay = [i for i in range(len(f)) if all(i in v[m] for m in REDES) and (not self.atento or (atencion.CARPETA / f"{f[i]['id']}.npy").exists())]
         self.faltan = [f[i]["id"] for i in set(range(len(f))) - set(hay)]
         self.filas, self.v = [f[i] for i in hay], [{m: v[m][i][0] for m in REDES} for i in hay]
         self.fuerte = [v[REDES[0]][i][1] for i in hay]
         self.real = np.array([NUM.get(x["especie"], -1) for x in self.filas])
 
+    def tanda(self, donde):
+        """Lo que oyeron las redes en unas grabaciones, y cuantos tramos tiene cada una. Los bloques de atencion se leen del disco al
+        usarlos: los de un examen completo no caben en la memoria."""
+        cuantos = [len(self.v[k][REDES[0]]) for k in donde]
+        t = {m: np.concatenate([self.v[k][m] for k in donde]) for m in REDES}
+        if self.atento:
+            t["atencion"] = np.concatenate([atencion.de(self.filas[k]["id"]) for k in donde])
+            if len(t["atencion"]) != sum(cuantos):
+                raise SystemExit(f"Los tramos de atencion no son los mismos en {[self.filas[k]['id'] for k in donde][:3]}...")
+        return t, cuantos
+
     def en_la_lista(self, i, g, c, juntas=40):
         """{modo: (n, 2)}: si la especie anotada sale en "Aves en la grabacion", y cuantas aves salen ahi. Sale la que algun tramo
         diga con seguridad de "ave" o de "quiza", igual que en motor.py."""
-        v, real, sale = self.v[i], self.real[i], {modo: np.zeros((len(self.v[i]), 2), np.int16) for modo in MODOS}
-        for k in range(0, len(v), juntas):
-            tanda = v[k:k + juntas]
-            t = {m: np.concatenate([x[m] for x in tanda]) for m in REDES}
-            s, cual = oir_ventanas(t), k + np.repeat(np.arange(len(tanda)), [len(x[REDES[0]]) for x in tanda])
+        van, real, sale = range(len(self.v))[i], self.real[i], {modo: np.zeros((len(self.real[i]), 2), np.int16) for modo in MODOS}
+        for k in range(0, len(van), juntas):
+            t, cuantos = self.tanda(van[k:k + juntas])
+            s, cual = oir_ventanas(t), k + np.repeat(np.arange(len(cuantos)), cuantos)
             hay = es_ave(senales(s, otras_cosas(t).max(1)), c) >= c["umbral_no_ave"]
             for modo in MODOS:
                 p = seguridad(con_lugar(s, g[cual] if modo == "con_lugar" else None, c), c[modo]["temperatura"])
                 e, dice = p.argmax(1), hay & (p.max(1) >= c[modo]["umbral_quiza"])
-                for n in range(k, k + len(tanda)):
+                for n in range(k, k + len(cuantos)):
                     lista = set(e[dice & (cual == n)].tolist())
                     sale[modo][n] = real[n] in lista, len(lista)
         return sale
@@ -92,11 +114,11 @@ class Oidas:
     def puntajes(self, i=slice(None), juntas=40):
         """(puntajes sin lugar (n, especies), senales de "aqui hay un ave"). Van varias grabaciones por cuenta: es mucho
         mas rapido que recorrer la cabeza completa en la memoria por cada una."""
-        v, e, filo, volumen = self.v[i], self.fuerte[i], la_nuestra().get("filo", 1.0), la_nuestra().get("volumen", 0.0)
-        s, otra = np.zeros((len(v), S), np.float32), np.zeros(len(v))
-        for k in range(0, len(v), juntas):
-            t = {m: np.concatenate([x[m] for x in v[k:k + juntas]]) for m in REDES}
-            corte = np.cumsum([len(x[REDES[0]]) for x in v[k:k + juntas]])[:-1]
+        van, e, filo, volumen = range(len(self.v))[i], self.fuerte[i], la_nuestra().get("filo", 1.0), la_nuestra().get("volumen", 0.0)
+        s, otra = np.zeros((len(van), S), np.float32), np.zeros(len(van))
+        for k in range(0, len(van), juntas):
+            t, cuantos = self.tanda(van[k:k + juntas])
+            corte = np.cumsum(cuantos)[:-1]
             for n, (p, o) in enumerate(zip(np.split(oir_ventanas(t), corte), np.split(otras_cosas(t), corte)), k):
                 s[n], otra[n] = juntar(p, filo, e[n], volumen), otra_cosa(o)
         return s, senales(s, otra)
@@ -212,17 +234,21 @@ def main():
     else:
         calibrar()
     c, c_solo, todo, otros = leer_calibracion("sonido", huella(CABEZA_SONIDO)), leer_calibracion("birdnet"), {}, {}
-    for t, carpeta in NO_AVES:
-        o = Oidas(t, carpeta, [x for x in leer(DATOS / f"{t}.csv") if x["parte"] == ("examen" if args.final else "ajuste")])
-        if args.final and len(o.faltan) > 0.01 * len(o.filas):
-            raise SystemExit(f"Falta oir parte de {t}: {o.faltan[:10]}")
+    ruidos = {t: Oidas(t, carpeta, [x for x in leer(DATOS / f"{t}.csv") if x["parte"] == ("examen" if args.final else "ajuste")]) for t, carpeta in NO_AVES}
+    aves = {nombre: Oidas(t, f"{t}_12", las_de(t, "examen")) if args.final else Oidas(t, carpeta, las_de(t, parte))
+            for nombre, (t, parte, carpeta) in zip(NOMBRES, VALIDA)}
+    if args.final:                                   # antes de contestar la primera: el examen no puede quedar a medias
+        for k, o in (ruidos | aves).items():
+            if len(o.faltan) > 0.01 * len(o.filas):
+                raise SystemExit(f"Falta oir parte de {k}: {len(o.faltan)} grabaciones, {o.faltan[:10]}")
+        for nombre, o in aves.items():
+            if faltan := falta_por_birdnet(nombre, [x["id"] for x in o.filas]):
+                raise SystemExit(f"Falta oir con BirdNET+ completo {len(faltan)} grabaciones de {nombre}: {sorted(faltan)[:10]}")
+    for t, o in ruidos.items():
         otros[t] = Respuestas(c).sumar(*o.puntajes())
-    for nombre, (t, parte, carpeta) in zip(NOMBRES, VALIDA):
-        o = Oidas(t, f"{t}_12", las_de(t, "examen")) if args.final else Oidas(t, carpeta, las_de(t, parte))
+    for nombre, o in aves.items():
         print(f"\n{nombre}: {len(o.filas)} grabaciones; {len(o.faltan)} no se pudieron abrir o no se han oido")
         ruta = CALCULOS / f"examen_sonido_{nombre}.npz"
-        if args.final and len(o.faltan) > 0.01 * len(o.filas):
-            raise SystemExit(f"Falta oir parte del examen: {o.faltan[:10]}")
         if args.final and ruta.exists():
             r = Respuestas.abrir(ruta, c, [x["id"] for x in o.filas])
         else:

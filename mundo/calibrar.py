@@ -52,17 +52,16 @@ def ajustar_lugar(s, g, real, peso):
 def umbrales(seguro, bien, peso):
     """"ave": el corte mas bajo que deja 90 % de aciertos, pero nunca menos de 0,5. Si casi todo se acierta, el corte se iria a cero y
     diria "ave" hasta donde ni el modelo lo cree. "quiza": desde donde acierta al menos 1 de cada 4. Entre 11.131 especies eso ya
-    dice mucho, y la app avisa que no esta segura."""
+    dice mucho, y la app avisa que no esta segura. Ese punto se busca en la curva de aciertos segun la seguridad, obligada a subir
+    (regresion isotonica): con tramos sueltos, donde hay pocas dudosas el corte se iba demasiado arriba."""
+    from sklearn.isotonic import IsotonicRegression
     k = np.argsort(-seguro)
     acum = np.cumsum((bien * peso)[k]) / np.cumsum(peso[k])
     sirve = np.flatnonzero(acum >= 0.90)
     ave = max(float(seguro[k][sirve[-1]]), 0.5) if len(sirve) else 0.9
-    quiza, tramos = 0.15, np.linspace(0.02, ave, 20)
-    for a, b in zip(tramos[:-1], tramos[1:]):
-        t = (seguro >= a) & (seguro < b)
-        if t.sum() > 25 and np.average(bien[t], weights=peso[t]) >= 0.25:
-            quiza = float(a)
-            break
+    curva = IsotonicRegression(out_of_bounds="clip").fit(seguro, bien.astype(float), sample_weight=peso).predict(seguro[k])
+    sirve = np.flatnonzero(curva >= 0.25)
+    quiza = float(seguro[k][sirve[-1]]) if len(sirve) else ave
     return {"umbral_ave": round(ave, 3), "umbral_quiza": round(min(quiza, ave), 3)}
 
 
@@ -120,7 +119,10 @@ class Respuestas:
 
     def guardar(self, ruta, ids):
         """Las respuestas una por una, con los ajustes con que se dieron: asi la cuenta se puede repetir sin volver a contestar."""
-        np.savez(ruta, id=np.array(ids), ajustes=json.dumps(self.c), **{k: self[k] for k in self.partes[0]})
+        parcial = ruta.with_suffix(".tmp")
+        with open(parcial, "wb") as f:                          # de una vez: si se corta, no queda un examen a medias
+            np.savez(f, id=np.array(ids), ajustes=json.dumps(self.c), **{k: self[k] for k in self.partes[0]})
+        parcial.replace(ruta)
 
     @classmethod
     def abrir(cls, ruta, c, ids):

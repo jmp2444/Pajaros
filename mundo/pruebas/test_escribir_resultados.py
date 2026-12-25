@@ -53,6 +53,12 @@ def test_las_cifras_llegan_a_los_documentos():
             assert not linea.startswith("|") or linea.count("|") > 3
     entero = "\n".join(e.completo(resultados(), especies))
     assert "entre −4,0 y +4,1" in entero and "BirdNET+ solo" in entero and "BioCLIP 2.5 solo" in entero and "| De peces | 100 | 10,0 % | 0,0 % |" in entero
+    assert "hackathon" not in entero
+    uno = {"top1": 0.65, "top3": 0.835, "por_especie": 0.6, "ic95": [0.585, 0.697]}
+    con_bogota = resultados() | {"bogota": {"grabaciones": 390, "quitadas": 4, "personas": 76, "especies": 20} | {
+        k: uno for k in ("hackathon", "entre_23", "entre_todas", "entre_todas_en_bogota")}}
+    for escribe in (e.completo, e.corto):
+        assert "| El de la hackathon, entre 23 aves | **65,0 %** (58,5 a 69,7) | 83,5 % | 60,0 % |" in "\n".join(escribe(con_bogota, especies))
     solo_pagina = {k: v for k, v in resultados().items() if k != "foto_grande"}
     for grupo in especies.values():
         del grupo["foto, computador"], grupo["canto o foto, computador"]

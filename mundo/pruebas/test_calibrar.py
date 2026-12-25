@@ -50,6 +50,14 @@ def test_el_corte_de_ave_no_se_cae_cuando_casi_todo_se_acierta():
     assert bien.mean() > 0.9 and c["umbral_ave"] == 0.5 and c["umbral_quiza"] <= c["umbral_ave"]
 
 
+def test_el_corte_de_quiza_no_sube_porque_haya_pocas_dudosas():
+    """Con el lugar puesto casi todo sale seguro: hay unas pocas entre 0,1 y 0,5, y aun asi el corte cae donde se acierta 1 de cada 4."""
+    azar = np.random.default_rng(1)
+    seguro = np.r_[azar.uniform(0.6, 1, 2500), azar.uniform(0, 0.6, 330)]
+    bien = azar.random(2830) < seguro
+    assert 0.15 < umbrales(seguro, bien, np.ones(2830))["umbral_quiza"] < 0.33
+
+
 def test_la_calibracion_es_de_la_cabeza_que_se_va_a_usar(tmp_path, monkeypatch):
     una, otra = tmp_path / "una.npz", tmp_path / "otra.npz"
     una.write_bytes(b"pesos")
@@ -90,6 +98,8 @@ def test_cada_punto_cae_en_su_continente():
               "Oceania": [(-33.9, 151.2), (-41.3, 174.8), (-9.4, 147.2), (-9.4, 160.0), (13.5, 144.8), (-17.8, 178.0), (21.3, -157.9), (-17.5, -149.6), (-12.5, 130.8), (-0.9, 134.1)]}
     for k, puntos in sitios.items():
         assert dict(zip(puntos, continente(*zip(*puntos)))) == dict.fromkeys(puntos, k)
+    nada = float("nan")
+    assert continente([nada, 4.7, nada, -75.0], [nada, nada, 100.0, 0.0]).tolist() == [""] * 4        # sin sitio, o en la Antartida
 
 
 def test_el_intervalo_cuenta_personas_y_no_grabaciones():
