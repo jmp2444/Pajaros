@@ -40,6 +40,7 @@ El objetivo del proyecto no se limita a maximizar la exactitud en condiciones co
 - [Reproducibilidad](#reproducibilidad)
 - [Estructura del repositorio](#estructura-del-repositorio)
 - [Limitaciones y trabajo futuro](#limitaciones-y-trabajo-futuro)
+- [Extensión: aves del mundo](#extensión-aves-del-mundo)
 - [Equipo y contribuciones](#equipo-y-contribuciones)
 - [Créditos y reconocimientos](#créditos-y-reconocimientos)
 
@@ -203,6 +204,19 @@ python web/construir.py --corrida R6-b0-mas-datos
 - Abordar la clasificación multietiqueta para vocalizaciones simultáneas.
 - Procesar grabaciones de larga duración en parques y humedales mediante detección temporal de eventos.
 - Integrar las observaciones confirmadas con eBird, siempre con el consentimiento explícito del usuario.
+
+## Extensión: aves del mundo
+
+Después de la hackathon, el sistema se amplió de 23 a las **11.131 especies** de aves de la lista AviList 2025. No es una red entrenada desde cero: son capas propias encima de cinco redes abiertas y congeladas (BirdNET+ V3.0.1, Perch 2, Bio-DINO, BioCLIP 2.5 y el modelo geográfico de BirdNET).
+
+<!-- resultados -->
+<!-- fin resultados -->
+
+- **Página:** `web/publico/mundo/`. Canto, foto y lugar en el navegador; nada sale del dispositivo.
+- **En el computador:** `abrir_mundo.cmd`, con una red de fotos más grande.
+- **Método, resultados completos, límites y cómo repetirlo:** [`mundo/README.md`](mundo/README.md). **Créditos:** [`mundo/CREDITOS.md`](mundo/CREDITOS.md).
+
+Las cifras de esta extensión no se comparan con las de arriba: el examen es otro y las especies también.
 
 ## Equipo y contribuciones
 
