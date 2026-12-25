@@ -91,7 +91,7 @@ def abrir_audio(ruta, max_s=60):
         partes, van = [], 0
         with av.open(str(ruta)) as c:
             pista = c.streams.audio[0]
-            pista.thread_type = "AUTO"
+            pista.codec_context.thread_type = "AUTO"
             a32 = av.AudioResampler(format="flt", layout="mono", rate=SR)
             try:
                 for cuadro in c.decode(pista):
