@@ -32,6 +32,7 @@ CANTOS = RAIZ / "web" / "publico" / "cantos"
 sys.path[:0] = [str(RAIZ / "mundo"), str(RAIZ / "web")]
 from comun import aves, ffmpeg  # noqa: E402
 from construir_mundo import foto_fija  # noqa: E402
+from decidir import que_tan_comun  # noqa: E402
 
 LADO, ESPECIES = 252, 9000
 CONTRATO = {"entrada": "foto", "lado": LADO, "media": [.5] * 3, "desv": [.5] * 3, "rejilla": 18, "peso_recorte": 0.666667}
@@ -42,6 +43,10 @@ def dibujos():
     """(ESPECIES, 3 filas, 2 columnas, 3 colores) con 1 y -1, todos distintos. La columna 0 se repite al otro lado."""
     k = np.random.default_rng(7).permutation(2**18)[:ESPECIES]
     return (k[:, None] >> np.arange(18) & 1).reshape(-1, 3, 2, 3) * 2 - 1
+
+
+def comunes(especies):
+    return [round(float(v), 2) for v in que_tan_comun()[especies]]
 
 
 def ojo():
@@ -74,7 +79,7 @@ def ojo():
     s = onnxruntime.InferenceSession(b, providers=["CPUExecutionProvider"])
     sal = s.run(["logits"], {"foto": foto_fija(LADO)})[0][0]
     k = np.linspace(0, ESPECIES, 40).astype(int).tolist()
-    (SALE / "ojo.json").write_text(json.dumps({"partes": ["ojo.onnx.0", "ojo.onnx.1"], "bytes": len(b), **CONTRATO, "especies": especies,
+    (SALE / "ojo.json").write_text(json.dumps({"partes": ["ojo.onnx.0", "ojo.onnx.1"], "bytes": len(b), **CONTRATO, "especies": especies, "comun": comunes(especies),
                                                "control": {"salidas": k, "logits": [float(sal[i]) for i in k]}}))
     return d, especies
 
@@ -94,7 +99,8 @@ def ojo_real():
     onnx.save(armar_ojo.a_fp16(armar_ojo.a_int8(m)), ruta)
     total, partes = armar_ojo.partir(ruta)
     ruta.unlink()
-    (destino / "ojo.json").write_text(json.dumps({"partes": partes, "bytes": total, **CONTRATO, "especies": [int(e) for e in c["especies"]]}))
+    (destino / "ojo.json").write_text(json.dumps({"partes": partes, "bytes": total, **CONTRATO, "especies": [int(e) for e in c["especies"]],
+                                                  "comun": comunes(c["especies"])}))
     construir_mundo.PUB = destino                                           # el control se arma igual que el de la pagina
     construir_mundo.control("ojo")
 

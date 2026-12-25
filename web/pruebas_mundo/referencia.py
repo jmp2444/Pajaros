@@ -160,6 +160,7 @@ def fotos():
     pedido = json.loads((SALIDAS / "fotos.json").read_text(encoding="utf-8"))
     c = json.loads((MUNDO / "calibracion.json").read_text(encoding="utf-8"))["foto"]
     ojo, d = abrir("ojo", Path(pedido["ojo"]))
+    c |= {} if "comun" in d else {"comun_peso": 0}         # un modelo que no lo trae no lo cuenta
     especies, sale = np.array(d["especies"]), []
     ver = lambda foto, caja=None: ojo.run(["logits", "mapa"], {d["entrada"]: a_entrada([encuadrar(foto, caja)])})
     for ruta in pedido["fotos"]:

@@ -24,8 +24,15 @@ const python = (...a) => execFileSync(path.join(RAIZ, ".venv", "Scripts", "pytho
 
 // Un navegador por tanda. extra: banderas de Chrome. Firefox y WebKit, el motor de Safari, son los que trae Playwright.
 // Xeno-canto queda fuera de alcance: las pruebas no le piden nada, ni por descuido
-const OTROS = { firefox, webkit };
-const lanzar = (extra = [], ventana = false) => chromium.launch({ channel: process.env.NAVEGADOR || "chrome", headless: !ventana, args: ["--autoplay-policy=no-user-gesture-required", "--host-resolver-rules=MAP xeno-canto.org 127.0.0.1:9", ...extra] });
+const OTROS = { firefox, webkit }, abiertos = new Set();
+async function lanzar(extra = [], ventana = false) {
+  const n = await chromium.launch({ channel: process.env.NAVEGADOR || "chrome", headless: !ventana, args: ["--autoplay-policy=no-user-gesture-required", "--host-resolver-rules=MAP xeno-canto.org 127.0.0.1:9", ...extra] });
+  abiertos.add(n);
+  n.on("disconnected", () => abiertos.delete(n));
+  return n;
+}
+// Una prueba que se cae no alcanza a cerrar el suyo, y cada uno ocupa casi un giga
+const cerrarTodo = () => Promise.all([...abiertos].map(n => n.close()));
 
 // Abre la página en un contexto nuevo (sin nada guardado) y espera a que arranque.
 //   ancho: 390 es un celular. calib: cambia números de la calibración, con lugar y sin lugar. contexto: opciones de playwright.
@@ -91,4 +98,4 @@ async function contraPython(p, red, rutas) {
   });
 }
 const mediana = v => [...v].sort((a, b) => a - b)[v.length >> 1];
-module.exports = { OTROS, OJO, MOTORES, AQUI, RAIZ, SALIDAS, falso, ok, cuentas, python, lanzar, abrir, foto, respuesta, FINAL, canto, subirFoto, contraPython, servir, sellar, EJEMPLO, mediana, fs, path };
+module.exports = { OTROS, OJO, MOTORES, AQUI, RAIZ, SALIDAS, falso, ok, cuentas, python, lanzar, cerrarTodo, abrir, foto, respuesta, FINAL, canto, subirFoto, contraPython, servir, sellar, EJEMPLO, mediana, fs, path };

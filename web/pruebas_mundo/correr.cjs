@@ -11,7 +11,7 @@
 //   node correr.cjs fotoreal            la red de fotos de verdad, con falsos.py real
 //   node correr.cjs ajuste              120 cantos y fotos de verdad contra el motor de Python; pide data/
 // Deja las capturas en capturas/ y los números en salidas/.
-const { cuentas } = require("./comun.cjs");
+const { cuentas, cerrarTodo } = require("./comun.cjs");
 const TANDAS = ["cuenta", "paridad", "tiempos", "estados", "microfono", "largo", "lugar", "fichas", "foto", "lista", "completo", "servidor", "red", "versiones", "carreras", "hilos", "accesible"];
 const GRUPOS = { todo: [...TANDAS, "otros", "memoria", "fotoreal"], oido: ["paridad", "estados", "largo", "microfono", "tiempos", "memoria", "otros", "servidor", "red", "versiones", "carreras"], ojo: ["foto", "fotoreal", "memoria", "servidor"],
   calibracion: ["cuenta", "paridad", "estados", "servidor"], fichas_csv: ["fichas", "lista", "red"] };
@@ -21,8 +21,9 @@ const GRUPOS = { todo: [...TANDAS, "otros", "memoria", "fotoreal"], oido: ["pari
     console.log(`\n${t}`);
     try { await require(`./p_${t}.cjs`)(); }
     catch (e) { console.log(`  FALLA ${t} se cayó: ${e.stack}`); process.exitCode = 1; }
+    await cerrarTodo();
   }
   const { bien, mal } = cuentas();
   console.log(`\n${bien} bien, ${mal} mal`);
-  process.exit(mal ? 1 : process.exitCode);                  // si una se cayó, cierra también el navegador que dejó abierto
+  process.exit(mal ? 1 : process.exitCode);
 })();
