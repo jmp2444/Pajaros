@@ -1,5 +1,6 @@
 """Lo que comparten los scripts del modelo mundial: rutas, tablas y lectura de audio."""
 import csv
+import gc
 import gzip
 import shutil
 import subprocess
@@ -88,30 +89,36 @@ def abrir_audio(ruta, max_s=60):
     """
     try:
         import av
-        partes, van = [], 0
-        with av.open(str(ruta)) as c:
-            pista = c.streams.audio[0]
-            pista.codec_context.thread_type = "AUTO"
-            a32 = av.AudioResampler(format="flt", layout="mono", rate=SR)
-            try:
-                for cuadro in c.decode(pista):
-                    for q in a32.resample(cuadro):
-                        partes.append(q.to_ndarray().ravel())
-                        van += partes[-1].size
-                    if van >= max_s * SR:
-                        break
-                partes += [q.to_ndarray().ravel() for q in a32.resample(None)]
-            except av.error.FFmpegError:
-                if not partes:            # un archivo cortado a la mitad sirve hasta donde llegue
-                    raise
-        y = np.concatenate(partes)[:max_s * SR] if partes else np.zeros(0, np.float32)
     except ImportError:
         y = _con_programa(ruta, max_s)
-    except (av.error.FFmpegError, IndexError) as e:
-        raise ArchivoMalo(f"no pude abrir el audio: {type(e).__name__}") from e
+    else:
+        try:
+            y = _con_libreria(av, ruta, max_s)
+        except (av.error.FFmpegError, IndexError) as e:
+            raise ArchivoMalo(f"no pude abrir el audio: {type(e).__name__}") from e
+        finally:
+            gc.collect(1)            # av deja 8 hilos vivos por archivo hasta que Python recoge lo que sobro
     if len(y) < SR // 2:
         raise ArchivoMalo("sin audio util")
     return np.nan_to_num(y.astype(np.float32)).copy()
+
+
+def _con_libreria(av, ruta, max_s):
+    partes, van = [], 0
+    with av.open(str(ruta)) as c:
+        a32 = av.AudioResampler(format="flt", layout="mono", rate=SR)
+        try:
+            for cuadro in c.decode(c.streams.audio[0]):
+                for q in a32.resample(cuadro):
+                    partes.append(q.to_ndarray().ravel())
+                    van += partes[-1].size
+                if van >= max_s * SR:
+                    break
+            partes += [q.to_ndarray().ravel() for q in a32.resample(None)]
+        except av.error.FFmpegError:
+            if not partes:                # un archivo cortado a la mitad sirve hasta donde llegue
+                raise
+    return np.concatenate(partes)[:max_s * SR] if partes else np.zeros(0, np.float32)
 
 
 def _con_programa(ruta, max_s):
