@@ -1,0 +1,9 @@
+# .venv-dml: entrenar_oido.py y entrenar_ojo.py en una tarjeta AMD o Intel, con PyTorch sobre DirectML
+#   uv venv --python 3.12 .venv-dml && uv pip install --python .venv-dml -r mundo/requisitos/entrenar.txt
+numpy==1.26.4
+requests==2.34.2
+Pillow==13.0.0
+onnxruntime==1.32.0
+protobuf==7.37.1
+torch==2.4.1
+torch-directml==0.2.5.dev240914
