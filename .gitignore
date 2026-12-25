@@ -29,3 +29,12 @@ web/publico/ort/
 web/publico/*.onnx
 web/.wrangler/
 !web/publico/cantos/*.mp3
+
+# Modelo mundial: los modelos base, los listados crudos y lo que se calcula no se suben
+modelos_base/
+huggingface/
+.venv-gpu/
+mundo/datos/crudo/
+mundo/datos/*.npy
+mundo/calculos/
+runs/registros/
