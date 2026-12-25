@@ -210,6 +210,36 @@ python web/construir.py --corrida R6-b0-mas-datos
 Después de la hackathon, el sistema se amplió de 23 a las **11.131 especies** de aves de la lista AviList 2025. No es una red entrenada desde cero: son capas propias encima de cinco redes abiertas y congeladas (BirdNET+ V3.0.1, Perch 2, Bio-DINO, BioCLIP 2.5 y el modelo geográfico de BirdNET).
 
 <!-- resultados -->
+**Reconoció 8.562 especies de aves**, el 78 % de las 10.976 que viven hoy: las acertó de primera, al menos una vez, con cantos y fotos recientes de personas que no entrenaron nada de esa especie. En 8.323 acertó la mitad de las veces o más. Otras 2.012 no quedaron en ningún examen: de la mayoría no hay un canto ni una foto reciente de alguien que no haya entrenado.
+
+| Con qué | Especies con prueba | Acertó alguna vez | Acertó la mitad o más |
+|---|---|---|---|
+| Canto | 2.753 | 2.346 (85 %) | 2.307 (84 %) |
+| Foto, en la página | 8.837 | 8.445 (96 %) | 8.183 (93 %) |
+| Canto o foto, en la página | 8.964 | 8.562 (96 %) | 8.323 (93 %) |
+| Canto o foto, en la página, aves de Colombia | 1.432 | 1.394 (97 %) | 1.358 (95 %) |
+
+Qué tan seguido acierta de primera, con el lugar puesto y entre paréntesis el intervalo de 95 %:
+
+| Examen | Muestras | Especies | Por especie | Entre las 5 primeras | Como lo hace la gente | Por especie, sin lugar | Como la gente, sin lugar |
+|---|---|---|---|---|---|---|---|
+| Canto, parejo | 4.811 | 2.725 | **78,4 %** (76,1 a 80,5) | 90,4 % | 85,1 % (80,9 a 88,8) | 75,4 % | 84,3 % |
+| Canto, aves comunes | 1.603 | 430 | **85,6 %** (83,1 a 88,2) | 96,4 % | 86,7 % (84,4 a 89,0) | 85,7 % | 86,0 % |
+| Foto en la página | 16.491 | 6.522 | **89,6 %** (88,9 a 90,3) | 96,3 % | 88,0 % (86,1 a 89,8) | 77,4 % | 76,8 % |
+| Foto en la página, solo tomadas desde agosto | 6.672 | 4.408 | **88,4 %** (87,3 a 89,4) | 95,9 % | 84,5 % (81,0 a 87,8) | 76,4 % | 71,6 % |
+| Foto en la página, especies raras | 4.837 | 2.315 | **83,4 %** (82,2 a 84,7) | 95,0 % | 86,4 % (85,2 a 87,7) | 64,8 % | 72,7 % |
+
+### Frente al modelo de la hackathon
+
+Las grabaciones de campo de Bogotá con que se midió el modelo de 23 aves: 388, de 20 especies y 74 personas. Quedaron fuera las 6 que este modelo usó para entrenar o calibrar. Aquí los dos contestan siempre un ave, sin rechazos. Es una referencia y no un examen limpio: casi todas son de antes de abril de 2026, y las redes de partida pudieron oírlas al entrenarse.
+
+| Modelo | Acierta de primera | Entre las 3 primeras | Por especie |
+|---|---|---|---|
+| El de la hackathon, entre 23 aves | **68,3 %** (61,7 a 73,6) | 84,5 % | 61,5 % |
+| Este, entre las mismas 23 | **88,7 %** (86,1 a 93,1) | 97,2 % | 85,0 % |
+| Este, entre las 11.131 | **80,4 %** (77,8 a 86,6) | 92,3 % | 74,5 % |
+| Este, entre las 11.131, diciendo que es en Bogotá | **86,1 %** (83,6 a 91,1) | 95,4 % | 79,7 % |
+
 <!-- fin resultados -->
 
 - **Página:** `web/publico/mundo/`. Canto, foto y lugar en el navegador; nada sale del dispositivo.

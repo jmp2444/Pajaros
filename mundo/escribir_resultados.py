@@ -21,8 +21,9 @@ REGIONES = {"Colombia": "Colombia", "Suramerica": "Suramérica", "Norteamerica":
 GRUPOS = {"canto": "Canto", "foto, pagina": "Foto, en la página", "foto, computador": "Foto, en el computador",
           "canto o foto, pagina": "Canto o foto, en la página", "canto o foto, computador": "Canto o foto, en el computador"}
 NO_SON = {"prueba_no_aves": "cantos de ranas, insectos y mamíferos", "prueba_ruido": "ruidos de casa y de calle", "COCO": "fotos de cosas, gente y animales de casa",
-          "Amphibia": "fotos de ranas", "Insecta": "de insectos", "Arachnida": "de arañas", "Mammalia": "de mamíferos", "Mollusca": "de caracoles y otros moluscos",
-          "Plantae": "de plantas", "Actinopterygii": "de peces", "Reptilia": "de reptiles", "Fungi": "de hongos"}
+          "Amphibia": "fotos de ranas", "Insecta": "fotos de insectos", "Arachnida": "fotos de arañas", "Mammalia": "fotos de mamíferos",
+          "Mollusca": "fotos de caracoles y otros moluscos", "Plantae": "fotos de plantas", "Actinopterygii": "fotos de peces", "Reptilia": "fotos de reptiles",
+          "Fungi": "fotos de hongos"}
 
 
 def mil(n):

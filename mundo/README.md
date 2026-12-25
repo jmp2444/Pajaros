@@ -10,6 +10,94 @@ Es la continuación del modelo de 23 aves de Bogotá que el equipo entrenó en l
 ## Qué tan bien le va
 
 <!-- resultados -->
+**Reconoció 8.562 especies de aves**, el 78 % de las 10.976 que viven hoy: las acertó de primera, al menos una vez, con cantos y fotos recientes de personas que no entrenaron nada de esa especie. En 8.323 acertó la mitad de las veces o más. Otras 2.012 no quedaron en ningún examen: de la mayoría no hay un canto ni una foto reciente de alguien que no haya entrenado.
+
+| Con qué | Especies con prueba | Acertó alguna vez | Acertó la mitad o más |
+|---|---|---|---|
+| Canto | 2.753 | 2.346 (85 %) | 2.307 (84 %) |
+| Foto, en la página | 8.837 | 8.445 (96 %) | 8.183 (93 %) |
+| Canto o foto, en la página | 8.964 | 8.562 (96 %) | 8.323 (93 %) |
+| Canto o foto, en la página, aves de Colombia | 1.432 | 1.394 (97 %) | 1.358 (95 %) |
+
+### Qué tan seguido acierta
+
+La respuesta de primera, con el lugar puesto y entre paréntesis el intervalo de 95 %. "Por especie": todas pesan igual, y fallar en una rara cuesta lo mismo que en una común. "Como lo hace la gente": cada especie pesa lo que pesa entre lo que se sube.
+
+| Examen | Muestras | Especies | Por especie | Entre las 5 primeras | Como lo hace la gente | Por especie, sin lugar | Como la gente, sin lugar |
+|---|---|---|---|---|---|---|---|
+| Canto, parejo | 4.811 | 2.725 | **78,4 %** (76,1 a 80,5) | 90,4 % | 85,1 % (80,9 a 88,8) | 75,4 % | 84,3 % |
+| Canto, aves comunes | 1.603 | 430 | **85,6 %** (83,1 a 88,2) | 96,4 % | 86,7 % (84,4 a 89,0) | 85,7 % | 86,0 % |
+| Foto en la página | 16.491 | 6.522 | **89,6 %** (88,9 a 90,3) | 96,3 % | 88,0 % (86,1 a 89,8) | 77,4 % | 76,8 % |
+| Foto en la página, solo tomadas desde agosto | 6.672 | 4.408 | **88,4 %** (87,3 a 89,4) | 95,9 % | 84,5 % (81,0 a 87,8) | 76,4 % | 71,6 % |
+| Foto en la página, especies raras | 4.837 | 2.315 | **83,4 %** (82,2 a 84,7) | 95,0 % | 86,4 % (85,2 a 87,7) | 64,8 % | 72,7 % |
+
+En una grabación suelen cantar varias aves y la persona anotó una sola. La página también dice qué oye en cada momento: ahí aparece la anotada en el 92,8 % de las grabaciones de aves comunes, en listas de 1,4 aves en promedio.
+
+### Frente al modelo de la hackathon
+
+Las grabaciones de campo de Bogotá con que se midió el modelo de 23 aves: 388, de 20 especies y 74 personas. Quedaron fuera las 6 que este modelo usó para entrenar o calibrar. Aquí los dos contestan siempre un ave, sin rechazos. Es una referencia y no un examen limpio: casi todas son de antes de abril de 2026, y las redes de partida pudieron oírlas al entrenarse.
+
+| Modelo | Acierta de primera | Entre las 3 primeras | Por especie |
+|---|---|---|---|
+| El de la hackathon, entre 23 aves | **68,3 %** (61,7 a 73,6) | 84,5 % | 61,5 % |
+| Este, entre las mismas 23 | **88,7 %** (86,1 a 93,1) | 97,2 % | 85,0 % |
+| Este, entre las 11.131 | **80,4 %** (77,8 a 86,6) | 92,3 % | 74,5 % |
+| Este, entre las 11.131, diciendo que es en Bogotá | **86,1 %** (83,6 a 91,1) | 95,4 % | 79,7 % |
+
+### Por región
+
+Aciertos por especie, con el lugar puesto.
+
+| Región | Canto | Foto, página |
+|---|---|---|
+| Colombia | 75,9 % de 54 especies | 91,2 % de 413 especies |
+| Suramérica | 78,4 % de 570 especies | 90,2 % de 1.770 especies |
+| Norteamérica, Centroamérica y el Caribe | 84,2 % de 544 especies | 88,2 % de 1.298 especies |
+| Europa | 83,4 % de 369 especies | 82,5 % de 429 especies |
+| África | 70,1 % de 376 especies | 92,0 % de 983 especies |
+| Asia | 77,4 % de 701 especies | 88,5 % de 1.854 especies |
+| Oceanía | 74,2 % de 249 especies | 90,5 % de 793 especies |
+
+### Cuándo creerle
+
+| Con el lugar puesto | Canto | Foto, página |
+|---|---|---|
+| De lo que la gente sube, responde "ave" sin dudar en | 89,2 % | 91,1 % |
+| Y entonces acierta | 91,9 % | 94,2 % |
+| Si cada especie pesa igual, responde "ave" en | 82,5 % | 93,3 % |
+| Y entonces acierta | 87,7 % | 94,2 % |
+| Aves que rechaza por error | 1,9 % | 1,8 % |
+
+| Lo que no es un ave | Pruebas | Dijo un ave, segura o quizá | Dijo un ave segura |
+|---|---|---|---|
+| Cantos de ranas, insectos y mamíferos | 596 | 9,1 % | 4,5 % |
+| Ruidos de casa y de calle | 736 | 1,5 % | 0,7 % |
+| Fotos de insectos | 121 | 0,0 % | 0,0 % |
+| Fotos de ranas | 131 | 0,0 % | 0,0 % |
+| Fotos de cosas, gente y animales de casa | 568 | 0,5 % | 0,2 % |
+| Fotos de arañas | 120 | 0,0 % | 0,0 % |
+| Fotos de caracoles y otros moluscos | 116 | 0,0 % | 0,0 % |
+| Fotos de hongos | 101 | 0,0 % | 0,0 % |
+| Fotos de mamíferos | 119 | 0,8 % | 0,8 % |
+| Fotos de reptiles | 103 | 0,0 % | 0,0 % |
+| Fotos de peces | 110 | 0,0 % | 0,0 % |
+| Fotos de plantas | 115 | 0,0 % | 0,0 % |
+
+### Cuánto aporta lo nuestro
+
+Las mismas pruebas y el mismo lugar, sin lo que entrenamos. Aquí no se cuentan los rechazos.
+
+**Canto.** BirdNET+ V3.0.1 completo, sin nuestra capa ni Perch. No es la app de BirdNET, que tiene sus propios ajustes.
+
+| Examen | Con lo nuestro | BirdNET+ solo | Diferencia en puntos (95 %) |
+|---|---|---|---|
+| Canto, parejo, por especie, con lugar | 79,4 % | 71,6 % | entre +6,7 y +9,2 |
+| Canto, parejo, por especie, sin lugar | 76,1 % | 69,5 % | entre +5,6 y +7,7 |
+| Canto, parejo, como lo hace la gente, con lugar | 86,1 % | 85,5 % | entre −3,6 y +4,2 |
+| Canto, parejo, como lo hace la gente, sin lugar | 85,2 % | 84,8 % | entre −3,6 y +4,2 |
+| Canto, aves comunes, como lo hace la gente, con lugar | 87,8 % | 86,0 % | entre +0,5 y +3,1 |
+| Canto, aves comunes, como lo hace la gente, sin lugar | 86,6 % | 85,7 % | entre −0,5 y +2,4 |
+
 <!-- fin resultados -->
 
 ## Cómo se usa
@@ -27,9 +115,9 @@ abiertos, congelados, y encima entrenamos lo nuestro en un portátil.
 
 | Parte | Modelo de partida | Lo que le agregamos |
 |---|---|---|
-| Canto | [BirdNET+ V3.0.1](https://birdnet.cornell.edu) y [Perch 2](https://arxiv.org/abs/2508.04665) convierten cada 5 segundos en 2.816 números | Las capas de atención que trae el BirdNET+ completo y no su versión liviana, comprimidas a 25 MB, y una capa que corrige lo que dicen los dos, entrenada con <!--=cantos-->CUANTOS<!--=--> grabaciones hechas desde abril de 2026, que ellos no pudieron oír |
-| Foto, página | [Bio-DINO M/14](https://huggingface.co/birder-project/rope_deit3_m14_dino-v2-dist-bio) convierte la foto en 1.024 números | Una capa entrenada con <!--=fotos_mediano-->CUANTAS<!--=--> fotos de <!--=especies_mediano-->CUANTAS<!--=--> especies y con sus nombres, y otra que ubica el ave para recortarla |
-| Foto, computador | [BioCLIP 2.5 H/14](https://huggingface.co/imageomics/bioclip-2.5-vith14), que pesa 1,3 GB | Otra capa igual, con <!--=fotos_grande-->CUANTAS<!--=--> fotos. Las dos respuestas se juntan |
+| Canto | [BirdNET+ V3.0.1](https://birdnet.cornell.edu) y [Perch 2](https://arxiv.org/abs/2508.04665) convierten cada 5 segundos en 2.816 números | Las capas de atención que trae el BirdNET+ completo y no su versión liviana, comprimidas a 25 MB, y una capa que corrige lo que dicen los dos, entrenada con <!--=cantos-->19.728<!--=--> grabaciones hechas desde abril de 2026, que ellos no pudieron oír |
+| Foto, página | [Bio-DINO M/14](https://huggingface.co/birder-project/rope_deit3_m14_dino-v2-dist-bio) convierte la foto en 1.024 números | Una capa entrenada con <!--=fotos_mediano-->655.909<!--=--> fotos de <!--=especies_mediano-->10.661<!--=--> especies y con sus nombres, y otra que ubica el ave para recortarla |
+| Foto, computador | [BioCLIP 2.5 H/14](https://huggingface.co/imageomics/bioclip-2.5-vith14), que pesa 1,3 GB | Otra capa igual, con <!--=fotos_grande-->47.717<!--=--> fotos. Las dos respuestas se juntan |
 | Lugar | El modelo geográfico de BirdNET | Un mapa propio con 30.758.378 observaciones de iNaturalist, para las aves que el otro no conoce |
 
 La respuesta junta todo así (`decidir.py`, la misma cuenta en la página y en el computador):
@@ -40,8 +128,8 @@ La respuesta junta todo así (`decidir.py`, la misma cuenta en la página y en e
    cada ave en el mundo, según cuántas veces la han visto en iNaturalist.
 4. Si no parece un ave, lo dice. Si es un ave y no está seguro, dice "quizá" o "no la conozco" y muestra las cinco más parecidas.
 
-**Las especies con pocas fotos.** De la mitad de las aves del mundo hay <!--=mediana_mediano-->CUANTAS<!--=--> fotos o menos para entrenar, y de
-<!--=sin_fotos_mediano-->CUANTAS<!--=--> no hay ninguna. BioCLIP trae además una red que lee nombres (el científico, el orden, la familia y el nombre en
+**Las especies con pocas fotos.** De la mitad de las aves del mundo hay <!--=mediana_mediano-->71<!--=--> fotos o menos para entrenar, y de
+<!--=sin_fotos_mediano-->318<!--=--> no hay ninguna. BioCLIP trae además una red que lee nombres (el científico, el orden, la familia y el nombre en
 inglés) y los convierte en números comparables con los de una foto, porque aprendió viendo las dos cosas juntas. De ahí sacamos cómo debería verse
 cada especie, y sus fotos van corrigiendo esa idea (`nombres_ojo.py` y `entrenar_ojo.py`). En las fotos de ajuste, sin decir el lugar:
 

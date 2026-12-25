@@ -1,0 +1,46 @@
+{
+ "mundo": {
+  "especies": 11131,
+  "vivas": 10976,
+  "canto": {
+   "la conoce": 10733,
+   "probada": 2753,
+   "una vez": 2346,
+   "la mitad": 2307
+  },
+  "foto, pagina": {
+   "la conoce": 10658,
+   "probada": 8837,
+   "una vez": 8445,
+   "la mitad": 8183
+  },
+  "canto o foto, pagina": {
+   "la conoce": 10854,
+   "probada": 8964,
+   "una vez": 8562,
+   "la mitad": 8323
+  }
+ },
+ "Colombia": {
+  "especies": 1537,
+  "vivas": 1537,
+  "canto": {
+   "la conoce": 1537,
+   "probada": 493,
+   "una vez": 424,
+   "la mitad": 420
+  },
+  "foto, pagina": {
+   "la conoce": 1537,
+   "probada": 1425,
+   "una vez": 1384,
+   "la mitad": 1341
+  },
+  "canto o foto, pagina": {
+   "la conoce": 1537,
+   "probada": 1432,
+   "una vez": 1394,
+   "la mitad": 1358
+  }
+ }
+}
