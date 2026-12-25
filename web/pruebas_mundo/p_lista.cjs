@@ -10,8 +10,9 @@ module.exports = async () => {
     const filas = () => p.locator("#listaTodas li").count(), nombres = () => p.locator("#listaTodas em").evaluateAll(v => v.slice(0, 5).map(x => x.textContent));
     ok(await filas() <= 80, `${ancho}: no pinta las 11.131 filas`, `${await filas()} en la página`);
     ok(/11\.131 aves/.test(await p.locator("#cuantas").innerText()), `${ancho}: dice cuántas hay`);
-    const lema = (await p.locator("#lema").innerText()).match(/[\d.]+/)[0];
-    ok((await p.locator("#resumenLista").innerText()).includes(`Reconozco ${lema} por su canto`), `${ancho}: la portada y la lista cuentan lo mismo`, lema);
+    const numero = t => +t.replace(/\./g, ""), lema = numero((await p.locator("#lema").innerText()).match(/[\d.]+/)[0]);
+    const [canto, porFoto] = (await p.locator("#resumenLista").innerText()).match(/Conozco ([\d.]+) por su canto y ([\d.]+) por foto/).slice(1).map(numero);
+    ok(lema >= Math.max(canto, porFoto) && lema <= canto + porFoto, `${ancho}: la portada cuenta las que conoce por canto o por foto`, `${lema}: ${canto} y ${porFoto}`);
     const tiempos = [];
     const busca = async (t, espera) => {
       const ms = await p.evaluate(t => new Promise(l => { const i = document.querySelector("#buscar"); i.value = t; const o = new MutationObserver(() => { o.disconnect(); requestAnimationFrame(() => l(performance.now() - t0)); }); o.observe(document.querySelector("#listaTodas"), { childList: true }); const t0 = performance.now() + 120; i.dispatchEvent(new Event("input")); }), t);

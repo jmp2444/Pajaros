@@ -51,7 +51,8 @@ export async function cargar() {
 }
 export const numeroDe = cientifico => E.n.indexOf(cientifico);
 // Las especies de un modelo que todavía existen. Es el número que se le cuenta a la gente
-export const vivas = m => new Set((m?.especies || []).filter(i => !E.extintas.has(i)));
+export const vivas = m => { const solo = new Set(m?.sin_fotos); return new Set((m?.especies || []).filter(i => !E.extintas.has(i) && !solo.has(i))); };
+export const conocidas = (...modelos) => new Set(modelos.flatMap(m => [...vivas(m)]));
 
 export function ave(i) {
   const id = E.foto[i], categoria = E.categorias[E.u[i]], c = E.n[i];

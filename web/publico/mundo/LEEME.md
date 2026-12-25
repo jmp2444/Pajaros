@@ -1,7 +1,7 @@
 # ¿Quién canta? Aves del mundo
 
-Página que dice qué ave canta, de una lista de 11.131. También por foto, cuando esté ese modelo. Todo corre en el
-navegador: el audio, la foto y el lugar no salen del equipo de la persona.
+Página que dice qué ave es, por su canto o por una foto, de una lista de 11.131. Todo corre en el navegador: el audio, la foto
+y el lugar no salen del equipo de la persona.
 
 ## Construir
 
@@ -34,6 +34,7 @@ De dónde sale cada archivo:
 | `fichas.csv` | `fichas/N.json` | resumen y canto, de a 256 especies. La página baja solo el que necesita |
 | `modelos_base/geo`, `mapa_propio.npz` | `lugar.onnx`, `mapa.bin`, `lugar.json` | la misma cuenta de `mundo/lugar.py` |
 | `mundo/calibracion.json` | `calibracion.json` | copia. El bloque que falte queda con números de arranque, sin medir |
+| `mundo/resultados/` | `calibracion.json`, bloque `examen` | qué tan seguido acertó. Lo cuenta la pestaña "Las aves" |
 | los modelos | `*_control.json` | para saber si la GPU de un equipo da lo mismo que la CPU |
 
 El mapa va entero (3,3 MB) porque pedir un pedazo diría dónde está la persona.

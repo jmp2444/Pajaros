@@ -17,6 +17,12 @@ def disponible():
     return {k: k in c for k in ("sonido", "foto")}
 
 
+def con_el_ojo_grande():
+    """El ojo grande acierta mas, pero pide tarjeta grafica y unos 3 GB de memoria: si no los hay, responde el de la pagina."""
+    from ojo import GRANDE, hay_tarjeta
+    return "foto_grande" in calibracion() and GRANDE.exists() and CABEZAS_FOTO["grande"].exists() and hay_tarjeta() and memoria_libre() > 4000
+
+
 class Motor:
     _lugar = None
 
@@ -75,10 +81,9 @@ class MotorSonido(Motor):
 
 class MotorFoto(Motor):
     def __init__(self):
-        from ojo import GRANDE, Ojo, OjoGrande, hay_tarjeta
+        from ojo import Ojo, OjoGrande
         self.c, self.ojo, self.grande = calibracion()["foto"], Ojo(), None
-        # el ojo grande acierta mas, pero pide tarjeta grafica y unos 3 GB de memoria
-        if "foto_grande" in calibracion() and GRANDE.exists() and CABEZAS_FOTO["grande"].exists() and hay_tarjeta() and memoria_libre() > 4000:
+        if con_el_ojo_grande():
             self.c, self.grande = calibracion()["foto_grande"], OjoGrande()
 
     def responder(self, cosa, sitio=None, cuadro=None):
@@ -100,4 +105,4 @@ class MotorFoto(Motor):
         estado, k = decidir(p, c, ave)
         # donde miro, en partes del ancho y del alto: la pagina dibuja el cuadro
         donde = caja and [round(v, 4) for v in (caja[0] / w, caja[1] / h, caja[2] / w, caja[2] / h)]
-        return {"estado": estado, "lista": self.lista(k, p, g), "momentos": [], "recorte": donde}
+        return {"estado": estado, "lista": self.lista(k, p, g), "momentos": [], "recorte": donde, "ojo_grande": bool(self.grande)}

@@ -75,7 +75,7 @@ async function servir(puerto = 0, control = {}) {
   async function completo(q, r, que, cab) {
     const c = control.completo, json = (n, d) => { r.writeHead(n, { ...cab, "Content-Type": "application/json" }); r.end(JSON.stringify(d)); };
     if (!c) return json(404, { error: "no hay motor completo" });
-    if (que === "estado") return json(200, { motor: "completo", sonido: !!c.sonido, foto: !!c.foto });
+    if (que === "estado") return json(200, { motor: "completo", sonido: !!c.sonido, foto: !!c.foto, ojo_grande: true });
     const partes = [];
     for await (const b of q) partes.push(b);
     const f = await new Response(Buffer.concat(partes), { headers: { "content-type": q.headers["content-type"] } }).formData(), a = f.get("archivo");
@@ -91,7 +91,7 @@ async function servir(puerto = 0, control = {}) {
 
 const EJEMPLO = {
   sonido: { estado: "ave", lista: [{ i: 10424, p: 0.83, lugar: 0.97 }, { i: 9000, p: 0.06, lugar: 0.4 }, { i: 8000, p: 0.04, lugar: 0.01 }, { i: 7000, p: 0.02, lugar: null }, { i: 6000, p: 0.01, lugar: 0.002 }], momentos: [{ ini: 0, fin: 5, i: 10424, p: 0.8 }] },
-  foto: { estado: "quiza", lista: [{ i: 10424, p: 0.45, lugar: 0.97 }, { i: 9000, p: 0.3, lugar: 0.4 }], momentos: [], recorte: [0.6, 0.1, 0.3, 0.4] },
+  foto: { estado: "quiza", lista: [{ i: 10424, p: 0.45, lugar: 0.97 }, { i: 9000, p: 0.3, lugar: 0.4 }], momentos: [], recorte: [0.6, 0.1, 0.3, 0.4], ojo_grande: false },
 };
 module.exports = { servir, EJEMPLO };
 

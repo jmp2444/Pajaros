@@ -1,5 +1,5 @@
 // "Las aves": un buscador sobre toda la lista. Pinta de a pocas filas, así corre bien en un celular.
-import { $, el, ave, buscar, miles, plano, vivas } from "./datos.js";
+import { $, el, ave, buscar, calibracion, entero, miles, plano, vivas } from "./datos.js";
 import { ficha, insignias, miniatura, alPreguntarSiReconoce } from "./respuesta.js";
 
 const PRIMERA = 12, TANDA = 40;                 // lo que cabe en la pantalla sale de una; el resto, enseguida
@@ -33,8 +33,10 @@ export function iniciarLista(n, oido, ojo) {
   total = n;
   sonido = vivas(oido); foto = ojo && vivas(ojo);
   alPreguntarSiReconoce(i => ({ sonido: sonido.has(i), foto: !!foto?.has(i) }));
-  $("resumenLista").textContent = `Existen ${miles(total)} especies en la lista AviList 2025, contando las extintas. Reconozco ${miles(sonido.size)} por su canto`
+  $("resumenLista").textContent = `Existen ${miles(total)} especies en la lista AviList 2025, contando las extintas. Conozco ${miles(sonido.size)} por su canto`
     + (foto ? ` y ${miles(foto.size)} por foto.` : ". Las fotos llegan pronto.");
+  const e = calibracion.examen;
+  if (e && foto) $("resumenLista").append(` En la prueba, con cantos y fotos nuevos para mí, sabiendo el lugar y contando igual a las raras y a las comunes, acerté de primera el ${entero(e.sonido)} de los cantos y el ${entero(e.foto)} de las fotos.`);
   $("filtroFoto").hidden = !foto;
   let reloj;
   $("buscar").oninput = () => { clearTimeout(reloj); reloj = setTimeout(filtrar, 120); };

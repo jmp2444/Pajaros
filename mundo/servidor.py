@@ -90,8 +90,9 @@ async def atender(cual, archivo, lugar, caja=""):
 @app.get("/api/estado")
 @app.get("/mundo/api/estado")
 def estado():
-    from motor import disponible
-    return {"motor": "completo", **disponible()}
+    from motor import con_el_ojo_grande, disponible
+    ojo = motores.get("foto")                              # si ya se abrio, el que de verdad quedo
+    return {"motor": "completo", **disponible(), "ojo_grande": bool(ojo.grande) if ojo else con_el_ojo_grande()}
 
 
 @app.post("/api/sonido")

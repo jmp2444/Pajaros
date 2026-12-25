@@ -1,5 +1,5 @@
 // El arranque: trae la lista, conecta las pestañas y vuelve a hacer la cuenta cuando cambia el lugar, la fecha o el motor.
-import { $, callar, cargar, miles, traer, vivas } from "./datos.js";
+import { $, callar, cargar, conocidas, miles, traer } from "./datos.js";
 import { abrirModelo, alAvanzar, pedir } from "./motor.js";
 import { asegurar, avisoDeBajada, estaGuardado } from "./descarga.js";
 import { iniciarLugar } from "./lugar.js";
@@ -7,7 +7,7 @@ import { iniciarFicha, traerOtras } from "./respuesta.js";
 import { iniciarSonido, volverAResponder, estadoSonido, reconocer } from "./sonido.js";
 import { iniciarFoto, volverAMirar, encuadreActual } from "./foto.js";
 import { iniciarLista } from "./lista.js";
-import { activo, buscarCompleto } from "./completo.js";
+import { activo, buscarCompleto, notaCompleto } from "./completo.js";
 import { hayOjo } from "./ojo.js";
 
 // ---------- pestañas
@@ -56,7 +56,7 @@ async function adelantar(oido) {
 // ---------- arranque
 function cambioElMotor() {
   const s = activo("sonido"), f = activo("foto");
-  $("notaCompleto").textContent = "Es el modelo grande. Lo que mandes va a ese computador y de ahí no sale.";
+  $("notaCompleto").textContent = notaCompleto();
   $("privado").textContent = s ? "Tu audio va al motor completo y no sale de ese computador." : "Tu audio no sale de este equipo.";
   volverAResponder(true);
   volverAMirar(true);
@@ -64,7 +64,7 @@ function cambioElMotor() {
 }
 try {
   const [total, oido, ojo] = await Promise.all([cargar(), traer("oido.json", null), hayOjo]);
-  if (oido) $("lema").textContent = `${miles(vivas(oido).size)} aves del mundo, por ${ojo ? "canto o foto" : "su canto"}.`;
+  if (oido) $("lema").textContent = `${miles(conocidas(oido, ojo).size)} aves del mundo, por ${ojo ? "canto o foto" : "su canto"}.`;
   iniciarFicha();
   iniciarLugar(total, () => { volverAResponder(); volverAMirar(); });
   iniciarSonido();

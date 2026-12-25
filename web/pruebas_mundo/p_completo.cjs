@@ -12,8 +12,10 @@ module.exports = async () => {
     s.recibidos.length = 0;
     const p = await abrir(b, s, { ancho });
     await p.waitForSelector("#completo:not([hidden])", { timeout: 5000 });
-    ok(!await p.isChecked("#usarCompleto"), `${ancho}: ofrece el motor completo y deja que la persona escoja`);
+    ok(await p.isChecked("#usarCompleto"), `${ancho}: abierta desde este computador, el motor completo arranca prendido`);
+    ok(/red más grande/.test(await p.locator("#notaCompleto").innerText()), `${ancho}: dice que usa la red grande de fotos`, await p.locator("#notaCompleto").innerText());
     await foto(p, `completo_oferta_${ancho}`, false);
+    await p.click("#completo");
     await p.setInputFiles("#archivo", falso("esc_dog.wav"));
     await respuesta(p);
     ok(s.recibidos.length === 0, `${ancho}: sin prenderlo no se le manda nada`);
@@ -43,6 +45,7 @@ module.exports = async () => {
     let [t, f] = await reconocer(), c = await cuadro();
     ok(f.que === "foto" && medidas(f.contenido).join() === "1600,1200" && !("caja" in f) && f.lat === "2.93", `${ancho}: manda la foto entera en JPEG, sin caja`, `${medidas(f.contenido).join(" x ")}, ${(f.bytes / 1e3).toFixed(0)} kB`);
     ok(/Colibri coruscans/.test(t) && /Quizá/.test(t), `${ancho}: muestra lo que respondió`);
+    ok(/mismas redes de la página/.test(await p.locator("#notaCompleto").innerText()), `${ancho}: si respondió sin la red grande, lo dice`, await p.locator("#notaCompleto").innerText());
     ok(Math.abs(c.x - 960) < 1 && Math.abs(c.y - 120) < 1 && Math.abs(c.ancho - 480) < 1, `${ancho}: el cuadro se va a donde miró el motor`, `${c.x.toFixed(0)}, ${c.y.toFixed(0)}, ${c.ancho.toFixed(0)}`);
     await foto(p, `completo_foto_${ancho}`);
     // si la persona mueve el cuadro, va en fracciones: x sobre el ancho, y sobre el alto y lado sobre el lado menor
@@ -72,7 +75,7 @@ module.exports = async () => {
   }
   // los cinco estados con la misma forma
   const p = await abrir(b, s, {});
-  await p.waitForSelector("#completo:not([hidden])"); await p.click("#completo");
+  await p.waitForSelector("#completo:not([hidden])");
   for (const [r, espera] of [[{ estado: "no_es_ave", lista: C.sonido.lista, otra: "una rana arborícola" }, /Eso no parece un ave[\s\S]*Suena más a una rana arborícola/], [{ estado: "no_la_conozco", lista: C.sonido.lista }, /No la conozco/], [{ estado: "vacio" }, /No se oye nada/], [{ estado: "no_es_ave", lista: C.sonido.lista, otra: "Canis familiaris" }, /un perro/],
     // etiquetas que solo tiene el motor completo, y una respuesta sin nombre
     [{ estado: "no_es_ave", lista: C.sonido.lista, otra: "Fixed-wing_aircraft_and_airplane" }, /Suena más a un avión\./], [{ estado: "no_es_ave", lista: C.sonido.lista, otra: "Allobates olfersioides" }, /Suena más a una rana o un sapo\./],
