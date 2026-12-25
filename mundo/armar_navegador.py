@@ -29,6 +29,7 @@ FUENTE = BASE / "zenodo" / "x_source_checkpoint" / "BiophonyNET_26.10.1.onnx"
 PERCH = BASE / "perch" / "vector_fp32.onnx"
 WEB = RAIZ / "web" / "publico" / "mundo"
 PARTE = 24 * 1024 * 1024
+TROZOS = 8                  # la cabeza va partida: al correr, sus pesos pasan de 8 a 32 bits de a un trozo y no todos a la vez
 
 
 def salidas():
@@ -110,17 +111,17 @@ def armar():
     a = sin_fp16(onnx.load(PODADO))
     nodos, pesos = con_prefijo(*hasta(a, "embeddings"), "b/", {"input": "audio"})
     n, p = con_prefijo(*hasta(onnx.load(PERCH), "embedding"), "p/", {"inputs": "audio"})
-    pesos += p + [numpy_helper.from_array(np.ascontiguousarray(x, np.float32), f"cabeza.{k}") for k, x in c.items()]
+    partida = {f"{k}.{i}": x for k in ("w", "b", "v") for i, x in enumerate(np.array_split(c.pop(k), TROZOS))}
+    pesos += p + [numpy_helper.from_array(np.ascontiguousarray(x, np.float32), f"cabeza.{k}") for k, x in (c | partida).items()]
     recta = lambda x, w, b, sale: helper.make_node("Gemm", [x, w, b], [sale], transB=1)
     nodos += n + [
         helper.make_node("Concat", ["b/embeddings", "p/embedding"], ["vector"], axis=1),
-        recta("vector", "cabeza.w", "cabeza.b", "aves.base"),
         recta("vector", "cabeza.baja", "cabeza.baja_b", "medio"),
         helper.make_node("Sigmoid", ["medio"], ["puerta"]),
         helper.make_node("Mul", ["medio", "puerta"], ["silu"]),
-        recta("silu", "cabeza.v", "aves.base", "aves"),
+        *[x for i in range(TROZOS) for x in (recta("vector", f"cabeza.w.{i}", f"cabeza.b.{i}", f"base.{i}"), recta("silu", f"cabeza.v.{i}", f"base.{i}", f"aves.{i}"))],
         recta("b/embeddings", "cabeza.w_otras", "cabeza.b_otras", "otras"),
-        helper.make_node("Concat", ["aves", "otras"], ["logits"], axis=1)]
+        helper.make_node("Concat", [*(f"aves.{i}" for i in range(TROZOS)), "otras"], ["logits"], axis=1)]
     g = helper.make_graph(nodos, "oido", [helper.make_tensor_value_info("audio", TensorProto.FLOAT, ["n", 160000])],
                           [helper.make_tensor_value_info("logits", TensorProto.FLOAT, ["n", len(especies) + len(c["w_otras"])])], pesos)
     m = helper.make_model(g, opset_imports=a.opset_import, ir_version=a.ir_version)

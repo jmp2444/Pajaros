@@ -19,7 +19,7 @@ import onnx
 import onnxruntime as ort
 from onnx import TensorProto, helper, numpy_helper
 
-from armar_navegador import WEB, partir
+from armar_navegador import TROZOS, WEB, partir
 from comun import CALCULOS, aves
 from decidir import RECORTE, cabeza_foto
 from fotos import leer_lista, ruta_foto
@@ -34,15 +34,16 @@ def armar():
     n = helper.make_node
     g = m.graph
     g.initializer.extend([
-        t("cabeza.w", c["w"]), t("cabeza.sesgo", c["b"]), t("ave.w", c["w_ave"][None]), t("ave.sesgo", c["b_ave"].reshape(1)),
+        *[t(f"cabeza.{k}.{i}", x) for k in ("w", "b") for i, x in enumerate(np.array_split(c[k], TROZOS))], t("ave.w", c["w_ave"][None]), t("ave.sesgo", c["b_ave"].reshape(1)),
         t("mapa.w", r["w"][:, None]), t("mapa.sesgo", r["b"].reshape(1)), t("dos", [2 ** 0.5]),
         t("mitades", [c["w"].shape[1] // 2] * 2, np.int64), t("cuadro", [-1, G, G], np.int64)])
     g.node.extend([
         n("Split", ["vector", "mitades"], ["v1", "v2"], axis=1),
         n("LpNormalization", ["v1"], ["u1"], axis=1, p=2), n("LpNormalization", ["v2"], ["u2"], axis=1, p=2),
         n("Concat", ["u1", "u2"], ["u"], axis=1), n("Div", ["u", "dos"], ["q"]),
-        n("Gemm", ["q", "cabeza.w", "cabeza.sesgo"], ["especies"], transB=1), n("Gemm", ["q", "ave.w", "ave.sesgo"], ["ave"], transB=1),
-        n("Concat", ["especies", "ave"], ["logits"], axis=1),
+        *[n("Gemm", ["q", f"cabeza.w.{i}", f"cabeza.b.{i}"], [f"especies.{i}"], transB=1) for i in range(TROZOS)],
+        n("Gemm", ["q", "ave.w", "ave.sesgo"], ["ave"], transB=1),
+        n("Concat", [*(f"especies.{i}" for i in range(TROZOS)), "ave"], ["logits"], axis=1),
         n("MatMul", ["pedazos", "mapa.w"], ["crudo"]), n("Add", ["crudo", "mapa.sesgo"], ["suma"]),
         n("Sigmoid", ["suma"], ["prob"]), n("Reshape", ["prob", "cuadro"], ["mapa"])])
     del g.output[:]
