@@ -1,9 +1,11 @@
 """El examen no se puede colar en el entrenamiento: por persona, por identidad ni por dia y sitio."""
+import numpy as np
 import pytest
 
-from fotos import leer_lista
+from audios_repetidos import marcas
 from comun import DATOS, leer
 from entrenar_oido import ENTRENA, del_examen, las_que_validan, para_entrenar
+from fotos import leer_lista
 from limpieza import choca, fotos_limpias, limpiar, otras_cuentas, quien, sin_repetir
 from listar_sonido import persona
 
@@ -60,6 +62,13 @@ def test_quien_esta_en_el_examen_de_raras_no_entrena_con_esa_especie():
         quedan = fotos_limpias(leer_lista(parte=parte), parte)
         assert len(quedan) > 0.9 * len(leer_lista(parte=parte)) and not pares(quedan) & pares(raras)
         assert not {x["foto"] for x in quedan} & {x["foto"] for x in raras}
+
+
+def test_el_mismo_audio_se_reconoce_aunque_el_archivo_este_corrido():
+    azar = np.random.default_rng(0)
+    a, otro = azar.bytes(70_000), azar.bytes(70_000)
+    iguales = lambda x, y: len(np.intersect1d(marcas(x), marcas(y)))
+    assert iguales(b"etiqueta de otro sitio" + a, a) > 20 and not iguales(a, otro) and not len(marcas(bytes(70_000)))
 
 
 @pytest.mark.parametrize("campo", ["foto", "persona"])

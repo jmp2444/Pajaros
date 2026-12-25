@@ -81,9 +81,20 @@ def coordenadas(filas):
     return tuple(np.array([float(x[k] or "nan") for x in filas]) for k in ("lat", "lon"))
 
 
+@lru_cache(maxsize=1)
+def repetidas():
+    """Las del examen que no cuentan: la segunda vez que alguien subio el mismo audio, y las dos si les puso especies distintas."""
+    fuera = set()
+    for x in leer(DATOS / "audios_repetidos.csv"):
+        fuera |= {x["otro_id"]} if x["especie"] == x["otra_especie"] and x["otro_es"] == "examen" else {x["id"], x["otro_id"]}
+    return fuera
+
+
 def las_de(tabla, parte):
     f = [x for x in leer(DATOS / f"{tabla}.csv") if x["parte"] == parte]
-    return f if parte == "examen" else limpiar([x for x in f if para_validar(x["autor"])], del_examen())
+    if parte == "examen":
+        return [x for x in f if x["id"] not in repetidas()]
+    return limpiar([x for x in f if para_validar(x["autor"])], del_examen())
 
 
 def calibrar():
