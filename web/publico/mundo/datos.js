@@ -42,11 +42,13 @@ const FOTOS = "https://inaturalist-open-data.s3.amazonaws.com/photos/";
 let E, curiosos = {};
 export let cantos = [], calibracion;
 export async function cargar() {
-  const [lista, numeros, equipo] = await Promise.all([traer("especies.json"), traer("calibracion.json"), traer("../datos.json", {})]);
+  const [lista, numeros, equipo, lejos] = await Promise.all([traer("especies.json"), traer("calibracion.json"), traer("../datos.json", {}), traer("cantos/cantos.json", [])]);
   E = { ...lista, extintas: new Set(lista.extintas) }; calibracion = numeros;
   // las 23 aves que el equipo ya documentó traen datos curiosos con su fuente
   curiosos = equipo.aves || {};
-  cantos = (equipo.cantos || []).map(c => ({ ...c, archivo: new URL("../" + c.archivo, AQUI).href }));
+  // los de ejemplo: los del equipo, menos los de aves amenazadas (aquí no se ofrecen cantos que sirvan para atraerlas), y los de otros continentes
+  const suyos = (equipo.cantos || []).filter(c => { const i = numeroDe(c.especie); return i < 0 || !ave(i).amenazada; });
+  cantos = [...suyos.map((c, k) => ({ ...c, lugar: `Bogotá ${k + 1}`, archivo: new URL("../" + c.archivo, AQUI).href })), ...lejos.map(c => ({ ...c, archivo: new URL("cantos/" + c.archivo, AQUI).href }))];
   return E.n.length;
 }
 export const numeroDe = cientifico => E.n.indexOf(cientifico);

@@ -48,6 +48,15 @@ module.exports = async () => {
     await p.locator("#listaTodas button").first().click(); await p.waitForTimeout(1200);
     await foto(p, `${nombre}_ficha`, false);
     ok(!p.errores.length, `${nombre}: sin errores de la página`, p.errores.join(" | "));
+
+    // lo que guardó sirve para abrirla otra vez sin red. El oído se había cerrado para abrirle campo a la foto
+    await p.evaluate(async () => { await (await import("/mundo/descarga.js")).asegurar("oido"); await navigator.serviceWorker.ready; });
+    const cx = p.context();
+    await p.close(); s.control.caida = /./;
+    const q = await abrir(b, s, { ancho: 390, cx, antes: q => q.addInitScript(LECTOR) });
+    await q.setInputFiles("#archivo", falso("microfono.wav"));
+    const t = await respuesta(q, "#respuesta", 60000), raros = q.errores.filter(e => !/load|NetworkError/i.test(e));      // el resumen del ave no bajó, y eso lo anotan
+    ok(/Zonotrichia capensis/.test(t) && !raros.length, `${nombre}: abre y reconoce sin conexión`, raros.join(" | "));
     await b.close(); await s.cerrar();
   }
 };

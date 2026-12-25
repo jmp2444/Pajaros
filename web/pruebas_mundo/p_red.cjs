@@ -1,4 +1,4 @@
-// La red falla de muchas maneras: sin conexión, a mitad de camino, archivo dañado, versión nueva y equipos sin memoria para guardar.
+// La red falla de muchas maneras: sin conexión, a mitad de camino, archivo dañado y equipos sin memoria para guardar.
 const { ok, lanzar, abrir, foto, respuesta, servir, falso, fs, path, RAIZ } = require("./comun.cjs");
 const abre = p => p.evaluate(async () => { const m = await quienCanta.abrirModelo("oido"); return m.motor; });
 // como lo hace una persona: esto además deja la página lista para usarla sin conexión
@@ -86,24 +86,7 @@ module.exports = async () => {
   await p.context().setOffline(true);
   await p.setInputFiles("#archivo", falso("esc_dog.wav"));
   ok(/perro/.test(await respuesta(p)), "con el modelo abierto reconoce sin conexión");
-  await p.context().setOffline(false);
-  const cx = p.context();
-  s.pedidos.length = 0; s.control.version = "nueva";
-  await p.close(); p = await abrir(b, s, { cx }); await abre(p);
-  ok(partes(s.pedidos).length === PARTES.length, "si el modelo cambió en el servidor, baja el nuevo");
-
-  // una actualización a medias deja partes de dos modelos: sin red no se mezclan
-  s.control.version = "otra"; s.control.error = /oido\.onnx\.2$/;
-  await p.close(); p = await abrir(b, s, { cx }); await falla(p);
-  s.control.error = null; s.control.caida = /oido\.onnx/;
-  await p.close(); p = await abrir(b, s, { cx });
-  ok(/Sin conexión/.test(await falla(p)), "con una actualización a medias y sin red, no revuelve los dos modelos");
-  s.control.caida = null; s.pedidos.length = 0;
-  await p.click("#reintentar");
-  await p.waitForFunction(() => document.querySelector("#bajada").hidden, null, { timeout: 60000 });
-  ok(partes(s.pedidos).length === PARTES.length - 2, "y con red termina de bajar lo que faltaba", `${partes(s.pedidos).length} de ${PARTES.length} partes`);
-  s.control.version = "";
-  await cx.close();
+  await p.context().close();
 
   s.control.error = /oido\.onnx\.2$/;
   p = await abrir(b, s, {});
@@ -135,12 +118,7 @@ module.exports = async () => {
   s.control.cambia = null;
   await p.context().close();
 
-  // abrir la página desde cero sin conexión, después de haberla usado una vez
-  const lista = fs.readFileSync(path.join(RAIZ, "web/publico/mundo/servicio.js"), "utf8"), hay = fs.readdirSync(path.join(RAIZ, "web/publico/mundo"), { recursive: true }).map(x => x.replaceAll("\\", "/"));
-  // otras_completo.json solo lo usa el motor completo, que necesita red. Las fichas se guardan a medida que se ven
-  const aparte = /^(index\.html|servicio\.js|LEEME\.md|otras_completo\.json|fichas\/.*)$/;
-  const faltan = hay.filter(x => /\.(js|mjs|css|json|html|txt|md)$/.test(x) && !aparte.test(x) && !lista.includes(`"${x}"`));
-  ok(!faltan.length, "lo que se guarda para usar sin conexión está completo", faltan.join(", "));
+  // abrir la página desde cero sin conexión, después de haberla usado una vez. Que no falte ningún archivo lo cuida test_pagina.py
   for (const ancho of [390, 1280]) {
     p = await abrir(b, s, { ancho });
     ok(await abreYGuarda(p), `${ancho}: la página queda guardada en el equipo`);
@@ -156,15 +134,16 @@ module.exports = async () => {
     ok(/Texto recortado de Wikipedia/.test(t) === (ancho === 1280) && !p.errores.length, `${ancho}: ${ancho === 390 ? "sin el resumen, que nunca bajó" : "con el resumen que había visto con red"}`, p.errores.join(" | "));
     await foto(p, `todo_sin_conexion_${ancho}`);
     s.control.caida = null;
-    if (ancho === 390) {
+    // hay señal, pero nada contesta, o el servidor está caído
+    if (ancho === 390) for (const falla of ["cuelga", "error"]) {
       await p.close();
-      s.control.cuelga = /./;                                               // hay señal, pero nada contesta
+      s.control[falla] = /./;
       const inicio = Date.now();
       p = await abrir(b, s, { cx: c, ancho });
       const abrio = Date.now() - inicio;
       await p.setInputFiles("#archivo", falso("microfono.wav"));
-      ok(/Zonotrichia capensis/.test(await respuesta(p)) && abrio < 15000, `${ancho}: con señal que no contesta también abre y reconoce`, `abre en ${(abrio / 1000).toFixed(1)} s y responde a los ${((Date.now() - inicio) / 1000).toFixed(1)}`);
-      s.control.cuelga = null;
+      ok(/Zonotrichia capensis/.test(await respuesta(p)) && abrio < 5000, `${ancho}: ${falla === "error" ? "con el servidor caído" : "con señal que no contesta"} también abre y reconoce`, `abre en ${(abrio / 1000).toFixed(1)} s y responde a los ${((Date.now() - inicio) / 1000).toFixed(1)}`);
+      s.control[falla] = null;
     }
     await c.close();
   }

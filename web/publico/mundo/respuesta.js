@@ -67,10 +67,11 @@ const alla = g => (g === null || g === undefined ? "" : g >= 0.5 ? "común allí
 
 function opciones(lista, caja) {
   return el("ol", { className: "opciones" }, ...lista.map(({ i, p, lugar }) => {
-    const a = ave(i), barra = el("b");
+    // de una amenazada no se dice si es común allí: cambiando de lugar se sabría dónde buscarla
+    const a = ave(i), barra = el("b"), donde = a.amenazada ? "" : alla(lugar);
     barra.style.width = Math.max(p * 100, 0.6) + "%";
     return el("li", {}, el("button", { type: "button", onclick: () => ficha(i) }, usar(caja, `mini${i}`, () => miniatura(a)),
-      el("span", { className: "quienes" }, a.nombre, el("small", {}, el("em", { textContent: a.cientifico }), alla(lugar) && `, ${alla(lugar)}`)),
+      el("span", { className: "quienes" }, a.nombre, el("small", {}, el("em", { textContent: a.cientifico }), donde && `, ${donde}`)),
       el("span", { className: "num", textContent: entero(p).replace("menos de ", "<\u00a0").replace("más de ", ">\u00a0") }), el("i", {}, barra)));
   }));
 }

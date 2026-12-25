@@ -5,8 +5,9 @@
   python web/pruebas_mundo/referencia.py lugares     los sitios de salidas/lugares.json, con Lugar(), el del servidor
   python web/pruebas_mundo/referencia.py paridad     los audios de salidas/paridad.json, con el oido de la pagina y Lugar()
   python web/pruebas_mundo/referencia.py fotos       las fotos de salidas/fotos.json, con el ojo que ahi diga
+  python web/pruebas_mundo/referencia.py ajuste      60 cantos y 60 fotos de gente que no entreno, con el motor del servidor
 
-No usa nada del codigo de la pagina. Lo llaman p_cuenta.cjs, p_lugar.cjs, p_paridad.cjs, p_foto.cjs y p_fotoreal.cjs.
+No usa nada del codigo de la pagina. Lo llaman p_cuenta.cjs, p_lugar.cjs, p_paridad.cjs, p_foto.cjs, p_fotoreal.cjs y p_ajuste.cjs.
 """
 import json
 import sys
@@ -170,5 +171,35 @@ def fotos():
     (SALIDAS / "fotos_ref.json").write_text(json.dumps(sale), encoding="utf-8")
 
 
+def ajuste(cuantas=60):
+    """Cantos y fotos de verdad, de personas que validan (nunca del examen), con lo que contesta mundo/motor.py: los modelos en 32 bits y
+    los archivos leidos con ffmpeg. Asi se ve si el celular contesta lo mismo que se midio."""
+    import motor
+    from bajar_sonidos import ruta_de
+    from comun import DATOS, aves, leer
+    from entrenar_oido import NUM, VALIDA, fecha_util
+    from fotos import leer_lista, ruta_foto
+    from medir_sonido import las_de
+    azar, sale = np.random.default_rng(7), {"sonido": [], "foto": []}
+    sitio = lambda x: ([(float(x["lat"]), float(x["lon"]))], fecha_util(x["fecha"])) if x["lat"] and x["lon"] else None
+    oido = motor.MotorSonido()
+    for tabla, parte, _ in VALIDA:
+        filas = [x for x in las_de(tabla, parte) if sitio(x) and (r := ruta_de(x, RAIZ / "data" / "mundo_sonido")).exists() and r.stat().st_size < 4e6]
+        for i in azar.permutation(len(filas))[:cuantas // 2]:
+            x, ruta = filas[i], str(ruta_de(filas[i], RAIZ / "data" / "mundo_sonido"))
+            sale["sonido"].append({"archivo": ruta, "real": NUM[x["especie"]], "sitio": [*sitio(x)[0][0], sitio(x)[1]],
+                                   "sin": oido.responder(ruta), "con": oido.responder(ruta, sitio(x))})
+    del oido
+    if "foto" in motor.calibracion() and (MUNDO / "ojo.json").exists():
+        motor.con_el_ojo_grande = lambda: False              # el de la pagina
+        ojo, numero = motor.MotorFoto(), {x["nombre_cientifico"]: i for i, x in enumerate(aves())}
+        filas = [x for x in leer_lista(DATOS / "fotos_mundo.csv.gz", "ajuste") if ruta_foto(x).exists()]
+        for i in azar.permutation(len(filas))[:cuantas]:
+            x, ruta = filas[i], str(ruta_foto(filas[i]))
+            sale["foto"].append({"archivo": ruta, "real": numero[x["especie"]], "sitio": [*sitio(x)[0][0], sitio(x)[1]],
+                                 "sin": ojo.responder(ruta), "con": ojo.responder(ruta, sitio(x))})
+    (SALIDAS / "ajuste.json").write_text(json.dumps(sale), encoding="utf-8")
+
+
 if __name__ == "__main__":
-    {"cuenta": cuenta, "pesos": pesos, "lugares": lugares, "paridad": paridad, "fotos": fotos}[sys.argv[1]]()
+    {"cuenta": cuenta, "pesos": pesos, "lugares": lugares, "paridad": paridad, "fotos": fotos, "ajuste": ajuste}[sys.argv[1]]()

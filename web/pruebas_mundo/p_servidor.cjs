@@ -2,7 +2,7 @@
 // El motor completo y el del navegador tienen que responder lo mismo: misma cuenta, mismos tramos y mismo recorte.
 // Con MOTOR=real cada lado usa sus propias redes, como cuando lo abre una persona con abrir_mundo.cmd.
 const { spawn } = require("node:child_process"), net = require("node:net");
-const { ok, lanzar, abrir, respuesta, FINAL, subirFoto, falso, fs, path, RAIZ } = require("./comun.cjs");
+const { ok, lanzar, abrir, respuesta, FINAL, subirFoto, sellar, falso, fs, path, RAIZ } = require("./comun.cjs");
 const REAL = process.env.MOTOR === "real", FOTOS = REAL && !require("./comun.cjs").OJO ? [] : [["chiquita.png", null, "recorta sola"], ["chiquita.png", 1, "con el cuadro de la persona"], ["girada.jpg", null, "girada (EXIF)"], ["enorme.jpg", null, "29 megapíxeles"], ["gris.png", null, "sin ave"], ["ave_real.jpg", null, "una foto de verdad"]];
 const libre = () => new Promise(l => { const s = net.createServer().listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => l(port)); }); });
 
@@ -21,7 +21,7 @@ module.exports = async () => {
     const { volumen = 0.35 } = JSON.parse(fs.readFileSync(path.join(RAIZ, "web/publico/mundo/calibracion.json"), "utf8")).sonido;      // si falta, el mismo que pone servidor_falso.py
     const p = await abrir(b, { url }, { ruta: "?motor=wasm", calib: REAL ? undefined : { volumen }, contexto: { serviceWorkers: "block" }, antes: p => {
       p.on("response", r => { if (r.status() >= 400) falta.push(`${r.status()} ${new URL(r.url()).pathname}`); });
-      return REAL ? null : p.route(/\/mundo\/ojo(_control)?\.(json|onnx)/, r => r.fulfill({ path: falso(path.basename(new URL(r.request().url()).pathname)) }));
+      return REAL ? null : p.route(/\/mundo\/ojo\.(json|onnx)/, r => { const f = falso(path.basename(new URL(r.request().url()).pathname)); return r.fulfill(/json$/.test(f) ? { body: sellar(f), contentType: "application/json" } : { path: f }); });
     } });
     await p.waitForSelector("#completo:not([hidden])", { timeout: 10000 });
     ok(true, "la página abre desde ese servidor y ofrece el motor completo");
@@ -76,7 +76,7 @@ module.exports = async () => {
       const [n, c] = await contestar(f, mover && acercar), corre = Math.max(...n.cuadro.map((x, k) => Math.abs(x - c.cuadro[k])));
       ok(!c.cayo && n.titulo === c.titulo && n.lista[0][0] === c.lista[0][0] && Math.abs(n.lista[0][1] - c.lista[0][1]) <= 2 && corre < 12, `${f}, ${que}: los dos motores responden lo mismo`, `${c.titulo}, ${n.lista[0].join(" ")} y ${c.lista[0][1]} %, cuadro a ${corre.toFixed(1)} px`);
     }
-    ok(!falta.filter(x => !/ojo/.test(x)).length, "el servidor tiene todo lo que pide la página", falta.join(", "));
+    ok(!falta.filter(x => !/ojo|cantos\.json/.test(x)).length, "el servidor tiene todo lo que pide la página", falta.join(", "));
     ok(!p.errores.length, "sin errores de la página", p.errores.join(" | "));
   } finally { await b.close(); py.stdin.end(); }
 };

@@ -17,7 +17,6 @@ import subprocess
 import sys
 import wave
 import zipfile
-import zlib
 from pathlib import Path
 
 import numpy as np
@@ -72,11 +71,11 @@ def ojo():
     mitad = len(b) // 2
     (SALE / "ojo.onnx.0").write_bytes(b[:mitad])
     (SALE / "ojo.onnx.1").write_bytes(b[mitad:])
-    (SALE / "ojo.json").write_text(json.dumps({"partes": ["ojo.onnx.0", "ojo.onnx.1"], "bytes": len(b), **CONTRATO, "especies": especies}))
     s = onnxruntime.InferenceSession(b, providers=["CPUExecutionProvider"])
     sal = s.run(["logits"], {"foto": foto_fija(LADO)})[0][0]
     k = np.linspace(0, ESPECIES, 40).astype(int).tolist()
-    (SALE / "ojo_control.json").write_text(json.dumps({"firma": zlib.crc32(b[::4096]), "salidas": k, "logits": [float(sal[i]) for i in k]}))
+    (SALE / "ojo.json").write_text(json.dumps({"partes": ["ojo.onnx.0", "ojo.onnx.1"], "bytes": len(b), **CONTRATO, "especies": especies,
+                                               "control": {"salidas": k, "logits": [float(sal[i]) for i in k]}}))
     return d, especies
 
 

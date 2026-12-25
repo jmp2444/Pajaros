@@ -1,5 +1,5 @@
 // Lo que no se ve en una captura: teclado, foco, nombres, contraste, tamaño de los botones y nada cortado.
-const { ok, lanzar, abrir, respuesta, FINAL, servir, falso, fs, foto, path, RAIZ } = require("./comun.cjs");
+const { canto, ok, lanzar, abrir, respuesta, FINAL, servir, falso, fs, foto, path, RAIZ } = require("./comun.cjs");
 const AXE = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 
 const axe = async (p, donde) => {
@@ -30,7 +30,7 @@ module.exports = async () => {
     ok(!(await salidos(p)).length, `${ancho}: nada se sale de la pantalla`, (await salidos(p)).join(" | "));
     if (ancho === 390) ok(await p.evaluate(() => document.querySelector("#grabar").getBoundingClientRect().bottom) < 664, "390: el botón de grabar se ve sin bajar, aun con la barra del navegador", `${await p.evaluate(() => document.querySelector("#grabar").getBoundingClientRect().bottom.toFixed(0))} px`);
     await p.selectOption("#sitio", { label: "Colombia, en otra parte" });
-    await p.click("#cantos .fila button:nth-child(4)");
+    await canto(p, "amenazada");
     await respuesta(p);
     await axe(p, `${ancho} respuesta`);
     ok(!(await salidos(p)).length, `${ancho}: la respuesta cabe`, (await salidos(p)).join(" | "));
@@ -76,7 +76,7 @@ module.exports = async () => {
 
   // quien pide menos movimiento
   const q = await abrir(b, s, { contexto: { reducedMotion: "reduce" } });
-  await q.click("#cantos .fila button:nth-child(6)"); await q.waitForSelector("#respuesta" + FINAL, { timeout: 60000 });
+  await canto(q); await q.waitForSelector("#respuesta" + FINAL, { timeout: 60000 });
   ok(await q.evaluate(() => document.getAnimations().filter(a => a.playState === "running").length) === 0, "con movimiento reducido no hay animaciones");
   await b.close(); await s.cerrar();
 };

@@ -8,19 +8,26 @@ Deja en web/publico/mundo/:
   lugar.onnx, .json   el modelo de lugar de mundo/lugar.py en 16 bits y a que especie corresponde cada salida
   mapa.bin            nuestro mapa de avistamientos, que mundo/lugar.py junta con ese modelo
   calibracion.json    los numeros de la cuenta. Es una copia de mundo/calibracion.json, que escribe mundo/calibrar.py
-  oido_control.json   lo que debe dar el oido con un sonido fijo, para saber si la GPU de un equipo sirve
   ort/                ONNX Runtime Web
 
-El oido (oido.onnx.* y oido.json) lo arma mundo/armar_navegador.py. Despues de cambiarlo, se corre esto otra vez.
+El oido (oido.onnx.* y oido.json) lo arma mundo/armar_navegador.py. Despues de cambiarlo, se corre esto otra vez: le agrega a
+oido.json todo lo que va con ese modelo y con ningun otro, para que nunca se use uno con los numeros de otro. Lo mismo con ojo.json.
+  cuenta              su bloque de calibracion.json
+  control             lo que debe dar con una entrada fija, para saber si la GPU de un equipo sirve
+  lista               la huella de la lista de especies con la que se armo
+  huellas             la de cada parte
+Al final pone la huella de todos los archivos de la pagina en servicio.js. Si no se pone, quien ya la tenia sigue viendo la vieja.
 Los nombres en espanol, los resumenes y los cantos salen de mundo/datos/fichas.csv (mundo/armar_fichas.py). Si no esta, quedan los
 nombres de la lista maestra y nada de lo otro. El mapa sale de mundo/armar_mapa.py.
 
 Uso: python web/construir_mundo.py            unos segundos
+     python web/construir_mundo.py --huella   solo pone las huellas. Basta si se cambio un .js, el .html o el .css
      python web/construir_mundo.py --fotos    ademas busca en iNaturalist una foto libre para las especies
                                               cuya foto principal no se puede mostrar (unos 5 minutos)
 """
 import argparse
 import gzip
+import hashlib
 import html
 import json
 import re
@@ -31,7 +38,6 @@ import tarfile
 import tempfile
 import time
 import unicodedata
-import zlib
 from collections import Counter
 from pathlib import Path
 
@@ -114,6 +120,10 @@ def guardar(nombre, datos):
     ruta = PUB / nombre
     ruta.write_text(json.dumps(datos, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     return ruta.stat().st_size
+
+
+def agregar(nombre, **mas):
+    guardar(nombre, json.loads((PUB / nombre).read_text(encoding="utf-8")) | mas)
 
 
 def nombre_de(texto):
@@ -343,8 +353,8 @@ def foto_fija(lado):
 def control(cual):
     """Lo que da el modelo en la CPU de este equipo con una entrada fija."""
     ruta = PUB / f"{cual}.json"
+    (PUB / f"{cual}_control.json").unlink(missing_ok=True)        # antes iba aparte
     if not ruta.exists():
-        (PUB / f"{cual}_control.json").unlink(missing_ok=True)
         return None
     d = json.loads(ruta.read_text(encoding="utf-8"))
     b = b"".join((PUB / p).read_bytes() for p in d["partes"])
@@ -355,8 +365,7 @@ def control(cual):
     x = sonido_fijo(d["muestras"]) if cual == "oido" else foto_fija(d["lado"])
     sal = s.run(["logits"], {s.get_inputs()[0].name: x})[0][0]
     k = sorted({*np.linspace(0, len(sal) - 1, 40).astype(int).tolist(), *np.argsort(-sal)[:10].tolist()})
-    # la firma dice de que archivo salio esto: si el modelo cambia y nadie vuelve a correr el script, se nota
-    guardar(f"{cual}_control.json", {"firma": zlib.crc32(b[::4096]), "salidas": k, "logits": [round(float(sal[i]), 4) for i in k]})
+    agregar(ruta.name, control={"salidas": k, "logits": [round(float(sal[i]), 4) for i in k]})
     print(f"{cual}: {len(b) / 1e6:.1f} MB en {len(d['partes'])} partes, {len(d['especies'])} especies")
     return d
 
@@ -375,7 +384,11 @@ def calibracion():
     if all(p.exists() for p in examen.values()):
         r = {k: json.loads(p.read_text(encoding="utf-8")) for k, p in examen.items()}
         medida["examen"] = {k: round(x.get("parejo", x)["con_lugar"]["por_especie"], 3) for k, x in r.items()}
-    guardar("calibracion.json", CALIBRACION | medida | ({"provisional": faltan} if faltan else {}))
+    todo = CALIBRACION | medida | ({"provisional": faltan} if faltan else {})
+    guardar("calibracion.json", todo)
+    for bloque, cual in (("sonido", "oido"), ("foto", "ojo")):
+        if (PUB / f"{cual}.json").exists():
+            agregar(f"{cual}.json", cuenta=todo[bloque])
     print(f"OJO: calibracion.json queda con valores de arranque, sin medir, en: {', '.join(faltan)}" if faltan
           else "calibracion.json: la de mundo/calibracion.json")
 
@@ -397,10 +410,63 @@ def ort():
     print(f"ort/: ONNX Runtime Web {VERSION_ORT}, {sum(pesos.values()) / 1e6:.0f} MB")
 
 
+# ---------- huellas
+def huella(b):
+    """La misma cuenta de trabajador.js, que con ella sabe si un archivo llego bien y si es el que va."""
+    return hashlib.sha256(b).hexdigest()[:12]
+
+
+def de_la_pagina():
+    """Lo que servicio.js guarda junto: los archivos que tienen que estar y los que quiza no."""
+    return [json.loads(f"[{x}]") for x in re.findall(r"const (?:PAGINA|QUIZA) = \[(.*?)\]", (PUB / "servicio.js").read_text(encoding="utf-8"), re.S)]
+
+
+def sellos():
+    """Como debe quedar cada archivo que lleva huellas: {nombre: contenido}."""
+    sale = {}
+
+    def lee(nombre):
+        return sale[nombre] if nombre in sale else (PUB / nombre).read_bytes()
+
+    def sumar(nombre, **mas):
+        sale[nombre] = json.dumps(json.loads(lee(nombre)) | mas, ensure_ascii=False, separators=(",", ":")).encode()
+
+    def poner(nombre, constante, valor):
+        sale[nombre], veces = re.subn(rf'(const {constante} = ")[^"]*'.encode(), rf"\g<1>{valor}".encode(), lee(nombre))
+        assert veces == 1, f"{nombre}: no encuentro {constante}"
+
+    lista = huella("\n".join(json.loads(lee("especies.json"))["n"]).encode())
+    poner("trabajador.js", "LISTA", lista)
+    for nombre in ("oido.json", "ojo.json", "lugar.json"):
+        if (PUB / nombre).exists():
+            sumar(nombre, lista=lista, huellas=[huella(lee(p)) for p in json.loads(lee(nombre))["partes"]])
+    sumar("ort/version.json", huellas={n: huella(lee(f"ort/{n}")) for n in ARCHIVOS_ORT if n.endswith(".wasm")})
+    # la de la pagina va de ultima, porque cuenta tambien lo de arriba. Con los saltos de linea parejos: git los cambia en Windows
+    pagina, quiza = de_la_pagina()
+    nombres = ["index.html" if n == "./" else n for n in pagina] + [n for n in quiza if (PUB / n).exists()]
+    poner("servicio.js", "CAJA", "quien-canta-pagina-" + huella(" ".join(n + huella(lee(n).replace(b"\r\n", b"\n")) for n in nombres).encode()))
+    return sale
+
+
+def sellar():
+    for nombre, b in sellos().items():
+        if (PUB / nombre).read_bytes() != b:
+            (PUB / nombre).write_bytes(b)
+            print(f"{nombre}: huella nueva")
+    for cual in ("oido", "ojo"):
+        ruta = PUB / f"{cual}.json"
+        faltan = {"control", "cuenta"} - json.loads(ruta.read_text(encoding="utf-8")).keys() if ruta.exists() else ()
+        if faltan:
+            print(f"OJO: a {ruta.name} le falta {' y '.join(sorted(faltan))}. Corre esto completo, sin --huella")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--fotos", action="store_true", help="busca en iNaturalist las fotos libres que falten")
+    ap.add_argument("--huella", action="store_true", help="solo pone las huellas, sin rehacer los datos")
     args = ap.parse_args()
+    if args.huella:
+        return sellar()
     PUB.mkdir(parents=True, exist_ok=True)
     fichas = {x["nombre_cientifico"]: x for x in leer(DATOS / "fichas.csv")} if (DATOS / "fichas.csv").exists() else {}
     aves = especies(args.fotos, fichas)
@@ -418,6 +484,7 @@ def main():
     calibracion()
     shutil.copy(ZENODO / "MODEL_LICENSE.txt", PUB / "licencia_birdnet.txt")
     ort()
+    sellar()
     archivos = [p for p in PUB.rglob("*") if p.is_file()]
     pesados = [f"{p.relative_to(PUB)} {p.stat().st_size / 2**20:.1f} MB" for p in archivos if p.stat().st_size > LIMITE]
     assert not pesados, f"Cloudflare no acepta archivos de mas de 25 MB: {pesados}"

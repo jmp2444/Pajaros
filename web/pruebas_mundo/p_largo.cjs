@@ -1,5 +1,5 @@
 // Grabaciones de 5 y de 7 minutos con las seis aves. La respuesta sale de a poco y se puede cancelar.
-const { ok, FINAL, lanzar, abrir, foto, servir, falso } = require("./comun.cjs");
+const { canto, ok, FINAL, lanzar, abrir, foto, servir, falso } = require("./comun.cjs");
 
 module.exports = async () => {
   const s = await servir(0, {}), b = await lanzar();
@@ -112,7 +112,7 @@ module.exports = async () => {
 
     // 9,5 s: el último tramo se monta sobre el anterior, y la línea de tiempo queda pareja
     const q = await abrir(b, s, { ancho, calib: { filo: 2 } });
-    await q.click("#cantos .fila button:nth-child(6)");
+    await canto(q);
     await q.waitForSelector("#respuesta" + FINAL, { timeout: 120000 });
     const cajas = await q.evaluate(() => { const { tramos, dura } = quienCanta.estadoSonido(), a = document.querySelector("#tramos").clientWidth; return { dura, v: [...document.querySelectorAll("#tramos button")].map((x, k) => ({ ini: tramos[k].ini, desde: x.offsetLeft / a * dura, hasta: (x.offsetLeft + x.offsetWidth) / a * dura })) }; });
     ok(cajas.v.length === 2 && cajas.v[1].ini < 5 && cajas.v.every((c, k) => Math.abs(c.desde - (k ? cajas.v[k - 1].hasta : 0)) < 0.1) && Math.abs(cajas.v[1].hasta - cajas.dura) < 0.1 && !q.errores.length, `${ancho}: si el último tramo se monta sobre el anterior, la línea de tiempo queda pareja`, cajas.v.map(c => `empieza en ${c.ini.toFixed(2)}, dibujado hasta ${c.hasta.toFixed(2)}`).join("; "));

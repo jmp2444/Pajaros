@@ -1,7 +1,6 @@
 // Cada estado de la respuesta, a 390 y a 1280 píxeles, con su captura.
-const { ok, lanzar, abrir, foto, respuesta, FINAL, servir, falso } = require("./comun.cjs");
+const { canto, ok, lanzar, abrir, foto, respuesta, FINAL, servir, falso } = require("./comun.cjs");
 const subir = async (p, f) => { await p.setInputFiles("#archivo", falso(f)); };
-const canto = (p, k) => p.click(`#cantos .fila button:nth-child(${k})`);
 
 module.exports = async () => {
   const s = await servir(0, {}), b = await lanzar();
@@ -14,7 +13,7 @@ module.exports = async () => {
     let p = await abrir(b, s, { ancho });
     await foto(p, `inicio_${ancho}`, false);
     await foto(p, `inicio_completo_${ancho}`);
-    await canto(p, 6);
+    await canto(p);
     await p.waitForFunction(() => /[1-9]\d,\d de/.test(document.querySelector("#bajadaTexto").textContent), null, { timeout: 60000 });
     const texto = await p.locator("#bajadaTexto").innerText(), barra = await p.evaluate(() => document.querySelector("#bajadaBarra").value);
     const [van, total] = texto.match(/[\d,]+/g).map(v => +v.replace(",", "."));
@@ -26,15 +25,17 @@ module.exports = async () => {
     await cerrar(p);
 
     p = await nueva({});
-    await canto(p, 6);
+    await canto(p);
     let t = await respuesta(p);
     ok(/Copetón/.test(t) && /Zonotrichia capensis/.test(t) && /\d+\s%/.test(t) && /Tuve en cuenta el lugar: Bogotá/.test(t), `${ancho}: ave`, t.split("\n").filter(Boolean)[1]);
     ok(await p.locator("#respuesta .opciones li").count() === 5 && await p.locator("#respuesta figcaption a").count() >= 1, `${ancho}: 5 parecidas y foto con crédito`);
     await foto(p, `ave_${ancho}`);
-    await canto(p, 4);
+    await canto(p, "amenazada");
     await p.waitForFunction(() => /Cistothorus/.test(document.querySelector("#respuesta .cientifico")?.textContent), null, { timeout: 60000 });
     t = await respuesta(p);
     ok(/amenazada: en peligro/.test(t) && /No reproduzcas su canto/.test(t) && /lugar exacto/.test(t), `${ancho}: aviso de especie amenazada`);
+    const donde = await p.locator("#respuesta .opciones small").allInnerTexts();
+    ok(donde[0] === "Cistothorus apolinari" && donde.slice(1).some(x => /, .* allí$/.test(x)), `${ancho}: de una amenazada no dice si es común allí, de las otras sí`, donde.join(" | "));
     await foto(p, `amenazada_${ancho}`);
     await subir(p, "silencio.wav");
     t = await respuesta(p);
@@ -71,13 +72,15 @@ module.exports = async () => {
     await cerrar(p);
 
     p = await nueva({ calib: { umbral_ave: 2 } });
-    await canto(p, 6);
+    await canto(p);
     t = await respuesta(p);
     ok(/Quizá · /.test(t) && /No estoy seguro/.test(t), `${ancho}: quizá`);
+    const suenan = await p.locator("#listaAves small").allInnerTexts(), tramos = await p.locator("#tramos button.duda").evaluateAll(v => v.map(x => x.title));
+    ok(suenan.length && suenan.every(x => /^Quizá suena en \d de 2 tramos, .*\d\s%$/.test(x)) && tramos.length && tramos.every(x => /: quizá /.test(x)), `${ancho}: y la lista de la grabación tampoco lo da por seguro`, [...suenan, ...tramos].join(" | "));
     await foto(p, `quiza_${ancho}`);
     await cerrar(p);
     p = await nueva({ calib: { umbral_ave: 2, umbral_quiza: 2 } });
-    await canto(p, 6);
+    await canto(p);
     t = await respuesta(p);
     ok(/No la conozco/.test(t) && /Las 5 más parecidas/.test(t), `${ancho}: no la conozco`);
     await foto(p, `no_la_conozco_${ancho}`);

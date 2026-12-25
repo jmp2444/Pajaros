@@ -1,6 +1,6 @@
 // El resumen y el canto de cada ave: de dónde salen, que no se pida nada antes de tiempo y qué pasa cuando algo falta.
 // El audio de Xeno-canto siempre es simulado.
-const { ok, lanzar, abrir, foto, respuesta, servir, fs, path, RAIZ } = require("./comun.cjs");
+const { canto, ok, lanzar, abrir, foto, respuesta, servir, fs, path, RAIZ } = require("./comun.cjs");
 const MUNDO = path.join(RAIZ, "web/publico/mundo"), leer = f => JSON.parse(fs.readFileSync(path.join(MUNDO, f), "utf8"));
 const MP3 = fs.readFileSync(path.join(RAIZ, "web/publico/cantos/canto6.mp3"));
 
@@ -26,7 +26,7 @@ module.exports = async () => {
     const p = await nueva(ancho), copeton = E.n.indexOf("Zonotrichia capensis"), f = F[copeton], antes = trozos().length;
     await p.selectOption("#sitio", { label: "Bogotá y la Sabana" });
     ok(trozos().length === antes, `${ancho}: sin una respuesta no se baja ningún trozo`);
-    await p.click("#cantos .fila button:nth-child(6)");
+    await canto(p);
     const t = await respuesta(p), van = trozos().slice(antes);
     ok(t.includes(f.texto) && /Texto recortado de Wikipedia, CC BY-SA 4\.0/.test(t), `${ancho}: la respuesta trae el resumen y su crédito`, f.texto);
     ok(await p.locator(`#respuesta .sobre a[href="${f.enlace}"]`).count() === 1 && await p.locator('#respuesta .sobre a[href="https://creativecommons.org/licenses/by-sa/4.0/deed.es"]').count() >= 1, `${ancho}: con enlace al artículo y a la licencia`);
@@ -94,7 +94,7 @@ module.exports = async () => {
   // sin los trozos la respuesta sale igual, y cuando vuelve la red se piden otra vez
   s.control.caida = /\/fichas\//;
   const p = await nueva(390);
-  await p.click("#cantos .fila button:nth-child(6)");
+  await canto(p);
   const t = await respuesta(p);
   ok(/Zonotrichia capensis/.test(t) && await p.locator("#respuesta .opciones li").count() === 5 && await p.locator("#respuesta .sobre").isHidden(), "sin el trozo la respuesta sale igual, sin resumen ni canto");
   s.control.caida = null;

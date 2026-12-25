@@ -3,9 +3,9 @@
 //   --completo                        además finge el motor completo en mundo/api/
 //   --ojo                             además sirve un modelo de foto falso (lo arma falsos.py)
 //   --sin-hilos                       sin COOP ni COEP, como si el navegador no los entendiera: WASM usa un solo hilo
-const http = require("node:http"), fs = require("node:fs"), path = require("node:path");
+const http = require("node:http"), fs = require("node:fs"), path = require("node:path"), { createHash } = require("node:crypto");
 
-const PUB = path.join(__dirname, "..", "publico"), FALSOS = path.join(__dirname, "falsos"), SALIDAS = path.join(__dirname, "salidas");
+const PUB = path.join(__dirname, "..", "publico"), MUNDO = path.join(PUB, "mundo"), FALSOS = path.join(__dirname, "falsos"), SALIDAS = path.join(__dirname, "salidas");
 const TIPOS = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", mjs: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8",
   json: "application/json", wasm: "application/wasm", svg: "image/svg+xml", jpg: "image/jpeg", png: "image/png", mp3: "audio/mpeg", wav: "audio/wav", txt: "text/plain; charset=utf-8" };
 
@@ -18,10 +18,33 @@ for (const l of fs.readFileSync(path.join(PUB, "_headers"), "utf8").split(/\r?\n
 }
 const cabeceras = ruta => Object.assign({}, ...REGLAS.filter(r => r.va.test(ruta)).map(r => r.pone));
 
+const huella = b => createHash("sha256").update(b).digest("hex").slice(0, 12), json = (...r) => JSON.parse(fs.readFileSync(path.join(...r), "utf8"));
+// A los modelos de falsos/ se les pone aquí lo que web/construir_mundo.py les pone a los de la página
+const sellados = new Map();
+function sellar(f) {
+  if (!sellados.has(f)) {
+    const d = json(f);
+    sellados.set(f, Buffer.from(JSON.stringify({ lista: json(MUNDO, "lugar.json").lista, huellas: d.partes.map(p => huella(fs.readFileSync(path.join(f, "..", p)))),
+      cuenta: json(MUNDO, "calibracion.json")[/ojo\.json$/.test(f) ? "foto" : "sonido"], ...d })));
+  }
+  return sellados.get(f);
+}
+// Otra versión del oído: el mismo modelo con un campo de más al comienzo, así que todas sus partes son distintas. Y con una
+// calibración propia que se nota: nada le parece un ave
+let otra = {};
+function otraVersion(version) {
+  if (otra.version !== version) {
+    const d = json(MUNDO, "oido.json"), b = Buffer.concat([Buffer.from([0x12, version.length]), Buffer.from(version), ...d.partes.map(p => fs.readFileSync(path.join(MUNDO, p)))]);
+    const tam = fs.statSync(path.join(MUNDO, d.partes[0])).size, partes = d.partes.map((_, k) => b.subarray(k * tam, d.partes[k + 1] ? (k + 1) * tam : b.length));
+    otra = { version, "oido.json": Buffer.from(JSON.stringify({ ...d, version, cuenta: { ...d.cuenta, umbral_no_ave: 2 }, bytes: b.length, huellas: partes.map(huella) })), ...Object.fromEntries(d.partes.map((p, k) => [p, partes[k]])) };
+  }
+  return otra;
+}
+
 // control se puede cambiar mientras corre:
 //   freno: bytes por segundo. caida: regla de las rutas que cortan la conexión. error: regla de las que responden 503
 //   corta: se caen a la mitad la primera vez. atasca: lo mismo, pero se quedan quietas sin cerrar. cuelga: nunca responden, como con señal muy mala
-//   cambia(ruta, texto): otra versión de un .js, para comparar variantes. permisos: otra Permissions-Policy. hilos: false quita COOP y COEP. ojo: servir el modelo de foto falso, "real" para la red de verdad de falsos/real/ o "pagina" para la que ya esté en web/publico/mundo/. Sin esto no hay modelo de foto. oido: otro oído, en una carpeta de falsos/. completo: null o { estado, sonido, foto } con lo que responde el motor falso
+//   cambia(ruta, texto): otra versión de un .js, para comparar variantes. version: el nombre de otra versión del oído. permisos: otra Permissions-Policy. hilos: false quita COOP y COEP. ojo: servir el modelo de foto falso, "real" para la red de verdad de falsos/real/ o "pagina" para la que ya esté en web/publico/mundo/. Sin esto no hay modelo de foto. oido: otro oído, en una carpeta de falsos/. archivos: { ruta: archivo del disco }. completo: null o { estado, sonido, foto } con lo que responde el motor falso
 async function servir(puerto = 0, control = {}) {
   const pedidos = [];
   const servidor = http.createServer(async (q, r) => {
@@ -39,28 +62,31 @@ async function servir(puerto = 0, control = {}) {
     const archivo = ruta.replace(/\/$/, "/index.html");
     // los audios y fotos de falsos.py quedan en /falsos/. Van por el servidor y no simulados: el modo sin conexión no ve lo simulado
     let f = ruta.startsWith("/falsos/") ? path.join(FALSOS, path.basename(ruta)) : path.join(PUB, archivo);
-    if (control.ojo !== "pagina" && /^\/mundo\/ojo(_control)?\.(json|onnx)/.test(archivo)) f = control.ojo ? path.join(FALSOS, control.ojo === "real" ? "real" : "", path.basename(archivo)) : f + ".no";
+    if (control.ojo !== "pagina" && /^\/mundo\/ojo\.(json|onnx)/.test(archivo)) f = control.ojo ? path.join(FALSOS, control.ojo === "real" ? "real" : "", path.basename(archivo)) : f + ".no";
     if (!path.resolve(f).startsWith(path.resolve(PUB)) && !path.resolve(f).startsWith(FALSOS)) { r.writeHead(403); return r.end(); }
-    if (control.oido && /^\/mundo\/oido(_control)?\.(json|onnx)/.test(archivo)) f = path.join(FALSOS, control.oido, path.basename(archivo));
+    if (control.archivos?.[ruta]) f = control.archivos[ruta];                       // un canto o una foto de data/, para p_ajuste.cjs
+    else if (control.oido && /^\/mundo\/oido\.(json|onnx)/.test(archivo)) f = path.join(FALSOS, control.oido, path.basename(archivo));
     let s;
     try { s = fs.statSync(f); if (s.isDirectory()) throw 0; } catch { r.writeHead(404, cab); return r.end("no está"); }
+    // lo que no sale tal cual del disco
+    const texto = /\.js$/.test(ruta) && control.cambia?.(ruta, fs.readFileSync(f, "utf8"));
+    const hecho = texto ? Buffer.from(texto) : control.version && otraVersion(control.version)[path.relative(MUNDO, f)] || f.startsWith(FALSOS) && /(oido|ojo)\.json$/.test(f) && sellar(f);
+    const largo = hecho ? hecho.length : s.size;
     cab["Content-Type"] = TIPOS[f.split(".").pop()] || "application/octet-stream";
-    cab.ETag = `"${s.size.toString(16)}-${Math.round(s.mtimeMs).toString(16)}${control.version || ""}"`;
+    cab.ETag = `"${hecho ? huella(hecho) : `${s.size.toString(16)}-${Math.round(s.mtimeMs).toString(16)}`}"`;
     cab["Cache-Control"] = "public, max-age=0, must-revalidate";
     cab["Accept-Ranges"] = "bytes";
     if (q.headers["if-none-match"] === cab.ETag) { r.writeHead(304, cab); return r.end(); }
-    const otro = /\.js$/.test(ruta) && control.cambia?.(ruta, fs.readFileSync(f, "utf8"));
-    if (otro) { r.writeHead(200, { ...cab, "Content-Length": Buffer.byteLength(otro) }); return r.end(otro); }
     let desde = 0;
     const m = /^bytes=(\d+)-$/.exec(q.headers.range || "");
-    if (m) { desde = +m[1]; cab["Content-Range"] = `bytes ${desde}-${s.size - 1}/${s.size}`; }
-    cab["Content-Length"] = s.size - desde;
+    if (m) { desde = +m[1]; cab["Content-Range"] = `bytes ${desde}-${largo - 1}/${largo}`; }
+    cab["Content-Length"] = largo - desde;
     r.writeHead(m ? 206 : 200, cab);
     if (q.method === "HEAD") return r.end();
     const seCorta = control.corta?.test(ruta), seAtasca = control.atasca?.test(ruta);
-    if (!control.freno && !seCorta && !seAtasca) return fs.createReadStream(f, { start: desde }).pipe(r);
+    if (!control.freno && !seCorta && !seAtasca) return hecho ? r.end(hecho.subarray(desde)) : fs.createReadStream(f, { start: desde }).pipe(r);
     // con freno, a pedazos
-    const b = fs.readFileSync(f).subarray(desde), pedazo = Math.max(4096, Math.round((control.freno || 5e7) / 20));
+    const b = (hecho || fs.readFileSync(f)).subarray(desde), pedazo = Math.max(4096, Math.round((control.freno || 5e7) / 20));
     const corte = (seCorta || seAtasca) && !m ? b.length >> 1 : Infinity;
     for (let i = 0; i < b.length && !r.destroyed; i += pedazo) {
       if (i > corte) return seCorta && q.socket.destroy();
@@ -93,7 +119,7 @@ const EJEMPLO = {
   sonido: { estado: "ave", lista: [{ i: 10424, p: 0.83, lugar: 0.97 }, { i: 9000, p: 0.06, lugar: 0.4 }, { i: 8000, p: 0.04, lugar: 0.01 }, { i: 7000, p: 0.02, lugar: null }, { i: 6000, p: 0.01, lugar: 0.002 }], momentos: [{ ini: 0, fin: 5, i: 10424, p: 0.8 }] },
   foto: { estado: "quiza", lista: [{ i: 10424, p: 0.45, lugar: 0.97 }, { i: 9000, p: 0.3, lugar: 0.4 }], momentos: [], recorte: [0.6, 0.1, 0.3, 0.4], ojo_grande: false },
 };
-module.exports = { servir, EJEMPLO };
+module.exports = { servir, sellar, EJEMPLO };
 
 if (require.main === module) {
   const a = process.argv.slice(2), tiene = x => a.includes(x);

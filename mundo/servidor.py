@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 import uvicorn
 from fastapi import FastAPI, File, Form, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -24,7 +25,7 @@ from comun import RAIZ, ArchivoMalo
 PUBLICO = RAIZ / "web" / "publico"
 TOPE_BYTES = 80 * 1024 * 1024
 app = FastAPI(title="Quien canta, aves del mundo", docs_url=None, redoc_url=None, openapi_url=None)
-motores, candado = {}, threading.Lock()
+motores, candado = {}, threading.RLock()                   # contesta de a uno: los motores no aguantan dos pedidos a la vez
 
 
 def motor(cual):
@@ -69,17 +70,22 @@ async def aislada(pedido, seguir):
     return r
 
 
-async def atender(cual, archivo, lugar, caja=""):
-    cosa = await archivo.read(TOPE_BYTES + 1)
-    if not cosa or len(cosa) > TOPE_BYTES:
-        return JSONResponse({"error": "El archivo esta vacio o pesa mas de 80 MB."}, 413)
-    try:
+def contestar(cual, cosa, lugar, caja):
+    with candado, np.errstate(over="ignore"):
         if cual == "foto":
             return motor("foto").responder(cosa, lugar, cuadro(caja))
         with tempfile.TemporaryDirectory() as t:           # ffmpeg necesita una ruta; se borra al terminar
             ruta = Path(t) / "audio"
             ruta.write_bytes(cosa)
             return motor("sonido").responder(ruta, lugar)
+
+
+async def atender(cual, archivo, lugar, caja=""):
+    cosa = await archivo.read(TOPE_BYTES + 1)
+    if not cosa or len(cosa) > TOPE_BYTES:
+        return JSONResponse({"error": "El archivo esta vacio o pesa mas de 80 MB."}, 413)
+    try:
+        return await run_in_threadpool(contestar, cual, cosa, lugar, caja)      # aparte: mientras piensa, la pagina se sigue sirviendo
     except ArchivoMalo:
         return JSONResponse({"error": "No pude abrir ese archivo."}, 415)
     except Exception:
@@ -118,5 +124,4 @@ app.mount("/", StaticFiles(directory=PUBLICO, html=True), name="pagina")
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--puerto", type=int, default=7890)
-    np.seterr(over="ignore")
     uvicorn.run(app, host="127.0.0.1", port=ap.parse_args().puerto, log_level="warning")

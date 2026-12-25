@@ -82,7 +82,8 @@
         </div>
       </section></div>
       <fieldset class="tarjeta" id="cantos" hidden><legend class="solo-lector">Cantos de ejemplo</legend>
-        <p><strong>¿No hay aves cerca?</strong> Prueba uno de estos cantos.</p><div class="fila"></div></fieldset>
+        <p><strong>¿No hay aves cerca?</strong> Prueba uno de estos cantos.</p><div class="fila"></div>
+        <p class="nota" id="notaCantos" role="status"></p></fieldset>
     </div>
   </div>
 </section>
@@ -150,7 +151,7 @@
     <p>Lista de especies: <a href="https://www.avilist.org" target="_blank" rel="noopener">AviList 2025</a>, con <a href="https://creativecommons.org/licenses/by/4.0/deed.es" target="_blank" rel="noopener">licencia CC BY 4.0</a>.</p>
     <p>Nombres en español: <a href="https://seo.org" target="_blank" rel="noopener">SEO/BirdLife</a>, la <a href="https://www.worldbirdnames.org" target="_blank" rel="noopener">lista del IOC</a>, Wikipedia, iNaturalist y las listas de fauna del <a href="https://biodiversidad.co" target="_blank" rel="noopener">SiB Colombia</a>.</p>
     <p>Fotos: personas de <a href="https://www.inaturalist.org" target="_blank" rel="noopener">iNaturalist</a>. Resúmenes: Wikipedia, recortados. Cantos: personas de <a href="https://xeno-canto.org" target="_blank" rel="noopener">Xeno-canto</a>. Cada uno lleva al lado su origen y su licencia.</p>
-    <p>Los cantos de ejemplo también son de Xeno-canto:</p>
+    <p>Los cantos de ejemplo son de Xeno-canto y de iNaturalist:</p>
     <div id="creditosCantos"></div>
   </div></details>
 </footer>
@@ -167,6 +168,7 @@
   <div id="fichaCuerpo"></div>
 </dialog>
 <noscript><p class="marco">Esta página necesita JavaScript para oír y reconocer las aves.</p></noscript>
-<script type="module" src="pagina.js"></script>
+<!-- si uno de los archivos no baja, no corre ninguno: esto es lo único que puede avisar -->
+<script type="module" src="pagina.js" onerror="document.getElementById('aviso').textContent='La página no cargó completa. Revisa tu conexión y recárgala.'"></script>
 </body>
 </html>

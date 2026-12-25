@@ -1,7 +1,7 @@
 // Lo que comparten las pruebas: abrir la página, revisar y guardar capturas.
 const path = require("node:path"), fs = require("node:fs"), { execFileSync } = require("node:child_process");
 const { chromium, firefox, webkit } = require("playwright-core");
-const { servir, EJEMPLO } = require("./servidor.cjs");
+const { servir, sellar, EJEMPLO } = require("./servidor.cjs");
 
 const AQUI = __dirname, RAIZ = path.join(AQUI, "..", ".."), CAPTURAS = path.join(AQUI, "capturas"), SALIDAS = path.join(AQUI, "salidas");
 const falso = n => path.join(AQUI, "falsos", n);
@@ -28,7 +28,7 @@ const OTROS = { firefox, webkit };
 const lanzar = (extra = [], ventana = false) => chromium.launch({ channel: process.env.NAVEGADOR || "chrome", headless: !ventana, args: ["--autoplay-policy=no-user-gesture-required", "--host-resolver-rules=MAP xeno-canto.org 127.0.0.1:9", ...extra] });
 
 // Abre la página en un contexto nuevo (sin nada guardado) y espera a que arranque.
-//   ancho: 390 es un celular. calib: cambia números de calibracion.json, con lugar y sin lugar. contexto: opciones de playwright.
+//   ancho: 390 es un celular. calib: cambia números de la calibración, con lugar y sin lugar. contexto: opciones de playwright.
 //   ruta: lo que va después de /mundo/. Si la prueba no dice, vale la variable RUTA: con ?motor=ligero todo corre como en un celular y pide menos memoria
 async function abrir(navegador, servidor, { ancho = 1280, alto, ruta = process.env.RUTA || "", calib, contexto, listo = true, cx, antes } = {}) {
   const movil = ancho < 700;
@@ -37,9 +37,12 @@ async function abrir(navegador, servidor, { ancho = 1280, alto, ruta = process.e
   p.errores = [];
   p.on("pageerror", e => p.errores.push(e.message));
   p.on("console", m => { if (m.type() === "error" && !/Failed to load resource|ERR_/.test(m.text())) p.errores.push(m.text().slice(0, 300)); });
-  if (calib) await p.route("**/mundo/calibracion.json", async r => {
-    const d = await (await r.fetch()).json();
-    for (const c of [d.sonido, d.foto]) for (const [n, v] of Object.entries(calib)) for (const x of n in c.sin_lugar ? [c.sin_lugar, c.con_lugar] : [c]) x[n] = v;
+  // cada modelo trae la suya en `cuenta`
+  if (calib) await p.route(/\/mundo\/(calibracion|oido|ojo)\.json$/, async r => {
+    const hay = await r.fetch();
+    if (!hay.ok()) return r.fulfill({ response: hay });
+    const d = await hay.json();
+    for (const c of [d.sonido, d.foto, d.cuenta].filter(Boolean)) for (const [n, v] of Object.entries(calib)) for (const x of n in c.sin_lugar ? [c.sin_lugar, c.con_lugar] : [c]) x[n] = v;
     await r.fulfill({ json: d });
   });
   await antes?.(p);
@@ -58,6 +61,9 @@ const respuesta = async (p, caja = "#respuesta", ms = 120000) => {
   await p.waitForTimeout(2600);
   return p.locator(caja).innerText();
 };
+// Los cantos de ejemplo de Bogotá, en el orden de los botones. El de un ave amenazada no está en la página: se sube como archivo
+const canto = (p, cual = "copeton") => (cual === "amenazada" ? p.setInputFiles("#archivo", path.join(RAIZ, "web/publico/cantos/canto4.mp3"))
+  : p.click(`#cantos .fila button:nth-child(${["turpial", "mirla", "alcaravan", "copeton"].indexOf(cual) + 1})`));
 // Sube una foto y espera a que se vea
 async function subirFoto(p, ruta) {
   await p.setInputFiles("#foto", ruta);
@@ -85,4 +91,4 @@ async function contraPython(p, red, rutas) {
   });
 }
 const mediana = v => [...v].sort((a, b) => a - b)[v.length >> 1];
-module.exports = { OTROS, OJO, MOTORES, AQUI, RAIZ, SALIDAS, falso, ok, cuentas, python, lanzar, abrir, foto, respuesta, FINAL, subirFoto, contraPython, servir, EJEMPLO, mediana, fs, path };
+module.exports = { OTROS, OJO, MOTORES, AQUI, RAIZ, SALIDAS, falso, ok, cuentas, python, lanzar, abrir, foto, respuesta, FINAL, canto, subirFoto, contraPython, servir, sellar, EJEMPLO, mediana, fs, path };

@@ -1,6 +1,6 @@
 // El lugar y la fecha: los tres caminos, la cuenta de nuevo sin volver a oír, que nada salga del equipo y que dé lo mismo
 // que mundo/lugar.py, el del servidor, en cualquier parte del mundo.
-const { ok, python, lanzar, abrir, foto, respuesta, servir, fs, path, SALIDAS, RAIZ } = require("./comun.cjs");
+const { canto, ok, python, lanzar, abrir, foto, respuesta, servir, fs, path, SALIDAS, RAIZ } = require("./comun.cjs");
 const primera = p => p.evaluate(() => { const r = quienCanta.estadoSonido().r; return { i: r.lista[0].i, p: r.lista[0].p, g: r.lista[0].lugar }; });
 
 // Entre estos hay mar abierto, los dos polos y la línea donde cambia la fecha
@@ -18,7 +18,8 @@ async function comoElServidor(p) {
   fs.writeFileSync(path.join(SALIDAS, "lugares.json"), JSON.stringify(Object.values(SITIOS)));
   python("web/pruebas_mundo/referencia.py", "lugares");
   const b = fs.readFileSync(path.join(SALIDAS, "lugares.f32")), todo = new Float32Array(b.buffer, b.byteOffset, b.length / 4), aves = JSON.parse(fs.readFileSync(path.join(RAIZ, "web/publico/mundo/especies.json"), "utf8")).n;
-  const piso = JSON.parse(fs.readFileSync(path.join(RAIZ, "web/publico/mundo/calibracion.json"), "utf8")).sonido.lugar_piso, tabla = [];
+  // por debajo de 1e-5 no se compara: ahí la sigmoide de ONNX Runtime va a saltos de 1e-7, también en el servidor
+  const piso = Math.max(1e-5, JSON.parse(fs.readFileSync(path.join(RAIZ, "web/publico/mundo/calibracion.json"), "utf8")).sonido.lugar_piso), tabla = [];
   for (const [k, nombre] of nombres.entries()) {
     const suya = pagina.solos[k], otra = todo.subarray(k * aves.length, (k + 1) * aves.length), mejor = f => suya.reduce((m, v, i) => (f(v, otra[i]) > m[0] ? [f(v, otra[i]), i] : m), [0, 0]);
     const [resta, i] = mejor((a, b) => Math.abs(a - b)), [puntaje, j] = mejor((a, b) => Math.abs(Math.log(Math.max(a, piso) / Math.max(b, piso))));
@@ -35,7 +36,7 @@ module.exports = async () => {
   let p = await abrir(b, s, { ancho: 390, contexto: { permissions: ["geolocation"], geolocation: { latitude: 4.65123, longitude: -74.05987 } } });
   const afuera = new Set();
   p.on("request", r => { const u = new URL(r.url()); if (!r.url().startsWith(s.url) && !/^(blob|data):/.test(r.url())) afuera.add(u.host); });
-  await p.click("#cantos .fila button:nth-child(5)");
+  await canto(p, "alcaravan");
   let t = await respuesta(p);
   ok(/Dime dónde fue/.test(t), "sin lugar, invita a ponerlo");
   const sin = await primera(p);

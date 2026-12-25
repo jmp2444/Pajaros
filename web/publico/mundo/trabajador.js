@@ -5,10 +5,13 @@ import { SR, N, bajar as a32, cortar, tramo, energia, analizar } from "./audio.j
 import { sinPesos } from "./onnx.js";
 
 const AQUI = new URL("./", import.meta.url), CAJA = "quien-canta-mundo";
-// Con señal muy mala un pedido no falla: se queda esperando. Pasados estos milisegundos sin que llegue nada se da por perdido.
-// Si hay copia guardada se espera menos
-const QUIETO = 20000, CON_COPIA = 6000;
+// La huella de la lista de aves de esta página: con un modelo armado con otra lista saldrían los nombres cambiados. La pone
+// web/construir_mundo.py
+const LISTA = "e05cfaf72d0f";
+// Con señal muy mala un pedido no falla: se queda esperando. Pasados estos milisegundos sin que llegue nada se da por perdido
+const QUIETO = 20000;
 const abiertos = new Map();                  // modelo -> promesa de { sesion, info, motor, mapa }
+const vivos = new Map(), fijos = new Map();  // modelo -> lo que hay en la memoria, y el .json con el que se abrió la primera vez
 let ort, conGpu = false, turno = Promise.resolve(), audio;
 
 class Falla extends Error { constructor(clase, texto) { super(texto); this.clase = clase; } }
@@ -19,24 +22,34 @@ const enlace = ruta => new URL(ruta, AQUI).href;
 const enTurno = f => { const p = turno.then(f); turno = p.catch(() => {}); return p; };
 
 // ---------- bajar
-async function pedirJson(ruta, falta) {
+async function pedirJson(ruta, falta, cache = "no-cache") {
   const pide = cache => conTope(fetch(enlace(ruta), { cache }), QUIETO);
   let r;
-  try { r = await pide("no-cache").catch(() => pide("force-cache")); }
+  // sin red puede servir lo que recuerde el navegador, menos si lo que se quiere es lo que hay ahora en el servidor
+  try { r = await pide(cache).catch(e => { if (cache === "no-store") throw e; return pide("force-cache"); }); }
   catch { throw new Falla("sin_red", ruta); }
   if (r.ok) try { return await r.json(); } catch { /* un 404 disfrazado de página */ }
-  if (falta !== undefined) return falta;
+  if (falta !== undefined && (r.ok || r.status === 404)) return falta;
   throw new Falla("servidor", `${ruta} ${r.status}`);
 }
 
+// Cada modelo se guarda como un juego: sus partes, cada una con su huella por nombre, y de último su .json, que trae su propia
+// calibración. Si el .json está, el juego está entero. Mientras baja uno nuevo sirve el anterior, y nunca se revuelven.
 const caja = async () => { try { return await caches.open(CAJA); } catch { return null; } };
-const limpia = v => (v || "").replace(/^W\/|"/g, "");
-// Qué versión del archivo tiene el servidor. Sin red devuelve null
-async function version(url, copia) {
-  try {
-    const r = await conTope(fetch(url, { method: "HEAD", cache: "no-store" }), copia ? CON_COPIA : QUIETO);
-    return r.ok ? limpia(r.headers.get("etag")) || r.headers.get("last-modified") || "?" : "?";
-  } catch { return null; }
+const llave = (cual, cosa) => enlace(`${cual}/${cosa}`);
+async function juego(cual) {
+  const r = await (await caja())?.match(llave(cual, "juego")), info = r && await r.json();
+  return info?.lista === LISTA ? info : null;
+}
+const delServidor = cual => pedirJson(`${cual}.json`, cual === "ojo" ? null : undefined, "no-store");
+// La misma huella que pone web/construir_mundo.py. Sin https el navegador no la sabe sacar
+async function huella(b) {
+  return crypto.subtle ? Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", b), 0, 6), v => v.toString(16).padStart(2, "0")).join("") : "";
+}
+// Borra las partes de un modelo que no sean estas
+async function limpiar(cual, huellas) {
+  const c = await caja(), sirven = new Set(["juego", ...huellas].map(h => llave(cual, h)));
+  for (const { url } of await c?.keys() || []) if (url.startsWith(llave(cual, "")) && !sirven.has(url)) await c.delete(url);
 }
 
 // Baja un archivo y lo va poniendo en su sitio. Si la red se corta o se queda quieta, sigue desde donde iba. Se rinde a las cinco
@@ -71,74 +84,57 @@ async function bajarParte(url, bytes, desde, sumar) {
   }
 }
 
-// Junta las partes de un modelo. Las que ya están en el equipo y no han cambiado no se vuelven a bajar.
-async function bajar(cual, partes, total) {
-  const bytes = new Uint8Array(total), c = await caja(), juego = enlace(`${cual}-completo`);
-  let van = 0, deRed = false, dicho = 0, desde = 0;
+// Junta las partes de un modelo. Las que ya están en el equipo no se vuelven a bajar. nuevo: al terminar queda como el juego guardado.
+async function bajar(cual, info, nuevo) {
+  const { partes, huellas, bytes: total } = info, bytes = new Uint8Array(total), c = await caja();
+  let van = 0, deRed = false, dicho = 0, desde = 0, guardado = !!c;
   const sumar = n => {
     van += n;
     if (van === total || Math.abs(van - dicho) > 2e5) { dicho = van; postMessage({ avance: { cual, van, total, deRed } }); }
   };
-  try {
-    const urls = partes.map(enlace), copias = await Promise.all(urls.map(u => c?.match(u)));
-    const versiones = await Promise.all(urls.map((u, k) => version(u, copias[k]))), sinRed = versiones.includes(null);
-    // Sin red sirve lo guardado, pero solo el juego completo: una actualización a medias deja partes de dos modelos distintos
-    if (sinRed && await (await c?.match(juego))?.text() !== copias.map(r => r?.headers.get("x-version")).join()) throw new Falla("sin_red", cual);
-    for (const [k, url] of urls.entries()) {
-      const v = versiones[k], r = copias[k];
-      let largo;
-      if (sinRed || r && v !== "?" && r.headers.get("x-version") === v) {
-        const b = new Uint8Array(await r.arrayBuffer());
-        largo = b.length;
-        if (desde + largo > total) throw new Falla("danado", url);
-        bytes.set(b, desde); sumar(largo);
-      } else {
-        deRed = true;
-        largo = await bajarParte(url, bytes, desde, sumar);
-        // guardar puede fallar (modo privado, disco lleno): se usa igual y la próxima vez se baja otra vez
-        await c?.put(url, new Response(bytes.subarray(desde, desde + largo), { headers: { "x-version": v } })).catch(() => {});
-      }
-      desde += largo;
-    }
-    if (desde !== total) throw new Falla("danado", `llegaron ${desde} de ${total} bytes`);
-    if (!sinRed) await c?.put(juego, new Response(versiones.join())).catch(() => {});
-  } catch (e) {
-    if (e.clase === "danado") await olvidar(partes);
-    throw e;
+  // guardar puede fallar (modo privado, disco lleno): se usa igual, la página lo dice y la próxima vez se baja otra vez
+  const guardar = (cosa, cuerpo) => c?.put(llave(cual, cosa), new Response(cuerpo)).catch(() => { guardado = false; });
+  for (const [k, parte] of partes.entries()) {
+    const r = await c?.match(llave(cual, huellas[k])), b = await r?.arrayBuffer().catch(() => null);
+    if (b && await huella(b) === huellas[k]) { bytes.set(new Uint8Array(b), desde); desde += b.byteLength; sumar(b.byteLength); continue; }
+    deRed = true;
+    const largo = await bajarParte(enlace(parte), bytes, desde, sumar), nueva = bytes.subarray(desde, desde + largo), suya = await huella(nueva);
+    // no cuadra si llegó mal o si, mientras bajaba, publicaron otro modelo
+    if (suya && suya !== huellas[k]) throw new Falla("danado", parte);
+    await guardar(huellas[k], nueva);
+    desde += largo;
   }
-  return bytes;
+  if (desde !== total) throw new Falla("danado", `llegaron ${desde} de ${total} bytes`);
+  if (nuevo && guardado) await guardar("juego", JSON.stringify(info));
+  return { bytes, guardado };
 }
-const olvidar = async partes => { const c = await caja(); for (const p of partes) await c?.delete(enlace(p)); };
 
 // ---------- arrancar ONNX Runtime
 let arranque;
 async function arrancar(quiere) {
-  if ((!quiere || quiere === "webgpu") && "Suspending" in WebAssembly && navigator.gpu) {
+  const cayo = await marca();
+  if (cayo) await marca("quitar");
+  else if ((!quiere || quiere === "webgpu") && "Suspending" in WebAssembly && navigator.gpu) {
     const a = await navigator.gpu.requestAdapter().catch(() => null);
     conGpu = !!a && !a.isFallbackAdapter && !a.info?.isFallbackAdapter;
   }
-  const nombre = conGpu ? "jspi" : "wasm", { archivos } = await pedirJson("ort/version.json");
-  const wasm = conGpu ? "ort-wasm-simd-threaded.jspi.wasm" : "ort-wasm-simd-threaded.wasm";
-  const [modulo, binario] = await Promise.all([
-    import(`./ort/ort.${nombre}.min.mjs`).catch(e => { throw new Falla("sin_red", e.message); }),
-    bajar("ort", [`ort/${wasm}`], archivos[wasm])]);
+  const { archivos, huellas } = await pedirJson("ort/version.json"), base = `ort-wasm-simd-threaded${conGpu ? ".jspi" : ""}`, wasm = `${base}.wasm`;
+  // de estos no se sabe cuánto ha llegado: se esperan más
+  const traer = ruta => conTope(import(enlace(ruta)), 3 * QUIETO).catch(e => { throw new Falla("sin_red", e.message); });
+  const [modulo, { bytes }] = await Promise.all([
+    traer(`ort/ort.${conGpu ? "jspi" : "wasm"}.min.mjs`),
+    bajar("ort", { partes: [`ort/${wasm}`], huellas: [huellas[wasm]], bytes: archivos[wasm] }),
+    traer(`ort/${base}.mjs`)]);                // este lo pide ONNX Runtime después, por su cuenta. Se trae ya: si no llega, se sabe aquí
+  limpiar("ort", Object.values(huellas)).catch(() => {});
   ort = modulo;
-  ort.env.wasm.wasmPaths = enlace("ort/");
-  ort.env.wasm.wasmBinary = binario.buffer;
+  ort.env.wasm.wasmPaths = { mjs: enlace(`ort/${base}.mjs`) };
+  ort.env.wasm.wasmBinary = bytes.buffer;
   // varios hilos solo si el servidor manda las cabeceras COOP y COEP. Sin ellas funciona igual, con uno
   ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 2) >> 1)) : 1;
   ort.env.logLevel = "error";
 }
 
 // ---------- control: ¿la GPU de este equipo da lo mismo que la CPU?
-function crc(bytes, salto) {
-  let c = -1;
-  for (let i = 0; i < bytes.length; i += salto) {
-    c ^= bytes[i];
-    for (let b = 0; b < 8; b++) c = c >>> 1 ^ (c & 1 && 0xEDB88320);
-  }
-  return ~c >>> 0;
-}
 // La misma entrada fija que arma web/construir_mundo.py
 const FIJAS = {
   oido() {
@@ -158,12 +154,11 @@ const FIJAS = {
     return [x, [1, 3, lado, lado]];
   },
 };
-// Cuánto se aleja la GPU de lo esperado, en logits. Infinito si no sirve.
-async function desvio(cual, sesion, info, control) {
+// Cuánto se aleja la GPU de lo esperado, en logits. Infinito si no sirve o si no hay con qué comparar.
+async function desvio(cual, sesion, info) {
   try {
-    const [sal] = await pasar(sesion, info, ...FIJAS[cual](info));
-    if (!sal.every(Number.isFinite)) return Infinity;
-    return control ? Math.max(...control.salidas.map((k, j) => Math.abs(sal[k] - control.logits[j]))) : 0;
+    const { salidas, logits } = info.control, [sal] = await pasar(sesion, info, ...FIJAS[cual](info));
+    return sal.every(Number.isFinite) ? Math.max(...salidas.map((k, j) => Math.abs(sal[k] - logits[j]))) : Infinity;
   } catch { return Infinity; }
 }
 // Una marca mientras se prueba la GPU: si el navegador se cae en ese momento, la próxima vez se usa la CPU.
@@ -187,63 +182,77 @@ async function pasar(sesion, info, x, forma, salidas = ["logits"]) {
   return salidas.map(s => Float32Array.from(r[s].data));
 }
 
+// Un error que deja a ONNX Runtime inservible: motor.js cierra este trabajador y arranca otro, con todo de cero
+const deCero = e => Object.assign(e, { deCero: true });
 async function abrir(cual, quiere = memoria < 16 ? "ligero" : undefined) {
   // se mira antes de bajar nada: son más de 100 MB que no servirían
   if (!WebAssembly.validate(Uint8Array.from(SIMD))) throw new Falla("otra", "este navegador no tiene WebAssembly SIMD");
-  const inicio = performance.now(), info = await pedirJson(`${cual}.json`, cual === "ojo" ? null : undefined);
+  // El juego guardado sirve sin preguntarle nada a la red. Si ya hay uno más nuevo, de eso se encarga novedad()
+  const inicio = performance.now(), mio = fijos.get(cual) || await juego(cual), info = mio || await delServidor(cual);
   if (!info?.partes) throw new Falla("no_esta", cual);
-  if (!arranque) {
-    if (await marca()) { quiere = "ligero"; await marca("quitar"); }
-    arranque = arrancar(quiere);
-    arranque.catch(() => { arranque = null; });
-  }
-  const [todo] = await Promise.all([bajar(cual, info.partes, info.bytes), arranque]), bajado = performance.now();
+  if (info.lista !== LISTA) throw new Falla("vieja", cual);
+  arranque ||= arrancar(quiere).catch(e => { throw deCero(e); });
+  const [{ bytes: todo, guardado }] = await Promise.all([bajar(cual, info, !mio), arranque]).catch(async e => {
+    // lo guardado estaba incompleto y el servidor ya tiene otro: se olvida, para empezar con ese
+    if (e.clase === "danado" && mio) { fijos.delete(cual); await (await caja())?.delete(llave(cual, "juego")); }
+    throw e;
+  }), bajado = performance.now();
   const bytes = todo.subarray(0, info.red), mapa = info.red && await desinflar(todo.subarray(info.red));      // el de lugar trae detrás nuestro mapa
   postMessage({ avance: { cual, van: info.bytes, total: info.bytes, preparando: true } });
   return enTurno(async () => {
     const ligero = quiere === "ligero";
+    if (memoria < 16) await cerrar({ oido: "ojo", ojo: "oido" }[cual]);
     let sesion, red, motor = "wasm", lejos = null;
+    // las matrices en 4 bits se abren una sola vez, al cargar. En modo ligero no: abrirlas al correr es lo que ahorra memoria
     const crear = async donde => ort.InferenceSession.create(red ||= await sinPesos(bytes, cual), {
-      executionProviders: [donde], externalData: [{ path: cual, data: bytes }], graphOptimizationLevel: ligero ? "disabled" : "all", logSeverityLevel: 3 });
+      executionProviders: [donde], externalData: [{ path: cual, data: bytes }], graphOptimizationLevel: ligero ? "disabled" : "all", logSeverityLevel: 3,
+      ...(donde === "wasm" && !ligero && { extra: { session: { disable_quant_qdq: "1" } } }) });
     if (conGpu && FIJAS[cual] && (!quiere || quiere === "webgpu")) {
-      const c = await pedirJson(`${cual}_control.json`, null).catch(() => null);
       await marca("poner");
       sesion = await crear("webgpu").catch(() => null);
-      // el control solo vale si salió de este mismo archivo
-      lejos = sesion ? await desvio(cual, sesion, info, c?.firma === crc(bytes, 4096) ? c : null) : Infinity;
+      lejos = sesion ? await desvio(cual, sesion, info) : Infinity;
       if (lejos < 0.5) motor = "webgpu";
       else { await sesion?.release().catch(() => {}); sesion = null; }
       await marca("quitar");
     }
     try { sesion ||= await crear("wasm"); }
-    catch (e) {
-      if (/memory|alloc|abort/i.test(e.message)) throw new Falla("memoria", e.message);
-      if (/no available backend/.test(e.message)) throw new Falla("otra", e.message);      // no arrancó ONNX Runtime: el modelo está bien
-      await olvidar(info.partes);
-      throw new Falla("danado", e.message);
-    }
-    return { sesion, mapa, info, motor, ligero, lejos, hilos: ort.env.wasm.numThreads, tiempos: { bajar: bajado - inicio, crear: performance.now() - bajado } };
+    catch (e) { throw deCero(new Falla(/memory|alloc|abort/i.test(e.message) ? "memoria" : "otra", e.message)); }
+    const m = { sesion, mapa, info, motor, ligero, lejos, guardado, hilos: ort.env.wasm.numThreads, tiempos: { bajar: bajado - inicio, crear: performance.now() - bajado } };
+    fijos.set(cual, info); vivos.set(cual, m);
+    return m;
   });
 }
 
 function modelo(cual, quiere) {
   if (!abiertos.has(cual)) {
-    // si llegó dañado, se baja una vez más antes de rendirse
-    const p = abrir(cual, quiere).catch(e => { if (e.clase !== "danado") throw e; return abrir(cual, quiere); });
+    // Si llegó dañado, se baja una vez más antes de rendirse. Si ya se había abierto no: podría volver otro distinto, con la página
+    // a mitad de una cuenta
+    const fijo = fijos.has(cual), p = abrir(cual, quiere).catch(e => { if (e.clase !== "danado" || fijo) throw e; return abrir(cual, quiere); });
     abiertos.set(cual, p);
     p.catch(() => abiertos.delete(cual));
   }
   return abiertos.get(cual);
 }
+// En un celular no caben juntos el oído y el ojo: para abrir uno se cierra el otro, que se abre solo cuando vuelva a hacer falta.
+// Si no quedó guardado se deja, porque habría que bajarlo otra vez.
+async function cerrar(cual) {
+  const m = vivos.get(cual);
+  if (!m?.guardado) return;
+  vivos.delete(cual); abiertos.delete(cual);
+  postMessage({ avance: { cual, cerrado: true } });
+  await m.sesion.release().catch(() => {});
+}
 
-async function correr(cual, x, forma, salidas) {
+async function correr(cual, ...lo) {
   const m = await modelo(cual);
-  try { return await enTurno(() => pasar(m.sesion, m.info, x, forma, salidas)); }
-  catch (e) {
+  try {
+    const sale = await enTurno(() => vivos.get(cual) === m && pasar(m.sesion, m.info, ...lo));
+    return sale || correr(cual, ...lo);      // mientras esperaba turno lo cerraron: se abre otra vez
+  } catch (e) {
     if (m.motor !== "webgpu") throw e;
     abiertos.delete(cual);                   // la GPU se cayó a mitad de camino: se sigue en la CPU
     const n = await modelo(cual, "ligero");
-    return enTurno(() => pasar(n.sesion, n.info, x, forma, salidas));
+    return enTurno(() => pasar(n.sesion, n.info, ...lo));
   }
 }
 
@@ -261,12 +270,23 @@ function enElMapa(mapa, lat, lon) {
 // ---------- lo que pide la página
 const OFICIOS = {
   // ¿El modelo ya está en este equipo? No baja nada
-  async guardado({ cual }) {
-    const c = await caja(), info = await pedirJson(`${cual}.json`, null).catch(() => null);
-    if (!info || !c) return false;
-    for (const p of info.partes) if (!await c.match(enlace(p))) return false;
-    return true;
+  async guardado({ cual }) { return !!await juego(cual); },
+  // ¿Hay uno más nuevo que el guardado? null si no. Si sí, cuántos bytes pesa, o 0 si ya bajó todo o solo cambió la calibración. Al
+  // servidor se le pregunta solo si la página ya es de otra versión, para no gastar datos. De paso borra lo que quedó de versiones viejas.
+  async novedad({ cual }) {
+    const c = await caja(), mio = await juego(cual), igual = x => JSON.stringify(x) === JSON.stringify(mio);
+    if (!mio) return null;
+    let otro;
+    try { otro = await pedirJson(`${cual}.json`, mio); if (!igual(otro)) otro = await delServidor(cual); }
+    catch { return null; }                                     // sin red no se sabe. Lo que ya bajó del nuevo se queda
+    if (otro?.lista !== LISTA) return null;                    // es para una página más nueva que esta
+    await limpiar(cual, [...mio.huellas, ...otro.huellas]);
+    if (igual(otro)) return null;
+    for (const h of otro.huellas) if (!await c.match(llave(cual, h))) return otro.bytes;
+    return 0;
   },
+  // Baja el nuevo aparte. El que está abierto sigue igual: el nuevo sirve desde la próxima vez que se abra la página
+  async actualizar({ cual }) { return (await bajar(cual, await delServidor(cual), true)).guardado; },
   async abrir({ cual, motor }) {
     const { sesion, mapa, ...m } = await modelo(cual, motor);
     return m;
@@ -283,6 +303,7 @@ const OFICIOS = {
       tramos: inicios.map((ini, k) => ({ k, ini: ini / SR, fin: Math.min(ini + N, y.length) / SR, energia: fuerza[k] })) };
   },
   async tramo({ k }) {
+    if (!audio) throw new Falla("sin_audio");                  // lo tenía el trabajador anterior, que se cayó
     const { y, inicios } = audio, [logits] = await correr("oido", tramo(y, inicios[k]), [1, N]);
     return logits;
   },
@@ -305,5 +326,5 @@ const OFICIOS = {
 
 onmessage = async ({ data: { id, que, ...datos } }) => {
   try { postMessage({ id, valor: await OFICIOS[que](datos) }); }
-  catch (e) { postMessage({ id, error: { clase: e.clase || "otra", texto: String(e?.message || e) } }); }
+  catch (e) { postMessage({ id, error: { clase: e.clase || "otra", texto: String(e?.message || e), deCero: e.deCero } }); }
 };

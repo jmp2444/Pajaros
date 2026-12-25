@@ -61,13 +61,14 @@ function cerca(punto) {
   return todos[0][0] < 60 ? `Cerca de ${todos[0][1]}` : "Tu ubicación";
 }
 function ubicar() {
-  const b = $("ubicacion"), nota = $("notaLugar"), no = t => { b.disabled = false; b.textContent = "Usar mi ubicación"; nota.textContent = t; };
+  const antes = sitio, b = $("ubicacion"), nota = $("notaLugar"), no = t => { b.disabled = false; b.textContent = "Usar mi ubicación"; nota.textContent = t; };
   const permitido = document.permissionsPolicy?.allowsFeature?.("geolocation") ?? document.featurePolicy?.allowsFeature?.("geolocation") ?? true;
   if (!navigator.geolocation || !isSecureContext || !permitido) return no("Este navegador no me deja ver tu ubicación. Escoge un lugar de la lista.");
   b.disabled = true; b.textContent = "Buscando…"; nota.textContent = "";
+  // si mientras tanto escogió otro lugar o "No sé", eso manda
   navigator.geolocation.getCurrentPosition(
-    ({ coords: c }) => { no(""); const p = [c.latitude, c.longitude]; poner({ nombre: cerca(p), puntos: [p] }); },
-    e => no(e.code === 1 ? "No tengo permiso para ver tu ubicación. Escoge un lugar de la lista." : "No pude encontrar tu ubicación. Escoge un lugar de la lista."),
+    ({ coords: c }) => { no(""); const p = [c.latitude, c.longitude]; if (sitio === antes) poner({ nombre: cerca(p), puntos: [p] }); },
+    e => no(sitio !== antes ? "" : e.code === 1 ? "No tengo permiso para ver tu ubicación. Escoge un lugar de la lista." : "No pude encontrar tu ubicación. Escoge un lugar de la lista."),
     { timeout: 15000, maximumAge: 600000 });
 }
 

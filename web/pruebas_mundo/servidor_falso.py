@@ -42,8 +42,8 @@ class Sonido(motor.MotorSonido):
         motor.otras_cosas = lambda v: v["todo"][:, n:]
         motor.cabeza = lambda: {"otras": np.array(d["otras"])}
 
-    def oir(self, x):
-        return {"todo": {"vector": np.concatenate([self.red.run(["logits"], {self.entrada: v[None]})[0] for v in x])}}
+    def para_decidir(self, x):
+        return {"todo": np.concatenate([self.red.run(["logits"], {self.entrada: v[None]})[0] for v in x])}
 
 
 class OjoFalso(ojo.Ojo):

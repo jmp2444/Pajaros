@@ -12,7 +12,7 @@ const MINIMO = 5, MAXIMO = 30, PESADO = 300e6, PACIENCIA = 1500;
 let turno = 0, actual = null, url;
 
 // ---------- mensajes
-const decir = (t, detalle) => $("aviso").replaceChildren(...(t ? [el("span", {}, t, detalle && el("small", { textContent: detalle }))] : []));
+const decir = (t, detalle, boton) => $("aviso").replaceChildren(...(t ? [el("span", {}, t, detalle && el("small", { textContent: detalle }), boton)] : []));
 function pastilla(texto, numero, alTocar) {
   const q = $("quien");
   q.hidden = !texto;
@@ -66,6 +66,8 @@ function ajustarLienzo() {
   const e = $("espectro"), d = Math.min(devicePixelRatio || 1, 2);
   e.width = Math.min(e.clientWidth * d, 6000); e.height = e.clientHeight * d;
 }
+// En una pestaña oculta el lienzo mide cero: se dibuja otra vez al volver, y también si giran el celular
+new ResizeObserver(() => { if (actual) dibujar(actual.dibujo); }).observe($("pista"));
 
 // La aguja va con el audio. Lo que falta por sonar queda más oscuro.
 function seguirAguja() {
@@ -92,7 +94,7 @@ function pintarTramos(aves = []) {
   const borde = k => (k <= 0 ? 0 : k >= tramos.length ? dura : (tramos[k - 1].fin + tramos[k].ini) / 2);
   $("tramos").replaceChildren(...tramos.map((t, k) => {
     const m = lista.find(m => Math.abs(m.ini - t.ini) < 0.01), n = m && orden.get(m.i);
-    const oido = completo || t.logits, que = m ? `${ave(m.i).nombre}, ${entero(m.p)}` : oido ? "ningún ave clara" : "falta por oír";
+    const oido = completo || t.logits, que = m ? `${m.duda ? "quizá " : ""}${ave(m.i).nombre}, ${entero(m.p)}` : oido ? "ningún ave clara" : "falta por oír";
     const b = el("button", { type: "button", className: m ? `${clase(n)}${m.duda ? " duda" : ""}` : oido ? "nada" : "falta", tabIndex: k === elegido ? 0 : -1,
       title: `${reloj(t.ini)} a ${reloj(t.fin)}: ${que}`, "aria-label": `${n ? `${n}. ` : ""}Oír de ${reloj(t.ini)} a ${reloj(t.fin)}: ${que}`, onclick: () => { elegir(k); sonarDesde(t.ini); } }, el("b", { textContent: n || "" }));
     b.style.left = borde(k) / dura * 100 + "%"; b.style.width = (borde(k + 1) - borde(k)) / dura * 100 + "%";
@@ -120,7 +122,7 @@ function pintarDetectadas() {
     : aves.length ? "Toca un tramo de la línea de tiempo o un momento de esta lista para oírlo." : "En ningún tramo de 5 segundos se oye un ave con claridad.";
   $("listaAves").replaceChildren(...aves.map(({ i, veces, mejor }, k) => el("li", {},
     el("span", { className: `numero ${clase(k + 1)}`, textContent: k + 1 }),
-    el("span", { className: "quienes" }, ave(i).nombre, el("small", { textContent: `Suena en ${veces} de ${cuantos} tramos` })),
+    el("span", { className: "quienes" }, ave(i).nombre, el("small", { textContent: mejor.duda ? `Quizá suena en ${veces} de ${cuantos} tramos, ${entero(mejor.p)}` : `Suena en ${veces} de ${cuantos} tramos` })),
     el("button", { type: "button", className: "boton oir", onclick: () => sonarDesde(mejor.ini), "aria-label": `Oír el mejor momento de ${ave(i).nombre}, en ${reloj(mejor.ini)}` }, `▶ ${reloj(mejor.ini)}`))));
 }
 function ponerEjes() {
@@ -133,6 +135,7 @@ function ponerEjes() {
 // ---------- reconocer
 async function reconocer(archivo, { sonar, ...origen } = {}) {
   const { dice, grabado } = origen, mio = ++turno, sigo = () => mio === turno, a = $("audio");
+  const poner = cosa => { if (url) URL.revokeObjectURL(url); a.src = url = URL.createObjectURL(cosa); a.hidden = false; };
   limpiar("Leyendo el audio…");
   $("parar").hidden = false;
   $("lienzo").scrollIntoView({ behavior: suave(), block: "nearest" });      // el canto se escogió más abajo y la respuesta sale arriba
@@ -145,13 +148,12 @@ async function reconocer(archivo, { sonar, ...origen } = {}) {
     }
     leido = await leerAudio(archivo);
   } catch (e) {
+    if (grabado && sigo()) { poner(archivo); return fallo(e, sigo, archivo, origen); }
     console.error(e);
     return sigo() && noPude("No pude leer ese archivo", "Prueba con un MP3, M4A o WAV, o con un video MP4.");
   }
   if (!sigo()) return;
-  if (url) URL.revokeObjectURL(url);
-  a.src = url = URL.createObjectURL(grabado ? aWav(leido.x) : archivo);
-  a.hidden = false;
+  poner(grabado ? aWav(leido.x) : archivo);
   if (sonar) a.play().catch(() => {});
   try {
     const dura = leido.x.length / leido.de, cortado = leido.segundos > MAX_S + 1;
@@ -159,20 +161,25 @@ async function reconocer(archivo, { sonar, ...origen } = {}) {
     if (!sigo()) return;
     if (e.vacio) { limpiar("No se oye nada"); return pintarRespuesta($("respuesta"), { estado: "vacio" }, { repetir }); }
     decir("");
-    actual = { archivo, origen, dice, cortado, dura, tramos: e.tramos, momentos: [], oidos: 0, bajito: e.pico < 0.01 };
-    // en grabaciones largas cada tramo mide al menos lo que un dedo, y la línea se corre de lado
-    $("largo").style.width = e.tramos.length * 44 > $("pista").clientWidth ? e.tramos.length * 44 + "px" : "";
+    actual = { archivo, origen, dice, cortado, dura, dibujo: e.dibujo, tramos: e.tramos, momentos: [], oidos: 0, bajito: e.pico < 0.01 };
+    // en grabaciones largas cada tramo mide al menos lo que un dedo, y la línea se corre de lado. En las cortas manda el min-width del CSS
+    $("largo").style.width = e.tramos.length * 44 + "px";
     dibujar(e.dibujo);
     $("tiempos").replaceChildren(...ponerEjes());
     elegido = 0;
     pintarTramos();
     seguirAguja();
     await (activo("sonido") ? conCompleto(sigo) : conNavegador(sigo));
-  } catch (e) { fallo(e, sigo); }
+  } catch (e) { fallo(e, sigo, archivo, origen); }
 }
-function fallo(e, sigo) {
+// Una falla nuestra no le puede costar a la persona su grabación: queda en el reproductor y se puede probar otra vez con ella
+function fallo(e, sigo, archivo, origen) {
+  if (!sigo()) return console.error(e);
+  if (actual?.r) { console.error(e); actual.parado = true; return pintarDetectadas(); }      // ya respondió: solo faltaba la línea de tiempo
+  if (e.clase === "sin_audio") return reconocer(archivo, origen);      // el trabajador arrancó de cero mientras llegaba el modelo: se le da otra vez
   console.error(e);
-  if (sigo()) noPude("Algo falló mientras escuchaba", "Prueba otra vez. Si se repite, recarga la página.");
+  limpiar();
+  decir("Algo falló mientras escuchaba", "Tu audio sigue aquí.", el("button", { type: "button", className: "boton", textContent: "Probar otra vez", onclick: () => reconocer(archivo, origen) }));
 }
 
 async function conNavegador(sigo) {
@@ -183,7 +190,7 @@ async function conNavegador(sigo) {
   yo.modelo = (await asegurar("oido")).info;
   if (!sigo()) return;
   // primero los tramos con más canto, que son los que deciden. Después el resto, para la línea de tiempo
-  yo.fuertes = [...yo.tramos].sort((p, q) => q.energia - p.energia).slice(0, calibracion.sonido.ventanas);
+  yo.fuertes = [...yo.tramos].sort((p, q) => q.energia - p.energia).slice(0, yo.modelo.cuenta.ventanas);
   yo.pintado = performance.now();
   for (const t of new Set([...yo.fuertes, ...yo.tramos])) {
     const decide = yo.oidos < yo.fuertes.length;
@@ -193,9 +200,10 @@ async function conNavegador(sigo) {
     yo.oidos++;
     // El trabajador hace una cosa a la vez. Si el modelo de lugar viene bajando, entre tramo y tramo se le deja un rato libre:
     // sin eso la descarga casi no avanza. Y lo que no decide se oye después de la respuesta
-    if (decide) await Promise.race([responderAhora().catch(e => fallo(e, sigo)), espera(PACIENCIA)]);
+    if (decide) await Promise.race([responderAhora().catch(e => fallo(e, sigo, yo.archivo, yo.origen)), espera(PACIENCIA)]);
     else { ponerMomentos([t]); pintarDetectadas(); }
-    while (yo.oidos >= yo.fuertes.length && yo.cuenta && sigue()) await espera(100);
+    // tampoco se oye mientras la persona está en la foto: en un celular no caben los dos modelos y habría que cerrar el otro
+    while (yo.oidos >= yo.fuertes.length && (yo.cuenta || !$("foto-panel").hidden) && sigue()) await espera(100);
     if (!sigue() || yo.parado) return;
   }
 }
@@ -203,7 +211,7 @@ async function conNavegador(sigo) {
 // Qué ave suena en cada tramo. Queda guardado en el tramo: uno nuevo no obliga a repetir los demás.
 function ponerMomentos(tramos) {
   const yo = actual;
-  for (const t of tramos) t.momento = momento(t, yo.modelo, yo.lugar, calibracion.sonido);
+  for (const t of tramos) t.momento = momento(t, yo.modelo, yo.lugar, yo.modelo.cuenta);
   yo.momentos = yo.tramos.map(t => t.momento).filter(Boolean);
 }
 
@@ -217,7 +225,7 @@ async function responderAhora() {
   const oidos = yo.fuertes.filter(t => t.logits), otroLugar = yo.lugar !== lugar;
   yo.lugar = lugar;
   ponerMomentos(yo.tramos.filter(t => t.logits && (otroLugar || t.momento === undefined)));
-  const r = responder(oidos.map(t => t.logits), yo.modelo, lugar, calibracion.sonido, { energia: oidos.map(t => t.energia) }), sinLugar = hayLugar() && !lugar;
+  const r = responder(oidos.map(t => t.logits), yo.modelo, lugar, yo.modelo.cuenta, { energia: oidos.map(t => t.energia) }), sinLugar = hayLugar() && !lugar;
   if (oidos.length === yo.fuertes.length) return mostrar(r, sinLugar);
   // Faltan tramos: si la espera se está sintiendo, se muestra cómo va. En un equipo rápido solo estorbaría
   pintarDetectadas();
@@ -262,26 +270,37 @@ export function volverAResponder(otroMotor) {
 }
 
 // ---------- grabar
-let grabando = null;
+let grabando = null, ocupado = false;
+// Mientras dan el permiso o se cierra el archivo, el botón no hace nada. Con `disabled` perdería el foco del teclado
+function ocupar(si) { ocupado = si; $("grabar").setAttribute("aria-disabled", si); }
 async function grabar() {
   if (grabando) return grabando.parar();
+  if (ocupado) return;
   if (!navigator.mediaDevices || !window.MediaRecorder) return noPude("Aquí no puedo usar el micrófono", isSecureContext ? "Este navegador no deja grabar. Sube un audio." : "Para grabar, abre la página por https. También puedes subir un audio.");
-  let flujo;
-  $("grabar").disabled = true;
+  let flujo, g, ctx, oye;
+  ocupar(true);
   try { flujo = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
   catch (e) {
     turno++;
     if (/NotFound|Overconstrained/.test(e.name)) return noPude("No encuentro un micrófono", "Conecta uno o sube un audio.");
     if (/NotReadable|Abort/.test(e.name)) return noPude("El micrófono está ocupado", "Cierra la otra aplicación que lo usa y prueba otra vez.");
     return noPude("No tengo permiso para usar el micrófono", "Permítelo en el candado de la barra de direcciones. También puedes subir un audio.");
-  } finally { $("grabar").disabled = false; }
+  } finally { ocupar(false); }
 
   turno++; marcar(); limpiar(); $("audio").hidden = true;
+  try {
+    g = new MediaRecorder(flujo, { audioBitsPerSecond: 160000 }); ctx = new AudioContext(); oye = ctx.createAnalyser();
+    oye.fftSize = 2048; oye.smoothingTimeConstant = 0; oye.minDecibels = -95; oye.maxDecibels = -30;
+    ctx.createMediaStreamSource(flujo).connect(oye);
+    g.start(1000);
+  } catch (e) {
+    console.error(e);
+    flujo.getTracks().forEach(t => t.stop());                // que no quede el micrófono abierto
+    ctx?.close();
+    return noPude("No pude empezar a grabar", "Prueba otra vez o sube un audio.");
+  }
   asegurar("oido").catch(() => {});                          // se va bajando mientras graba
-  const partes = [], g = new MediaRecorder(flujo, { audioBitsPerSecond: 160000 }), ctx = new AudioContext(), oye = ctx.createAnalyser();
-  oye.fftSize = 2048; oye.smoothingTimeConstant = 0; oye.minDecibels = -95; oye.maxDecibels = -30;
-  ctx.createMediaStreamSource(flujo).connect(oye);
-  const b = $("grabar");
+  const partes = [], b = $("grabar");
   let inicio = 0, guardar = true, reja;
   const van = () => (inicio ? (performance.now() - inicio) / 1000 : 0);
   // Los botones vuelven a su sitio al tocar: el navegador a veces se demora en cerrar el archivo
@@ -295,15 +314,15 @@ async function grabar() {
   const parar = () => {
     if (van() < MINIMO || g.state === "inactive") return;
     soltar(); decir("Un momento…");
-    b.disabled = true;
+    ocupar(true);
     g.stop();
   };
   g.onstart = () => { inicio = performance.now(); };         // la cuenta arranca cuando de verdad está grabando
   g.ondataavailable = e => partes.push(e.data);
   g.onstop = () => {
     flujo.getTracks().forEach(t => t.stop());
-    b.disabled = false;
     if (!guardar) return;
+    ocupar(false);
     soltar();                                                // por si paró sola: se desconectó el micrófono
     if (partes.length) reconocer(new File(partes, "grabacion." + (/mp4/.test(g.mimeType) ? "m4a" : "webm"), { type: g.mimeType }), { grabado: true });
     else limpiar(INICIO);
@@ -313,7 +332,6 @@ async function grabar() {
   $("cuenta").hidden = $("cancelar").hidden = false; $("otros").hidden = true;
   $("ejes").replaceChildren(el("span", { textContent: "Acerca el micrófono al ave y no hables." }));
   b.classList.add("graba");
-  g.start(1000);
 
   // el canto se va dibujando mientras suena, de izquierda a derecha hasta los 30 segundos
   const bandas = new Uint8Array(oye.frequencyBinCount), columna = el("canvas", { width: 1, height: FILAS }), cx = columna.getContext("2d"), im = cx.createImageData(1, FILAS);
@@ -347,6 +365,19 @@ async function grabar() {
 // ---------- cantos de ejemplo
 const marcar = b => document.querySelectorAll("#cantos button").forEach(x => x.setAttribute("aria-pressed", x === b));
 const INICIO = "Graba un canto y te digo quién canta.";
+let pedido = 0;
+async function traerCanto(c, k, b) {
+  if (grabando) return;
+  const mio = ++pedido, antes = turno, nota = $("notaCantos");
+  nota.textContent = "Trayendo el canto…";
+  const trajo = await fetch(c.archivo).then(r => (r.ok ? r.blob() : null)).catch(() => null);
+  if (mio !== pedido) return;                                // ya tocó otro
+  nota.textContent = trajo ? "" : "No pude traer ese canto. Revisa tu conexión y prueba otra vez.";
+  if (!trajo || grabando || turno !== antes) return;         // si mientras llegaba grabó o subió algo, eso va primero
+  marcar(b);
+  const i = numeroDe(c.especie);
+  reconocer(new File([trajo], `canto${k + 1}.mp3`, { type: "audio/mpeg" }), { sonar: true, dice: i < 0 ? c.especie : ave(i).nombre });
+}
 export function iniciarSonido() {
   limpiar(INICIO);
   $("grabar").disabled = $("archivo").disabled = false;      // antes de esto no hay quien responda
@@ -363,19 +394,11 @@ export function iniciarSonido() {
   $("audio").onseeked = seguirAguja;
   $("cantos").hidden = !cantos.length;
   $("cantos").querySelector(".fila").append(...cantos.map((c, k) => {
-    const b = el("button", { type: "button", textContent: `Canto ${k + 1}`, "aria-pressed": "false" });
-    b.onclick = async () => {
-      if (grabando) return;
-      marcar(b);
-      const mio = ++turno, r = await fetch(c.archivo).catch(() => null);
-      if (mio !== turno) return;
-      if (!r?.ok) return noPude("No pude traer ese canto", "Revisa tu conexión y prueba otra vez.");
-      const i = numeroDe(c.especie);
-      reconocer(new File([await r.blob()], `canto${k + 1}.mp3`, { type: "audio/mpeg" }), { sonar: true, dice: i < 0 ? c.especie : ave(i).nombre });
-    };
+    const b = el("button", { type: "button", textContent: c.lugar, "aria-pressed": "false" });
+    b.onclick = () => traerCanto(c, k, b);
     return b;
   }));
-  $("creditosCantos").append(...cantos.map((c, k) => el("p", {}, `Canto ${k + 1}: ${c.autor}, `, enlace(c.id, c.url), ", ", enlace("licencia Creative Commons", c.licencia), ". Recortado a 20 segundos.")));
+  $("creditosCantos").append(...cantos.map(c => el("p", {}, `${c.lugar}: ${c.autor}, `, enlace(c.id, c.url), ", ", enlace("licencia Creative Commons", c.licencia), ". Recortado a 20 segundos.")));
 }
 export const estadoSonido = () => actual;
 export { reconocer };

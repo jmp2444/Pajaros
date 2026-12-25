@@ -3,20 +3,25 @@ const esperan = new Map(), oyentes = new Set();
 let trabajador, n = 0;
 
 function abrir() {
-  trabajador = new Worker(new URL("trabajador.js", import.meta.url), { type: "module" });
-  trabajador.onmessage = ({ data }) => {
-    if (data.avance) return oyentes.forEach(f => f(data.avance));
+  const este = trabajador = new Worker(new URL("trabajador.js", import.meta.url), { type: "module" });
+  const avisar = a => oyentes.forEach(f => f(a));
+  // Lo cierra con todo lo que tenía abierto. Lo que esperaba respuesta falla, y el siguiente pedido arranca uno nuevo
+  const cerrar = (clase, texto) => {
+    este.onmessage = este.onerror = null;
+    este.terminate(); trabajador = null;
+    for (const { no } of esperan.values()) no(Object.assign(new Error(texto), { clase }));
+    esperan.clear();
+    for (const cual of ["oido", "lugar", "ojo"]) avisar({ cual, cerrado: true });
+  };
+  este.onmessage = ({ data }) => {
+    if (data.avance) return avisar(data.avance);
+    if (data.error?.deCero) return cerrar(data.error.clase, data.error.texto);
     const { si, no } = esperan.get(data.id);
     esperan.delete(data.id);
     if (data.error) no(Object.assign(new Error(data.error.texto), { clase: data.error.clase })); else si(data.valor);
   };
-  // se cayó entero: casi siempre es falta de memoria. El siguiente pedido arranca uno nuevo
-  trabajador.onerror = e => {
-    e.preventDefault?.();
-    trabajador.terminate(); trabajador = null;
-    for (const { no } of esperan.values()) no(Object.assign(new Error(e.message || "el trabajador se cayó"), { clase: "memoria" }));
-    esperan.clear();
-  };
+  // se cayó entero. Con mensaje, casi siempre es falta de memoria; sin mensaje, es que el archivo no bajó
+  este.onerror = e => { e.preventDefault?.(); cerrar(e.message ? "memoria" : "sin_red", e.message || "el trabajador no bajó"); };
 }
 
 export function pedir(que, datos = {}, pasar = []) {

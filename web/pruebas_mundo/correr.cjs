@@ -9,10 +9,11 @@
 //   node correr.cjs servidor            con mundo/servidor.py en vez del servidor de prueba
 //   node correr.cjs otros memoria       en Firefox y WebKit, y cuánta memoria pide en un equipo justo
 //   node correr.cjs fotoreal            la red de fotos de verdad, con falsos.py real
+//   node correr.cjs ajuste              120 cantos y fotos de verdad contra el motor de Python; pide data/
 // Deja las capturas en capturas/ y los números en salidas/.
 const { cuentas } = require("./comun.cjs");
-const TANDAS = ["cuenta", "paridad", "tiempos", "estados", "microfono", "largo", "lugar", "fichas", "foto", "lista", "completo", "servidor", "red", "hilos", "accesible"];
-const GRUPOS = { todo: [...TANDAS, "otros", "memoria", "fotoreal"], oido: ["paridad", "estados", "largo", "microfono", "tiempos", "memoria", "otros", "servidor", "red"], ojo: ["foto", "fotoreal", "memoria", "servidor"],
+const TANDAS = ["cuenta", "paridad", "tiempos", "estados", "microfono", "largo", "lugar", "fichas", "foto", "lista", "completo", "servidor", "red", "versiones", "carreras", "hilos", "accesible"];
+const GRUPOS = { todo: [...TANDAS, "otros", "memoria", "fotoreal"], oido: ["paridad", "estados", "largo", "microfono", "tiempos", "memoria", "otros", "servidor", "red", "versiones", "carreras"], ojo: ["foto", "fotoreal", "memoria", "servidor"],
   calibracion: ["cuenta", "paridad", "estados", "servidor"], fichas_csv: ["fichas", "lista", "red"] };
 (async () => {
   const pide = process.argv.slice(2).flatMap(x => GRUPOS[x] || x);

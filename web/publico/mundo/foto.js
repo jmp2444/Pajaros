@@ -1,5 +1,5 @@
 // La pestaña de foto: tomarla o subirla, encuadrar el ave y reconocerla.
-import { $, el, calibracion } from "./datos.js";
+import { $, el } from "./datos.js";
 import { responder } from "./cuenta.js";
 import { esperadas, hayLugar } from "./lugar.js";
 import { pintarRespuesta, vaciar } from "./respuesta.js";
@@ -8,7 +8,8 @@ import { activo, hayCompleto, preguntar } from "./completo.js";
 import { avisoDeBajada } from "./descarga.js";
 
 const GRANDE = 4096, ENVIO = 2048, ACERCA = 16;   // lado máximo que se guarda de la foto, el que se le manda al motor completo y tope del acercamiento
-let turno = 0, im = null, ultima = null;
+let turno = 0, mirando = -1, im = null, ultima = null;      // mirando: el turno del último reconocimiento que empezó
+let abriendo = 0;                            // la última foto que escogió, que puede no haber abierto todavía
 let corte = { x: 0, y: 0, ancho: 1 };        // el cuadro, en píxeles de la foto
 let tocado = false, buscando = null;         // ¿la persona ya movió el cuadro? y la búsqueda del ave que va en camino
 let porBajar = "";                           // cuánto pesa el modelo, si todavía no está en el equipo
@@ -99,21 +100,23 @@ function escucharGestos() {
   $("menos").onclick = () => mover(corte.ancho * 1.3);
   $("centrar").onclick = centrar;
   $("acercar").oninput = e => mover(mayor() * (menor() / mayor()) ** (e.target.value / 100));
-  addEventListener("resize", () => { if (im && $("cuadro").clientWidth) dibujar(); });
+  // cambia de tamaño al girar el celular y al volver de otra pestaña, donde mide cero
+  new ResizeObserver(() => { if (im) dibujar(); }).observe(c);
 }
 
 // ---------- reconocer
 async function escoger(archivo) {
-  const mio = ++turno, nota = $("notaFoto");
+  const mia = ++abriendo, nota = $("notaFoto");
   nota.textContent = "Abriendo la foto…";
   let nueva;
   try { nueva = await abrir(archivo); }
   catch (e) {
     console.error(e);
-    if (mio === turno) nota.textContent = "No pude leer esa foto. Prueba con un JPG o un PNG.";
+    if (mia === abriendo) nota.textContent = "No pude leer esa foto. Prueba con un JPG o un PNG.";
     return;
   }
-  if (mio !== turno) return;
+  if (mia !== abriendo) return;
+  turno++;                                        // hasta aquí la foto anterior seguía sirviendo
   im = nueva; ultima = null; porBajar = "";       // desde aquí la franja de abajo cuenta la descarga
   nota.textContent = NOTA();
   $("encuadre").hidden = false;
@@ -143,7 +146,7 @@ async function conCompleto() {
 }
 async function reconocer() {
   if (!im) return;
-  const mio = ++turno, sigo = () => mio === turno;
+  const mio = mirando = ++turno, sigo = () => mio === turno;
   ultima = null;
   vaciar($("respuestaFoto"), "Mirando la foto…");
   try {
@@ -173,8 +176,9 @@ async function reconocer() {
   }
 }
 async function responderAhora() {
-  const yo = ultima, lugar = await esperadas().catch(() => null);
-  if (yo === ultima) mostrar(responder([yo.logits], yo.modelo, lugar, calibracion.foto), yo.mia, hayLugar() && !lugar);
+  const yo = ultima, mia = yo.cuenta = {}, lugar = await esperadas().catch(() => null);
+  if (yo !== ultima || yo.cuenta !== mia) return;            // hay otra foto, o una cuenta más nueva
+  mostrar(responder([yo.logits], yo.modelo, lugar, yo.modelo.cuenta), yo.mia, hayLugar() && !lugar);
 }
 function mostrar(r, mia, sinLugar) {
   pintarRespuesta($("respuestaFoto"), r, { miFoto: mia, sinLugar });
@@ -182,8 +186,9 @@ function mostrar(r, mia, sinLugar) {
 }
 export function volverAMirar(otroMotor) {
   mirarSiHay();
-  if (!ultima) return;
-  if (otroMotor || activo("foto")) reconocer(); else responderAhora();
+  if (!ultima && mirando !== turno) return;
+  // el motor completo recibe el lugar con la foto: si todavía no contesta, también se le vuelve a preguntar
+  if (otroMotor || activo("foto")) reconocer(); else if (ultima) responderAhora();
 }
 
 const NOTA = () => (activo("foto") ? "Tu foto va al motor de este computador y no sale de ahí." : `Tu foto no sale de este equipo. ${porBajar}`.trim());

@@ -1,7 +1,7 @@
 // El arranque: trae la lista, conecta las pestañas y vuelve a hacer la cuenta cuando cambia el lugar, la fecha o el motor.
 import { $, callar, cargar, conocidas, miles, traer } from "./datos.js";
 import { abrirModelo, alAvanzar, pedir } from "./motor.js";
-import { asegurar, avisoDeBajada, estaGuardado } from "./descarga.js";
+import { actualizar, asegurar, avisoDeBajada, estaGuardado, novedades } from "./descarga.js";
 import { iniciarLugar } from "./lugar.js";
 import { iniciarFicha, traerOtras } from "./respuesta.js";
 import { iniciarSonido, volverAResponder, estadoSonido, reconocer } from "./sonido.js";
@@ -38,6 +38,24 @@ ver(location.hash.slice(1));
 document.addEventListener("play", e => callar(e.target), true);      // suena una sola cosa a la vez
 
 // ---------- el modelo de sonido se baja antes de que haga falta, si eso no le cuesta datos a la persona
+function ofrecer(texto, alTocar) {
+  $("primeraTexto").textContent = texto;
+  $("primera").hidden = false;
+  $("bajarYa").hidden = !alTocar;
+  $("bajarYa").onclick = alTocar;
+}
+// Si ya hay un modelo más nuevo que el guardado, se baja aparte. El de siempre sirve hasta que el otro esté completo
+async function renovar(gratis) {
+  const { cuales, bytes } = await novedades();
+  if (!cuales.length) return;
+  if (gratis || !bytes) return actualizar(cuales, true);
+  const bajar = async () => {
+    $("primera").hidden = true;                              // mientras baja, lo cuenta la franja
+    if (await actualizar(cuales).catch(e => console.warn(e))) ofrecer("Listo. El modelo nuevo empieza la próxima vez que abras la página.");
+    else ofrecer("No pude bajar el modelo nuevo. El que tienes sigue sirviendo.", bajar);
+  };
+  ofrecer(`Hay un modelo nuevo, de unos\u00a0${Math.round(bytes / 1e6)}\u00a0MB. El que tienes sigue sirviendo.`, bajar);
+}
 async function adelantar(oido) {
   const red = navigator.connection, celular = matchMedia("(pointer:coarse)").matches;
   const gratis = !red?.saveData && (red?.type ? ["wifi", "ethernet"].includes(red.type) : !celular);
@@ -45,12 +63,10 @@ async function adelantar(oido) {
     await asegurar("oido");
     // el del lugar es pequeño y casi siempre hace falta después
     if (gratis || await estaGuardado("lugar")) await pedir("abrir", { cual: "lugar" });
-    return;
+    return renovar(gratis);
   }
-  $("primeraTexto").textContent = await avisoDeBajada("oido", oido);
-  $("primera").hidden = false;
-  $("bajarYa").onclick = () => asegurar("oido");
-  alAvanzar(a => { if (a.cual === "oido") $("primera").hidden = true; });
+  ofrecer(await avisoDeBajada("oido", oido), () => asegurar("oido"));
+  alAvanzar(a => { if (a.cual === "oido" && !a.cerrado) $("primera").hidden = true; });
 }
 
 // ---------- arranque

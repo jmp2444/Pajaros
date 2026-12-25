@@ -22,9 +22,10 @@ Cuando algo cambia no hace falta todo:
 | `mundo/calibracion.json` | `construir_mundo.py` | `calibracion` |
 | `mundo/datos/fichas.csv` | `construir_mundo.py` | `fichas_csv` |
 | la lista de especies, sus fotos o el mapa | `construir_mundo.py` | `lista lugar estados` |
+| un `.js`, `index.html`, `mundo.css` o `../guia.css` | `construir_mundo.py --huella` | lo que toque. Si baja o guarda algo, también `red versiones` |
 
 Con un oído o un ojo nuevo cambia también la calibración: se mide antes de armar. Si `mundo/servidor.py` está abierto, se
-cierra y se abre otra vez. Quien ya tenía la página recibe lo nuevo solo: cada archivo se compara con el del servidor.
+cierra y se abre otra vez. Antes de publicar, `pytest mundo/pruebas/test_pagina.py` revisa en segundos que nada quedó a medias.
 
 De dónde sale cada archivo:
 
@@ -35,9 +36,22 @@ De dónde sale cada archivo:
 | `modelos_base/geo`, `mapa_propio.npz` | `lugar.onnx`, `mapa.bin`, `lugar.json` | la misma cuenta de `mundo/lugar.py` |
 | `mundo/calibracion.json` | `calibracion.json` | copia. El bloque que falte queda con números de arranque, sin medir |
 | `mundo/resultados/` | `calibracion.json`, bloque `examen` | qué tan seguido acertó. Lo cuenta la pestaña "Las aves" |
-| los modelos | `*_control.json` | para saber si la GPU de un equipo da lo mismo que la CPU |
+| los modelos | `control` y `cuenta`, dentro de `oido.json` y `ojo.json` | lo que deben dar con una entrada fija, para saber si la GPU de un equipo sirve, y su propia calibración |
 
 El mapa va entero (3,3 MB) porque pedir un pedazo diría dónde está la persona.
+
+## Publicar otra versión
+
+Nadie que ya tenga la página puede quedar sin modelo ni con archivos revueltos, aunque tenga mala señal:
+
+- **La página** sale completa de lo que quedó guardado en el equipo. `servicio.js` lleva la huella de todos los archivos: si
+  cambia, el navegador guarda aparte el juego nuevo y lo usa la próxima vez que se abra la página. Recargar no basta, hay que
+  cerrarla. Si nadie corre `construir_mundo.py --huella`, la gente sigue viendo la vieja: por eso existe `test_pagina.py`.
+- **Los modelos** se usan con su propio `.json`, que trae adentro su calibración. El que ya estaba sirve hasta que el nuevo
+  baja completo. En un computador o con wifi baja solo; en un celular con datos se ofrece y la persona decide.
+- **Lo que sí obliga a volver a bajar con señal** es cambiar la lista de especies o la versión de ONNX Runtime
+  (`VERSION_ORT`): con otra lista los nombres saldrían cambiados. Hay que evitarlo cuando se pueda.
+- Una página nueva puede abrir un modelo viejo. Si cambia la forma de `oido.json` o de `ojo.json`, tiene que entender las dos.
 
 ## Ver
 
@@ -55,7 +69,7 @@ cd web/pruebas_mundo && npm install && npx playwright-core install firefox webki
 PYTHONUTF8=1 ../../.venv/Scripts/python falsos.py          audios, fotos y un modelo de foto de mentira
 PYTHONUTF8=1 ../../.venv/Scripts/python falsos.py real     la red de fotos de verdad, mientras no esté ojo.json
 
-node correr.cjs todo                                       todas. Unos 40 minutos
+node correr.cjs todo                                       todas. Unos 45 minutos
 node correr.cjs oido                                       las que tocan cuando cambia el modelo de sonido
 node correr.cjs paridad servidor                           solo esas
 RUTA='?motor=ligero' SIN_GPU=1 node correr.cjs todo        con la tarjeta ocupada o poca memoria libre
@@ -79,6 +93,8 @@ El audio se pasa de 48 a 32 kHz aquí, con el filtro de ffmpeg. Si lo hace el na
 - **Menos de 16 GB** de memoria, o sea casi todos los celulares: WASM en modo ligero. ONNX Runtime no prepara los pesos de
   antemano: pide mucha menos memoria y tarda un poco más. Safari y Firefox no dicen cuánta memoria hay: se tratan así.
 - **16 GB o más:** WebGPU, si el navegador la presta y da lo mismo que la CPU con un sonido fijo. Si no, WASM completo.
+- Con menos de 16 GB el oído y el ojo no se quedan abiertos a la vez: al abrir uno se cierra el otro, y se vuelve a abrir
+  solo cuando hace falta.
 
 | Equipo | Abrir el modelo | Responder 20 s de audio | Cada tramo de 5 s | Memoria, lo más alto |
 |---|---|---|---|---|
@@ -116,9 +132,13 @@ la segunda y sigue con un hilo. No sirve `require-corp`: bloquea los cantos de X
 - **Créditos.** Cada resumen dice de dónde sale y enlaza el artículo y la licencia. Cada canto y cada foto, su autor, su
   licencia y su página. Las frases están en `FUENTES`, en `construir_mundo.py`.
 - **Amenazadas.** No se pone su canto ni el enlace a Xeno-canto: sirve para atraerlas. Es una línea en `sobre()`, en
-  `respuesta.js`.
+  `respuesta.js`. Tampoco se dice si son comunes en un lugar.
+- **Cantos de ejemplo.** Los de Bogotá son los del equipo, menos los de aves amenazadas. Los de otros continentes los arma
+  `mundo/armar_cantos.py`, con grabaciones de personas que no entrenaron. Se escogieron porque suenan claro: no dicen qué tan
+  seguido acierta.
 - **Nombres repetidos.** "Garza real" es *Ardea alba* en Colombia y *Ardea cinerea* en España. El buscador muestra las dos y
   la respuesta siempre trae el nombre científico.
-- **Mala señal.** Si la descarga se corta o se queda quieta 20 segundos, sigue desde donde iba. Sin red solo se usa un modelo
-  que haya bajado completo: nunca partes de dos versiones.
-- **`servicio.js` no usa `clients.claim()`.** En Firefox dejaba la primera visita un minuto sin responder.
+- **Mala señal.** Si la descarga se corta o se queda quieta 20 segundos, sigue desde donde iba. Solo se usa un modelo que haya
+  bajado completo, y cada parte se compara con su huella.
+- **`servicio.js` no usa `clients.claim()` ni `skipWaiting()`.** Lo primero, en Firefox, dejaba la primera visita un minuto sin
+  responder. Lo segundo cambiaría los archivos de una página que alguien está usando.

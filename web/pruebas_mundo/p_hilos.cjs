@@ -2,7 +2,7 @@
 // las fotos de iNaturalist y los cantos de Xeno-canto, y que sin ellas, como en Safari, todo funciona igual con uno.
 //   XENO=1 node correr.cjs hilos      le pide de verdad un canto a Xeno-canto: una vez con cabeceras y otra sin ellas.
 //                                     Va con ventana, fuera de la pantalla: a un navegador sin ventana Xeno-canto no le da el audio
-const { ok, lanzar, abrir, respuesta, servir, falso } = require("./comun.cjs");
+const { canto, ok, lanzar, abrir, respuesta, servir, falso } = require("./comun.cjs");
 const REAL = !!process.env.XENO;
 
 module.exports = async () => {
@@ -13,7 +13,7 @@ module.exports = async () => {
     const m = await p.evaluate(async () => { await (await import("/mundo/descarga.js")).asegurar("oido"); const { motor, ligero, hilos } = await quienCanta.abrirModelo("oido"); return { motor, ligero, hilos, sola: crossOriginIsolated }; });
     ok(m.motor === "wasm" && m.ligero && m.sola === hilos && (hilos ? m.hilos > 1 : m.hilos === 1), `${quien}: ${hilos ? "varios hilos" : "un hilo"}`, JSON.stringify(m));
     await p.selectOption("#sitio", { label: "Bogotá y la Sabana" });
-    await p.click("#cantos .fila button:nth-child(6)");
+    await canto(p);
     const t = await respuesta(p);
     textos.push(t.match(/Zonotrichia capensis[^]*?\d+\s%/)?.[0] || t);
     const ancha = await p.waitForFunction(() => document.querySelector("#respuesta figure img")?.naturalWidth, null, { timeout: 20000 }).then(x => x.jsonValue(), () => 0);
