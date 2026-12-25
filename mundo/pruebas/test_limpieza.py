@@ -85,3 +85,15 @@ def test_fotos_sin_repetidos_entre_partes(campo):
     por = {p: {x[campo] for x in f if x["parte"] == p} for p in ("entrena", "ajuste", "examen")}
     assert not por["entrena"] & por["examen"] and not por["entrena"] & por["ajuste"] and not por["ajuste"] & por["examen"]
     assert all(x["fecha"] >= "2026-03-01" for x in f if x["parte"] != "entrena")
+
+
+def test_el_control_del_examen_mira_la_fila_con_que_se_entreno():
+    """Un audio anotado con dos especies: una choca con el examen y la otra no. Entrenar usa la limpia, y el control tiene que saberlo."""
+    from medir_sonido import las_que_chocan
+    fila = lambda n, especie, autor, lat, dia="2026-05-20": {"id": n, "especie": especie, "autor": autor, "fecha": dia, "lat": lat, "lon": "16.75"}
+    examen = [fila("E1", "Lanius collurio", "ana", "47.752", "2026-07-05"), fila("E2", "Turdus merula", "luis", "10")]
+    dos = [fila("A", "Nycticorax nycticorax", "eva", "47.753"), fila("A", "Lanius collurio", "eva", "47.753")]
+    assert las_que_chocan({"A"}, dos, examen) == set() == las_que_chocan({"A"}, dos[::-1], examen)
+    assert las_que_chocan({"A"}, dos[1:], examen) == {"A"}                                  # si solo estuviera la que choca, no empieza
+    assert las_que_chocan({"B"}, [fila("B", "Parus major", "luis", "47")], examen) == {"B"}   # alguien del examen
+    assert las_que_chocan({"C"}, dos, examen) == {"C"}                                      # una que no esta en las listas

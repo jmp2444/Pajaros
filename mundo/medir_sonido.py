@@ -181,14 +181,18 @@ def calibrar():
     guardar("birdnet", mejor[1])
 
 
+def las_que_chocan(ids, filas, examen):
+    """De las grabaciones con que se entreno, las que son de una persona o de un pajaro que esta en el examen. La misma grabacion puede estar
+    anotada con varias especies, cada una en su fila. Entrenar solo usa filas limpias: con que tenga una, esa fue."""
+    return ids - {x["id"] for x in limpiar([x for x in filas if x["id"] in ids], examen) if persona(x["autor"]) not in otras_cuentas()}
+
+
 def revisar(examen):
-    """El examen no empieza si algo de lo que entreno es de una persona o de un pajaro que esta en el."""
+    """El examen no empieza si algo de lo que entreno se parece a lo que hay en el."""
     with np.load(CALCULOS / "oido.npz") as z:
         ids = set(z["entreno"].astype(str).tolist())
-    filas = list({x["id"]: x for t, _, _ in ENTRENA for x in leer(DATOS / f"{t}.csv") if x["id"] in ids}.values())
-    malas = len(ids) - len([x for x in limpiar(filas, examen) if persona(x["autor"]) not in otras_cuentas()])
-    if malas:
-        raise SystemExit(f"{malas} grabaciones con que se entreno se parecen a algo del examen: hay que entrenar otra vez")
+    if malas := las_que_chocan(ids, [x for t, _, _ in ENTRENA for x in leer(DATOS / f"{t}.csv")], examen):
+        raise SystemExit(f"{len(malas)} grabaciones con que se entreno se parecen a algo del examen, hay que entrenar otra vez: {sorted(malas)[:5]}")
 
 
 def contestar(oidas, c, c_solo, nombre):
