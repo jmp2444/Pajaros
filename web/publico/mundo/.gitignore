@@ -1,0 +1,4 @@
+# Lo arma web/construir_mundo.py. Los .json y los modelos ya los deja por fuera el .gitignore de la raíz
+ort/
+fichas/
+mapa.bin
