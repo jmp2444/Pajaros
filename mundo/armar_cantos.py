@@ -9,6 +9,7 @@ Uso: python mundo/armar_cantos.py --candidatos      las que el oido acierta con 
 """
 import argparse
 import json
+from collections import Counter
 
 import av
 import numpy as np
@@ -18,7 +19,8 @@ from limpieza import sin_derivadas
 
 DESTINO, CARPETA, SEGUNDOS = RAIZ / "web" / "publico" / "mundo" / "cantos", RAIZ / "data" / "mundo_sonido", 20
 # (de donde es, lista, grabacion)
-CANTOS = []
+CANTOS = [("Europa", "prueba_sonido", "IN1858590"), ("África", "prueba_sonido", "XC1173512"), ("Asia", "prueba_sonido", "IN2146852"),
+          ("Oceanía", "prueba_sonido", "IN2153358"), ("Norteamérica", "prueba_sonido", "IN2022117")]
 
 
 def deja_recortar(licencia):
@@ -43,7 +45,9 @@ def candidatos():
     ave = {x["nombre_cientifico"]: x for x in lista}
     fama = lambda e: observada.get(ave[e]["inat_id"], 0)
     for tabla, parte, carpeta in VALIDA:
-        f = [x for x in las_de(tabla, parte) if deja_recortar(x["licencia"]) and x["lat"] and ave[x["especie"]]["uicn"] in ("LC", "NT") and fama(x["especie"]) > 3000]
+        todas = las_de(tabla, parte)
+        veces = Counter(x["id"] for x in todas)            # con dos especies anotadas no se sabe cual suena
+        f = [x for x in todas if veces[x["id"]] == 1 and deja_recortar(x["licencia"]) and x["lat"] and ave[x["especie"]]["uicn"] in ("LC", "NT") and fama(x["especie"]) > 3000]
         o = Oidas(tabla, carpeta, f)
         s, g = o.puntajes()[0], lugares(o.filas)
         sin, con = seguridad(s, c["sin_lugar"]["temperatura"]), seguridad(con_lugar(s, g, c), c["con_lugar"]["temperatura"])
