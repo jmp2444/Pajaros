@@ -210,14 +210,17 @@ python web/construir.py --corrida R6-b0-mas-datos
 Después de la hackathon, el sistema se amplió de 23 a las **11.131 especies** de aves de la lista AviList 2025. No es una red entrenada desde cero: son capas propias encima de cinco redes abiertas y congeladas (BirdNET+ V3.0.1, Perch 2, Bio-DINO, BioCLIP 2.5 y el modelo geográfico de BirdNET).
 
 <!-- resultados -->
-**Reconoció 8.562 especies de aves**, el 78 % de las 10.976 que viven hoy: las acertó de primera, al menos una vez, con cantos y fotos recientes de personas que no entrenaron nada de esa especie, y sabiendo dónde y cuándo se tomaron. En 8.323 acertó la mitad de las veces o más. Sin decirle el lugar son 7.953 y 7.344. De 3.049 solo había una o dos pruebas. Otras 2.012 no quedaron en ningún examen: de la mayoría no hay un canto ni una foto reciente de alguien que no haya entrenado.
+**Reconoció 8.661 especies de aves**, el 79 % de las 10.976 que viven hoy: las acertó de primera, al menos una vez, con cantos y fotos recientes de personas que no entrenaron nada de esa especie, y sabiendo dónde y cuándo se tomaron. En 8.501 acertó la mitad de las veces o más. Sin decirle el lugar son 8.149 y 7.724. En la página, que no usa la red grande, son 8.562 y 8.323 con lugar. De 3.049 solo había una o dos pruebas. Otras 2.012 no quedaron en ningún examen: de la mayoría no hay un canto ni una foto reciente de alguien que no haya entrenado.
 
 | Con qué | Especies con prueba | Acertó alguna vez | Acertó la mitad o más | Alguna vez, sin lugar |
 |---|---|---|---|---|
 | Canto | 2.753 | 2.346 (85 %) | 2.307 (84 %) | 2.278 (83 %) |
 | Foto, en la página | 8.837 | 8.445 (96 %) | 8.183 (93 %) | 7.757 (88 %) |
+| Foto, en el computador | 8.837 | 8.544 (97 %) | 8.381 (95 %) | 7.992 (90 %) |
 | Canto o foto, en la página | 8.964 | 8.562 (96 %) | 8.323 (93 %) | 7.953 (89 %) |
+| Canto o foto, en el computador | 8.964 | 8.661 (97 %) | 8.501 (95 %) | 8.149 (91 %) |
 | Canto o foto, en la página, aves de Colombia | 1.432 | 1.394 (97 %) | 1.358 (95 %) | 1.340 (94 %) |
+| Canto o foto, en el computador, aves de Colombia | 1.432 | 1.407 (98 %) | 1.386 (97 %) | 1.359 (95 %) |
 
 Qué tan seguido acierta de primera, con el lugar puesto y entre paréntesis el intervalo de 95 %:
 
@@ -228,6 +231,9 @@ Qué tan seguido acierta de primera, con el lugar puesto y entre paréntesis el 
 | Foto en la página | 16.491 | 6.522 | **89,6 %** (88,9 a 90,3) | 96,3 % | 88,0 % (86,1 a 89,8) | 77,4 % | 76,8 % |
 | Foto en la página, solo tomadas desde agosto | 6.672 | 4.408 | **88,4 %** (87,3 a 89,4) | 95,9 % | 83,7 % (79,6 a 87,7) | 76,4 % | 70,4 % |
 | Foto en la página, especies raras | 4.837 | 2.315 | **83,4 %** (82,2 a 84,7) | 95,0 % | 86,4 % (85,2 a 87,7) | 64,8 % | 72,7 % |
+| Foto en el computador | 16.491 | 6.522 | **92,1 %** (91,5 a 92,6) | 97,4 % | 93,0 % (91,5 a 94,4) | 83,6 % | 90,2 % |
+| Foto en el computador, solo tomadas desde agosto | 6.672 | 4.408 | **91,5 %** (90,6 a 92,3) | 97,1 % | 89,9 % (86,2 a 93,0) | 83,5 % | 86,7 % |
+| Foto en el computador, especies raras | 4.837 | 2.315 | **87,4 %** (86,1 a 88,5) | 97,1 % | 88,7 % (87,5 a 90,0) | 69,3 % | 76,3 % |
 
 ### Frente al modelo de la hackathon
 

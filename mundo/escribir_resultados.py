@@ -189,7 +189,8 @@ def completo(r, e):
             *contra_la_hackathon(r), "### Por región", "", "Aciertos por especie, con el lugar puesto. En las fotos van juntos el examen parejo y el de especies raras.", "", *por_region(r), "### Cuándo creerle", "", *confianza(r), *lo_que_no_es_ave(r),
             "### Cuánto aporta lo nuestro", "", "Las mismas pruebas y el mismo lugar, sin lo que entrenamos. Aquí no se cuentan los rechazos.", "",
             "**Canto.** BirdNET+ V3.0.1 completo, sin nuestra capa ni Perch. No es la app de BirdNET, que tiene sus propios ajustes.", "", *contra(r, "birdnet"),
-            *(["**Foto.** BioCLIP 2.5 sin nuestra capa: la especie cuyo nombre se parece más a la foto. Es el ojo del computador; el de la página no trae nombres.", "",
+            *(["**Foto, en el computador.** BioCLIP 2.5 sin nuestra capa, que escoge la especie cuyo nombre se parece más a la foto, contra esa misma red con "
+               "nuestra capa y junto al ojo de la página.", "",
                *contra(r, "bioclip")] if "foto_grande" in r else [])]
 
 
