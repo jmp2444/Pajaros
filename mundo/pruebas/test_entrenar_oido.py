@@ -36,7 +36,7 @@ def test_se_entrena_y_se_contesta_con_la_misma_cuenta():
     azar, largo = np.random.default_rng(1), dict(zip(REDES, (6, 9)))
     v = {m: azar.normal(1, 2, (4, largo[m])).astype(np.float32) for m in REDES}
     bases = {m: (azar.normal(0, 1, (S, largo[m])).astype(np.float32), azar.normal(0, 1, S).astype(np.float32)) for m in REDES}
-    red = eo.Oido({m: torch.from_numpy(x) for m, x in v.items()}, bases, adapta=5, propia=True).eval()
+    red = eo.Oido({m: torch.from_numpy(x) for m, x in v.items()}, bases, adapta=5, propia=True, filo=0.6).eval()
     with torch.no_grad():
         for p in (red.w, red.b, red.sube.weight):
             p.normal_(0, 0.3)
@@ -46,9 +46,10 @@ def test_se_entrena_y_se_contesta_con_la_misma_cuenta():
     for fuerza in (1.0, 0.5):
         with torch.no_grad():
             espero = red(t, fuerza).numpy()
-        s = oir_ventanas(v, red.para_usar(fuerza)[0])
-        assert np.allclose(juntar(s[:3]), espero[0], atol=1e-3)
-        assert np.allclose(juntar(s[3:]), espero[1], atol=1e-3)
+        piezas, numeros = red.para_usar(fuerza)
+        s = oir_ventanas(v, piezas)
+        assert np.allclose(juntar(s[:3], numeros["filo"]), espero[0], atol=1e-3)
+        assert np.allclose(juntar(s[3:], numeros["filo"]), espero[1], atol=1e-3)
 
 
 def test_el_paso_por_especie_no_toca_las_que_no_tienen_ejemplos():
@@ -78,7 +79,7 @@ def test_fundir_da_el_promedio_de_los_entrenamientos():
     azar, largo = np.random.default_rng(2), dict(zip(REDES, (6, 9)))
     vec = {m: torch.from_numpy(azar.normal(1, 2, (4, largo[m])).astype(np.float32)) for m in REDES}
     bases = {m: (azar.normal(0, 1, (S, largo[m])).astype(np.float32), np.zeros(S, np.float32)) for m in REDES}
-    o = SimpleNamespace(adapta=5, paso_propia=0.0)
+    o = SimpleNamespace(adapta=5, paso_propia=0.0, filo=1.0)
     redes = [eo.Oido(vec, bases, 5).eval() for _ in range(3)]
     with torch.no_grad():
         for r in redes:

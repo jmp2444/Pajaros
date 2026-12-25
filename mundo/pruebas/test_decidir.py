@@ -19,7 +19,8 @@ def test_juntar_manda_el_mejor_momento():
     s[3, 7] = 8.0                                     # canta en una sola de las seis ventanas
     r = juntar(s)
     assert r.argmax() == 7 and 8 - np.log(6) - 1e-6 <= r[7] <= 8
-    assert np.allclose(juntar(s[:1]), s[0])           # una sola ventana queda igual
+    assert np.allclose(juntar(s[:1], 0.5), s[0])      # una sola ventana queda igual
+    assert juntar(s, 0.5)[7] < r[7] < juntar(s, 5.0)[7] <= 8
 
 
 def test_el_lugar_desempata_y_sin_dato_no_es_cero():

@@ -64,7 +64,7 @@ class MotorSonido(Motor):
         # la respuesta de la grabacion usa los tramos con mas energia, igual que en la medicion
         _, elegidos = ventanas(y, maximo=self.c["ventanas"])
         j = [int(np.abs(ini - t).argmin()) for t in elegidos]
-        todo = juntar(s[j])
+        todo = juntar(s[j], self.c.get("filo", 1.0))
         p, c = self.seguro(todo, g)
         estado, k = decidir(p, c, es_ave(senales(todo, otra_cosa(suena[j])), self.c))
         sale = {"estado": estado, "lista": self.lista(k, p, g), "momentos": momentos, "segundos": round(len(y) / SR, 1)}

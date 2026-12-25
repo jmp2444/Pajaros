@@ -3,7 +3,7 @@
 Canto
   1. cada ventana de 5 s:  dos redes la vuelven un vector de 2.816 numeros, y nuestra cabeza (entrenar_oido.py) da
                            s = W x vector + V x silu(A x vector + a0) + b
-  2. la grabacion:         logaritmo del promedio de exp(s) entre ventanas; manda el mejor momento
+  2. la grabacion:         ln(promedio de exp(filo x s) entre ventanas) / filo; manda el mejor momento, y mas con mas filo
   3. el lugar:             + peso x ln(probabilidad de estar ahi)
   4. seguridad = softmax(puntaje / temperatura)
 Foto
@@ -70,10 +70,10 @@ def oir_ventanas(vectores, c=None):
     return x @ c["w"].T + c["b"] + silu(x @ c["baja"].T + c["baja_b"]) @ c["v"].T
 
 
-def juntar(s):
+def juntar(s, filo=1.0):
     """Varias ventanas -> una grabacion."""
     m = s.max(0)
-    return m + np.log(np.exp(s - m).mean(0))
+    return m + np.log(np.exp(filo * (s - m)).mean(0)) / filo
 
 
 @lru_cache(maxsize=1)

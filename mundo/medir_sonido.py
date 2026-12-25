@@ -15,6 +15,7 @@ import numpy as np
 from calibrar import POR_VEZ, Respuestas, ajustar, ajustar_lugar, guardar, guardar_resultado, informe, leer_calibracion
 from comun import DATOS, leer
 from decidir import REDES, S, VENTANAS, con_lugar, juntar, oir_ventanas, otra_cosa, otras_cosas, senales
+from decidir import cabeza as la_nuestra
 from entrenar_oido import NUM, VALIDA, cabeza_birdnet, fecha_util, ventanas_de
 from limpieza import para_validar
 from lugar import Lugar
@@ -43,13 +44,13 @@ class Oidas:
     def puntajes(self, i=slice(None), juntas=40, cabeza=None):
         """(puntajes sin lugar (n, especies), senales de "aqui hay un ave"). Van varias grabaciones por cuenta: es mucho
         mas rapido que recorrer la cabeza completa en la memoria por cada una. cabeza: otra distinta de la nuestra."""
-        v = self.v[i]
+        v, filo = self.v[i], (cabeza or la_nuestra()).get("filo", 1.0)
         s, otra = np.zeros((len(v), S), np.float32), np.zeros(len(v))
         for k in range(0, len(v), juntas):
             t = {m: np.concatenate([x[m] for x in v[k:k + juntas]]) for m in REDES}
             corte = np.cumsum([len(x[REDES[0]]) for x in v[k:k + juntas]])[:-1]
             for n, (p, o) in enumerate(zip(np.split(oir_ventanas(t, cabeza), corte), np.split(otras_cosas(t), corte)), k):
-                s[n], otra[n] = juntar(p), otra_cosa(o)
+                s[n], otra[n] = juntar(p, filo), otra_cosa(o)
         return s, senales(s, otra)
 
 
@@ -77,7 +78,7 @@ def calibrar():
     todo = lambda q: {k: np.concatenate([x[k] for x in q]) for k in q[0]}
     print(f"calibra con {[len(a.filas) for a in aves]} grabaciones de aves y {[len(r.filas) for r in ruido]} de otras cosas")
     s, g = np.concatenate(s), lugares(filas)
-    c = {"ventanas": VENTANAS} | ajustar(s, g, real, peso, todo(si), todo(no))
+    c = {"ventanas": VENTANAS, "filo": la_nuestra().get("filo", 1.0)} | ajustar(s, g, real, peso, todo(si), todo(no))
     guardar("sonido", c)
     print(c)
     s = np.concatenate([a.puntajes(cabeza=birdnet_solo())[0] for a in aves])
