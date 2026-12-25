@@ -43,6 +43,10 @@ def ruta_de(x, carpeta):
     return carpeta / f"{x['id']}{ext}"
 
 
+def marca_fin(carpeta, lista, parte):
+    return carpeta / f"FIN-{lista.name.split('.')[0]}-{parte or 'todo'}"
+
+
 def bajar(x, carpeta, cuota):
     destino = ruta_de(x, carpeta)
     if destino.exists():
@@ -87,6 +91,7 @@ def main():
     ap.add_argument("--carpeta", type=Path, default=RAIZ / "data" / "mundo_sonido")
     args = ap.parse_args()
     args.carpeta.mkdir(parents=True, exist_ok=True)
+    marca_fin(args.carpeta, args.lista, args.parte).unlink(missing_ok=True)
     filas = [x for x in leer(args.lista) if not args.parte or x["parte"] == args.parte]
     cuota, estados, bytes_, inicio = Cuota(POR_HORA), Counter(), 0, time.time()
     grupos = [ThreadPoolExecutor(HILOS[f]) for f in HILOS]
@@ -97,6 +102,7 @@ def main():
         bytes_ += n
         if i % 500 == 0 or i == len(tareas):
             print(f"{i}/{len(tareas)} en {(time.time() - inicio) / 60:.1f} min, {bytes_ / 1e9:.1f} GB {dict(estados)}", flush=True)
+    marca_fin(args.carpeta, args.lista, args.parte).write_text("fin")       # escuchar.py --esperar la busca
     print("SONIDOS LISTOS", flush=True)
 
 

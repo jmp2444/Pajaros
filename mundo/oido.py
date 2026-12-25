@@ -55,7 +55,7 @@ class Oido:
                 partes.append(s.run([sal, vec], {ent: x[i:i + self.lote]}))
         logits = np.concatenate([p[0] for p in partes])
         return {"logits": a_especies(logits, tabla, VACIO[m]), "vector": np.concatenate([p[1] for p in partes]),
-                "no_ave": logits[:, self.no_ave[m]].max(1)}
+                "no_ave": logits[:, self.no_ave[m]].max(1), "cual": self.no_ave[m][logits[:, self.no_ave[m]].argmax(1)]}
 
     def oir(self, x):
         """x: (n, 160000). Devuelve {modelo: {logits (n, 11131), vector, no_ave (n,)}}."""

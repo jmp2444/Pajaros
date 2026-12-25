@@ -5,7 +5,7 @@ marzo de 2026: el modelo base no las pudo ver. El reparto es por PERSONA: quien 
 
   python mundo/listar_fotos.py observaciones   recorre las observaciones (unos 3 minutos)
       -> calculos/obs.parquet      candidatas por especie
-      -> calculos/lugares.parquet  cuantas veces se vio cada especie en cada celda de 1 grado y cada mes
+      -> calculos/lugares.parquet  cuantas veces se vio cada especie en cada celda de 1 grado y cada mes, antes del corte
   python mundo/listar_fotos.py fotos           les busca la foto y la licencia (unos 5 minutos)
   python mundo/listar_fotos.py sortear         -> mundo/datos/fotos_mundo.csv.gz
 """
@@ -121,8 +121,9 @@ def observaciones():
         lat, lon = b.column("latitude").to_numpy(), b.column("longitude").to_numpy()
         celda = (np.clip(np.floor(lat) + 90, 0, 179) * 360 + np.clip(np.floor(lon) + 180, 0, 359)).astype(np.int64)
         mes = dia.astype("datetime64[D]").astype("datetime64[M]").astype(np.int64) % 12
-        # llave: especie, celda y mes en un solo entero
-        u, c = np.unique(esp * 64800 * 12 + celda * 12 + mes, return_counts=True)
+        # llave: especie, celda y mes en un solo entero. Solo lo visto antes del corte: si contara lo nuevo,
+        # las fotos y los cantos del examen se colarian en el mapa.
+        u, c = np.unique((esp * 64800 * 12 + celda * 12 + mes)[dia < corte], return_counts=True)
         llaves_lugar.append(u)
         cuantas_lugar.append(c)
         ll, nueva = clave(b.column("observation_uuid")), dia >= corte

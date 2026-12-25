@@ -15,7 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
-from bajar_sonidos import ruta_de
+from bajar_sonidos import marca_fin, ruta_de
 from comun import CALCULOS, DATOS, RAIZ, abrir_audio, leer, ventanas
 from oido import Oido
 
@@ -59,9 +59,10 @@ def main():
             faltan = [x for x in filas if x["id"] not in hechas]
             listas = [x for x in faltan if ruta_de(x, args.carpeta).exists()]
             if not listas or (args.esperar and len(listas) < LOTE and len(listas) < len(faltan)):
-                if not args.esperar or not faltan or (args.carpeta / "FIN").exists() and not listas:
+                fin = marca_fin(args.carpeta, args.lista, args.parte).exists()
+                if not args.esperar or not faltan or fin and not listas:
                     break
-                if not (args.carpeta / "FIN").exists():
+                if not fin:
                     time.sleep(20)
                     continue
             for i in range(0, len(listas), LOTE):
