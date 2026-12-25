@@ -22,7 +22,7 @@ def test_lista_completa_y_sin_repetidos():
 
 
 @pytest.mark.parametrize("modelo,salidas,minimo", [
-    ("birdnet", 11725, 9700), ("perch", 14795, 10200), ("geo", 14082, 10300), ("inat", 11387, 11000)])
+    ("birdnet", 11725, 9700), ("birdnet_fuente", 16852, 10600), ("birdnet_movil", 10064, 8000), ("perch", 14795, 10200), ("geo", 14082, 10300), ("inat", 11387, 11000)])
 def test_cada_modelo_cubre_lo_que_se_reporta(modelo, salidas, minimo):
     f = leer(f"etiquetas_{modelo}.csv")
     assert len(f) == salidas
@@ -33,7 +33,7 @@ def test_cada_modelo_cubre_lo_que_se_reporta(modelo, salidas, minimo):
             assert AVES[int(x["avilist"])]["nombre_cientifico"] == x["especie"]
 
 
-@pytest.mark.parametrize("modelo", ["birdnet", "perch", "geo"])
+@pytest.mark.parametrize("modelo", ["birdnet", "birdnet_fuente", "birdnet_movil", "perch", "geo"])
 def test_las_salidas_van_en_orden(modelo):
     assert [int(x["salida"]) for x in leer(f"etiquetas_{modelo}.csv")] == list(range(len(leer(f"etiquetas_{modelo}.csv"))))
 

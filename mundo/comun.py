@@ -1,0 +1,101 @@
+"""Lo que comparten los scripts del modelo mundial: rutas, tablas y lectura de audio."""
+import csv
+import shutil
+import subprocess
+from functools import lru_cache
+from pathlib import Path
+
+import numpy as np
+
+RAIZ = Path(__file__).resolve().parent.parent
+BASE = RAIZ / "modelos_base"
+DATOS = RAIZ / "mundo" / "datos"
+CALCULOS = RAIZ / "mundo" / "calculos"
+CABECERA = {"User-Agent": "bird-song-student-project/0.2"}
+SR, SEGUNDOS = 32000, 5
+N = SR * SEGUNDOS
+
+
+def leer(ruta):
+    with open(ruta, encoding="utf-8-sig", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def escribir(ruta, filas, campos=None):
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    with open(ruta, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=campos or list(filas[0]), extrasaction="ignore")
+        w.writeheader()
+        w.writerows(filas)
+
+
+@lru_cache(maxsize=1)
+def aves():
+    """Las 11.131 especies de AviList, en orden. La posicion en esta lista es el numero de la especie."""
+    return leer(DATOS / "especies_mundo.csv")
+
+
+@lru_cache(maxsize=8)
+def mapa(modelo):
+    """(salidas, especies): que salidas del modelo son aves y a que especie corresponde cada una."""
+    f = [x for x in leer(DATOS / f"etiquetas_{modelo}.csv") if int(x["avilist"]) >= 0]
+    return np.array([int(x["salida"]) for x in f]), np.array([int(x["avilist"]) for x in f])
+
+
+def a_especies(valores, modelo, vacio=-30.0):
+    """(n, salidas del modelo) -> (n, 11131). Si varias salidas son la misma especie, gana la mayor."""
+    salidas, especies = mapa(modelo)
+    sale = np.full((len(valores), len(aves())), vacio, np.float32)
+    v = valores[:, salidas]
+    orden = np.argsort(v.max(0), kind="stable")          # al asignar en orden, la ultima repetida es la mayor
+    primera = {}
+    repetidas = []
+    for k in orden[::-1]:
+        if especies[k] in primera:
+            repetidas.append(k)
+        else:
+            primera[especies[k]] = k
+    k = np.fromiter(primera.values(), int)
+    sale[:, especies[k]] = v[:, k]
+    for r in repetidas:
+        sale[:, especies[r]] = np.maximum(sale[:, especies[r]], v[:, r])
+    return sale
+
+
+@lru_cache(maxsize=1)
+def ffmpeg():
+    ruta = shutil.which("ffmpeg")
+    if not ruta:            # recien instalado con winget: las ventanas ya abiertas no lo ven en el PATH
+        ruta = next((str(p) for p in (Path.home() / "AppData/Local/Microsoft/WinGet/Packages").glob(
+            "Gyan.FFmpeg*/ffmpeg-*/bin/ffmpeg.exe")), None)
+    if not ruta:
+        raise SystemExit("Falta ffmpeg: winget install Gyan.FFmpeg")
+    return ruta
+
+
+def abrir_audio(ruta, max_s=60):
+    """Audio mono a 32 kHz. Abre mp3, wav, m4a, ogg y lo que traiga un celular."""
+    p = subprocess.run([ffmpeg(), "-v", "error", "-t", str(max_s), "-i", str(ruta), "-ac", "1", "-ar", str(SR),
+                        "-f", "f32le", "-"], capture_output=True)
+    y = np.frombuffer(p.stdout, np.float32)
+    if len(y) < SR // 2:
+        raise ValueError(f"sin audio util: {p.stderr.decode(errors='replace')[:120]}")
+    return np.nan_to_num(y).copy()
+
+
+def ventanas(y, maximo=6, salto=SEGUNDOS):
+    """(ventanas de 5 s, segundo en que empieza cada una). Si hay tope, las de mas energia entre 1 y 10 kHz."""
+    if len(y) < N:
+        y = np.pad(y, (0, N - len(y)))
+    ini = list(range(0, len(y) - N + 1, int(salto * SR)))
+    if len(y) - (ini[-1] + N) >= 2 * SR:
+        ini.append(len(y) - N)
+    x = np.stack([y[i:i + N] for i in ini])
+    if maximo and len(x) > maximo:
+        frec = np.fft.rfftfreq(N, 1 / SR)
+        banda = (frec > 1000) & (frec < 10000)
+        energia = (np.abs(np.fft.rfft(x)[:, banda]) ** 2).sum(1)
+        quedan = np.sort(np.argsort(energia)[-maximo:])
+        x, ini = x[quedan], [ini[i] for i in quedan]
+    x = x / np.maximum(np.abs(x).max(1, keepdims=True), 1e-6) * 0.9
+    return x.astype(np.float32), np.array(ini) / SR

@@ -26,6 +26,7 @@ from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import openpyxl
 import pyreadr
 import requests
 
@@ -164,7 +165,7 @@ def etiquetas(avi, modelo, filas, dudosas=()):
         f["especie"] = avi.especies[f["avilist"]]["Scientific_name"] if f["avilist"] >= 0 else ""
     escribir(DATOS / f"etiquetas_{modelo}.csv", salida)
     aves = [f for f in salida if f["ave"] == 1]
-    print(f"{modelo:<10} salidas {len(salida):>6}  aves {len(aves):>6}  especies de AviList "
+    print(f"{modelo:<14} salidas {len(salida):>6}  aves {len(aves):>6}  especies de AviList "
           f"{len({f['avilist'] for f in salida} - {-1}):>6}  reglas {dict(Counter(f['regla'] for f in aves))}", flush=True)
     faltan = [f["etiqueta"] for f in aves if f["avilist"] < 0]
     if faltan:
@@ -183,6 +184,23 @@ def main():
     tablas = {"birdnet": etiquetas(avi, "birdnet", [
         (int(x["ix"]), x["scientific_name"], x["ebird_code"], x["common_name_en"], x["taxon_group"] == "Aves")
         for x in bn], generos)}
+    # version liviana para el navegador (68 MB), con su propio modelo de lugar
+    movil = leer(BASE / "zenodo" / "x_bnl" / "BirdNET+_V3.0_Global_10K_BNL" / "BirdNET+_V3.0_Global_10K_Labels.csv")
+    tablas["birdnet_movil"] = etiquetas(avi, "birdnet_movil", [
+        (int(x["ix"]), x["scientific_name"], x["ebird_code"], x["common_name_en"], x["taxon_group"] == "Aves")
+        for x in movil], generos)
+    # el modelo fuente de BirdNET trae todas las clases, tambien las aves con muy pocos audios que no
+    # entraron a la version publicada. Su tabla ya dice como se llama cada una en AviList
+    hoja = openpyxl.load_workbook(BASE / "zenodo" / "x_source_checkpoint" / "BiophonyNET_26.10.1_Labels.xlsx",
+                                  read_only=True).worksheets[0].iter_rows(values_only=True)
+    col = {c: i for i, c in enumerate(next(hoja))}
+    def de(f, c):
+        return f[col[c]] or ""
+    fuente = [(f, next((de(f, c) for c in ("sciName (AviList)", "sciName (Clements/eBird/ML)", "sciName (GBIF)",
+                                           "sciName (IOC)") if de(f, c)), "")) for f in hoja]
+    tablas["birdnet_fuente"] = etiquetas(avi, "birdnet_fuente", [
+        (de(f, "ix") or 0, n or f"clase {i}", de(f, "code (Clements/eBird/ML)"), de(f, "comNameEn (Clements/eBird/ML)"),
+         de(f, "class (GBIF)") == "Aves") for i, (f, n) in enumerate(fuente)], generos)
     inat = leer(DATOS / "inat_taxones.csv")
     tablas["inat"] = etiquetas(avi, "inat", [
         (int(x["inat_id"]), x["nombre_cientifico"], "", x["nombre_en"], True) for x in inat])
@@ -232,9 +250,9 @@ def main():
     print(f"\nAviList: {len(filas)} especies, {len(vivas)} vivas. Con nombre en espanol: "
           f"{sum(bool(f['nombre_es']) for f in vivas)}")
     for m in conoce:
-        print(f"  {m:<8} conoce {sum(f[f'en_{m}'] for f in vivas):>6} vivas ({sum(f[f'en_{m}'] for f in vivas) / len(vivas):.1%})")
-    alguno = sum(f["en_birdnet"] or f["en_perch"] for f in vivas)
-    print(f"  sonido (birdnet o perch) {alguno} vivas ({alguno / len(vivas):.1%})")
+        print(f"  {m:<14} conoce {sum(f[f'en_{m}'] for f in vivas):>6} vivas ({sum(f[f'en_{m}'] for f in vivas) / len(vivas):.1%})")
+    alguno = sum(f["en_birdnet_fuente"] or f["en_perch"] for f in vivas)
+    print(f"  sonido (birdnet completo o perch) {alguno} vivas ({alguno / len(vivas):.1%})")
 
 
 if __name__ == "__main__":

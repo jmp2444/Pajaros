@@ -38,3 +38,7 @@ mundo/datos/crudo/
 mundo/datos/*.npy
 mundo/calculos/
 runs/registros/
+
+# Modelos y tablas de la pagina mundial: los genera mundo/armar_navegador.py y web/construir_mundo.py
+web/publico/mundo/*.onnx*
+web/publico/mundo/*.json
