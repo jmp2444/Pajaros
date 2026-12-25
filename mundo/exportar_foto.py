@@ -22,11 +22,19 @@ RAIZ = Path(__file__).resolve().parent.parent
 BASE = RAIZ / "modelos_base"
 
 
-def abrir(modelo):
+def abrir(modelo, solo_texto=False):
     cfg = json.loads((BASE / modelo / "open_clip_config.json").read_text(encoding="utf-8"))["model_cfg"]
     cfg["text_cfg"].pop("hf_tokenizer_name", None)
+    if solo_texto:                      # la torre de imagen pesa 2,5 GB y para los nombres no hace falta
+        cfg["vision_cfg"] |= {"layers": 1}
     red = open_clip.CLIP(**cfg)
-    red.load_state_dict(load_file(BASE / modelo / "open_clip_model.safetensors"), strict=False)
+    pesos = load_file(BASE / modelo / "open_clip_model.safetensors")
+    if solo_texto:
+        pesos = {k: v for k, v in pesos.items() if not k.startswith("visual.")}
+    faltan, _ = red.load_state_dict(pesos, strict=False)
+    assert all(k.startswith("visual.") and solo_texto for k in faltan), faltan[:5]
+    if solo_texto:
+        red.visual = None
     return red.eval()
 
 
@@ -63,13 +71,14 @@ def exportar_textos(red, modelo):
         juntos.append([f"a photo of {cadena} with common name {a['nombre_en']}.", f"a photo of {cadena}.",
                        f"a photo of {a['nombre_en']}."])
     sale = np.zeros((len(aves), len(juntos[0]), red.text_projection.shape[1]), np.float32)
-    red = red.float()
     with torch.inference_mode(), torch.autocast("cpu", dtype=torch.bfloat16):
         for k in range(len(juntos[0])):
-            for i in range(0, len(aves), 128):
-                v = red.encode_text(tok([j[k] for j in juntos[i:i + 128]])).float()
-                sale[i:i + 128, k] = (v / v.norm(dim=-1, keepdim=True)).numpy()
-            print(f"plantilla {k + 1} de {len(juntos[0])}", flush=True)
+            t = time.time()
+            for i in range(0, len(aves), 64):
+                v = red.encode_text(tok([j[k] for j in juntos[i:i + 64]])).float()
+                sale[i:i + 64, k] = (v / v.norm(dim=-1, keepdim=True)).numpy()
+                if i % 1280 == 0:
+                    print(f"plantilla {k + 1} de {len(juntos[0])}: {i + 64} nombres en {time.time() - t:.0f} s", flush=True)
     np.save(BASE / modelo / "textos.npy", sale.astype(np.float16))
     print("textos", sale.shape)
 
@@ -79,4 +88,4 @@ if __name__ == "__main__":
     ap.add_argument("--modelo", default="bioclip25")
     ap.add_argument("--textos", action="store_true")
     args = ap.parse_args()
-    (exportar_textos if args.textos else exportar_vista)(abrir(args.modelo), args.modelo)
+    (exportar_textos if args.textos else exportar_vista)(abrir(args.modelo, args.textos), args.modelo)

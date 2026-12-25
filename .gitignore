@@ -42,3 +42,9 @@ runs/registros/
 # Modelos y tablas de la pagina mundial: los genera mundo/armar_navegador.py y web/construir_mundo.py
 web/publico/mundo/*.onnx*
 web/publico/mundo/*.json
+# La lista de la escuela se guarda comprimida
+mundo/datos/escuela_sonido.csv
+runs/registros/
+runs/*.sh
+# 23 MB: se vuelve a generar con mundo/listar_fotos.py sortear
+mundo/datos/fotos_extra.csv.gz

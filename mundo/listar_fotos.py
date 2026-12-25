@@ -7,7 +7,9 @@ marzo de 2026: el modelo base no las pudo ver. El reparto es por PERSONA: quien 
       -> calculos/obs.parquet      candidatas por especie
       -> calculos/lugares.parquet  cuantas veces se vio cada especie en cada celda de 1 grado y cada mes, antes del corte
   python mundo/listar_fotos.py fotos           les busca la foto y la licencia (unos 5 minutos)
-  python mundo/listar_fotos.py sortear         -> mundo/datos/fotos_mundo.csv.gz
+  python mundo/listar_fotos.py sortear
+      -> mundo/datos/fotos_mundo.csv.gz   entrena (hasta 16 por especie), ajuste y examen
+      -> mundo/datos/fotos_extra.csv.gz   mas fotos de entrenamiento, de la 17 a la 100 de cada especie
 """
 import argparse
 import csv
@@ -30,6 +32,7 @@ LIBRES = {"CC0", "PD", "PDM", "CC-BY", "CC-BY-NC", "CC-BY-SA", "CC-BY-NC-SA"}
 # cuantas observaciones guardar por especie antes de sortear
 CANDIDATAS_ANTES, CANDIDATAS_DESPUES = 260, 160
 ENTRENA, AJUSTE, EXAMEN = 16, 2, 3
+EXTRA = 100               # tope de fotos por especie para el ojo del navegador, que es rapido de entrenar
 SEMILLA = 42
 
 
@@ -191,7 +194,7 @@ def sortear():
     t["vuelta"] = t.groupby(["especie", "parte", "persona"]).cumcount()
     t = t.sort_values(["especie", "parte", "vuelta", "posicion", "azar"])
     t["puesto"] = t.groupby(["especie", "parte"]).cumcount()
-    tope = t.parte.map({"entrena": ENTRENA, "ajuste": AJUSTE, "examen": EXAMEN})
+    tope = t.parte.map({"entrena": EXTRA, "ajuste": AJUSTE, "examen": EXAMEN})
     t = t[t.puesto < tope]
     personas = set(t.persona)
     nombre = {}
@@ -199,18 +202,25 @@ def sortear():
         for x in csv.DictReader(arch, delimiter="\t"):
             if int(x["observer_id"]) in personas:
                 nombre[int(x["observer_id"])] = x["name"] or x["login"]
+    base = (t.parte != "entrena") | (t.puesto < ENTRENA)
+    for archivo, q in (("fotos_mundo", t[base]), ("fotos_extra", t[~base])):
+        guardar_lista(DATOS / f"{archivo}.csv.gz", q.sort_values(["puesto", "azar"]), nombre)
+        for p in q.parte.unique():
+            c = Counter(q[q.parte == p].especie)
+            print(f"{archivo} {p}: {sum(c.values())} fotos, {len(c)} especies, mediana {np.median(list(c.values())):.0f} "
+                  f"por especie, {q[q.parte == p].persona.nunique()} personas", flush=True)
+
+
+def guardar_lista(ruta, t, nombre):
+    """En orden de rondas (la primera foto de cada especie, luego la segunda...): si se corta, queda parejo."""
     lista = aves()
-    with gzip.open(DATOS / "fotos_mundo.csv.gz", "wt", encoding="utf-8", newline="") as arch:
+    with gzip.open(ruta, "wt", encoding="utf-8", newline="") as arch:
         w = csv.writer(arch)
         w.writerow(["parte", "especie", "foto", "ext", "persona", "autor", "licencia", "lat", "lon", "fecha"])
-        for x in t.sort_values(["puesto", "azar"]).itertuples():     # por rondas: si se corta, queda parejo
+        for x in t.itertuples():
             w.writerow([x.parte, lista[x.especie]["nombre_cientifico"], x.foto, x.ext, x.persona,
                         nombre.get(x.persona, ""), x.licencia, round(x.lat, 3), round(x.lon, 3),
                         str(np.datetime64(int(x.fecha), "D"))])
-    for p in ("entrena", "ajuste", "examen"):
-        c = Counter(t[t.parte == p].especie)
-        print(f"{p}: {sum(c.values())} fotos, {len(c)} especies, mediana {np.median(list(c.values())):.0f} por especie, "
-              f"{t[t.parte == p].persona.nunique()} personas")
 
 
 if __name__ == "__main__":

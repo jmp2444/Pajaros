@@ -1,5 +1,6 @@
 """Lo que comparten los scripts del modelo mundial: rutas, tablas y lectura de audio."""
 import csv
+import gzip
 import shutil
 import subprocess
 from functools import lru_cache
@@ -17,7 +18,11 @@ N = SR * SEGUNDOS
 
 
 def leer(ruta):
-    with open(ruta, encoding="utf-8-sig", newline="") as f:
+    """Filas de un CSV. Si solo esta comprimido (.csv.gz, como las listas grandes en git), abre ese."""
+    ruta = Path(ruta)
+    if not ruta.exists() and ruta.with_name(ruta.name + ".gz").exists():
+        ruta = ruta.with_name(ruta.name + ".gz")
+    with (gzip.open if ruta.suffix == ".gz" else open)(ruta, "rt", encoding="utf-8-sig", newline="") as f:
         return list(csv.DictReader(f))
 
 
@@ -42,23 +47,22 @@ def mapa(modelo):
     return np.array([int(x["salida"]) for x in f]), np.array([int(x["avilist"]) for x in f])
 
 
+@lru_cache(maxsize=8)
+def _plan(modelo):
+    """La primera salida de cada especie por un lado y las repetidas por otro."""
+    salidas, especies = mapa(modelo)
+    _, uno = np.unique(especies, return_index=True)
+    rep = np.setdiff1d(np.arange(len(especies)), uno)
+    return salidas[uno], especies[uno], list(zip(salidas[rep].tolist(), especies[rep].tolist()))
+
+
 def a_especies(valores, modelo, vacio=-30.0):
     """(n, salidas del modelo) -> (n, 11131). Si varias salidas son la misma especie, gana la mayor."""
-    salidas, especies = mapa(modelo)
+    salidas, especies, repetidas = _plan(modelo)
     sale = np.full((len(valores), len(aves())), vacio, np.float32)
-    v = valores[:, salidas]
-    orden = np.argsort(v.max(0), kind="stable")          # al asignar en orden, la ultima repetida es la mayor
-    primera = {}
-    repetidas = []
-    for k in orden[::-1]:
-        if especies[k] in primera:
-            repetidas.append(k)
-        else:
-            primera[especies[k]] = k
-    k = np.fromiter(primera.values(), int)
-    sale[:, especies[k]] = v[:, k]
-    for r in repetidas:
-        sale[:, especies[r]] = np.maximum(sale[:, especies[r]], v[:, r])
+    sale[:, especies] = valores[:, salidas]
+    for s, e in repetidas:
+        sale[:, e] = np.maximum(sale[:, e], valores[:, s])
     return sale
 
 
@@ -74,13 +78,42 @@ def ffmpeg():
 
 
 def abrir_audio(ruta, max_s=60):
-    """Audio mono a 32 kHz. Abre mp3, wav, m4a, ogg y lo que traiga un celular."""
+    """Audio mono a 32 kHz. Abre mp3, wav, m4a, ogg, webm y lo que traiga un celular.
+
+    Usa las librerias de ffmpeg dentro de Python (paquete av): arrancar ffmpeg.exe por cada archivo cuesta un segundo.
+    """
+    try:
+        import av
+        partes, van = [], 0
+        with av.open(str(ruta)) as c:
+            pista = c.streams.audio[0]
+            pista.thread_type = "AUTO"
+            a32 = av.AudioResampler(format="flt", layout="mono", rate=SR)
+            try:
+                for cuadro in c.decode(pista):
+                    for q in a32.resample(cuadro):
+                        partes.append(q.to_ndarray().ravel())
+                        van += partes[-1].size
+                    if van >= max_s * SR:
+                        break
+                partes += [q.to_ndarray().ravel() for q in a32.resample(None)]
+            except av.error.FFmpegError:
+                if not partes:            # un archivo cortado a la mitad sirve hasta donde llegue
+                    raise
+        y = np.concatenate(partes)[:max_s * SR] if partes else np.zeros(0, np.float32)
+    except ImportError:
+        y = _con_programa(ruta, max_s)
+    except (av.error.FFmpegError, IndexError) as e:
+        raise ValueError(f"no pude abrir el audio: {type(e).__name__}") from e
+    if len(y) < SR // 2:
+        raise ValueError("sin audio util")
+    return np.nan_to_num(y.astype(np.float32)).copy()
+
+
+def _con_programa(ruta, max_s):
     p = subprocess.run([ffmpeg(), "-v", "error", "-t", str(max_s), "-i", str(ruta), "-ac", "1", "-ar", str(SR),
                         "-f", "f32le", "-"], capture_output=True)
-    y = np.frombuffer(p.stdout, np.float32)
-    if len(y) < SR // 2:
-        raise ValueError(f"sin audio util: {p.stderr.decode(errors='replace')[:120]}")
-    return np.nan_to_num(y).copy()
+    return np.frombuffer(p.stdout, np.float32)
 
 
 def ventanas(y, maximo=6, salto=SEGUNDOS):

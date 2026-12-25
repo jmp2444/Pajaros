@@ -63,6 +63,9 @@ def main():
     fuente = {i.name: i for i in onnx.load(FUENTE).graph.initializer}
     w = numpy_helper.to_array(fuente["head.weight"])[filas].astype(np.float16)
     b = numpy_helper.to_array(fuente["head.bias"])[filas].astype(np.float32)
+    # la original se guarda aparte: con ella y los vectores se mide el navegador sin volver a oir nada
+    n = len(especies)
+    np.savez(CALCULOS / "cabeza_original.npz", w=w[:n], b=b[:n], especies=np.array(especies))
     propia = CALCULOS / "cabeza_navegador.npz"
     if propia.exists():
         z = np.load(propia)

@@ -52,17 +52,18 @@ def bajar(x, carpeta, cuota):
     if destino.exists():
         return "ya estaba", 0
     parcial = destino.with_name(destino.name + ".parcial")
-    error = ""
+    limite, error = MAX_BYTES.get(destino.suffix, 0), ""
+    # se pide solo el comienzo del archivo, para no gastarle ancho de banda a la fuente
+    pide = CABECERA | ({"Range": f"bytes=0-{limite - 1}"} if limite else {})
     for intento in range(4):
         try:
-            with requests.get(x["url"], headers=CABECERA, timeout=60, stream=True) as r:
+            with requests.get(x["url"], headers=pide, timeout=60, stream=True) as r:
                 if r.status_code in (404, 403, 410):
                     return f"error {r.status_code}", 0
                 r.raise_for_status()
                 if "text/html" in r.headers.get("content-type", ""):
                     return "error: pagina web", 0
                 total = int(r.headers.get("content-length") or 0)
-                limite = MAX_BYTES.get(destino.suffix, 0)
                 if not limite and total > MAX_OTROS:
                     return "muy pesado", 0
                 van = 0
@@ -89,10 +90,15 @@ def main():
     ap.add_argument("--lista", type=Path, default=DATOS / "prueba_sonido.csv")
     ap.add_argument("--parte")
     ap.add_argument("--carpeta", type=Path, default=RAIZ / "data" / "mundo_sonido")
+    ap.add_argument("--fuente", choices=list(HILOS), help="solo las de una fuente")
+    ap.add_argument("--corto", action="store_true", help="para entrenar: menos segundos de cada una")
     args = ap.parse_args()
+    if args.corto:
+        MAX_BYTES.update({".mp3": 500_000, ".wav": 2_600_000})
     args.carpeta.mkdir(parents=True, exist_ok=True)
-    marca_fin(args.carpeta, args.lista, args.parte).unlink(missing_ok=True)
-    filas = [x for x in leer(args.lista) if not args.parte or x["parte"] == args.parte]
+    marca = marca_fin(args.carpeta, args.lista, args.parte)
+    marca.unlink(missing_ok=True)
+    filas = [x for x in leer(args.lista) if (not args.parte or x["parte"] == args.parte) and (not args.fuente or x["fuente"] == args.fuente)]
     cuota, estados, bytes_, inicio = Cuota(POR_HORA), Counter(), 0, time.time()
     grupos = [ThreadPoolExecutor(HILOS[f]) for f in HILOS]
     tareas = [ex.submit(bajar, x, args.carpeta, cuota) for f, ex in zip(HILOS, grupos) for x in filas if x["fuente"] == f]
@@ -102,7 +108,8 @@ def main():
         bytes_ += n
         if i % 500 == 0 or i == len(tareas):
             print(f"{i}/{len(tareas)} en {(time.time() - inicio) / 60:.1f} min, {bytes_ / 1e9:.1f} GB {dict(estados)}", flush=True)
-    marca_fin(args.carpeta, args.lista, args.parte).write_text("fin")       # escuchar.py --esperar la busca
+    if not args.fuente:
+        marca.write_text("fin")                    # escuchar.py --esperar la busca
     print("SONIDOS LISTOS", flush=True)
 
 
