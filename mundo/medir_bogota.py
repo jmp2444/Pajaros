@@ -5,7 +5,8 @@ oirlas al entrenarse. No cuentan las que estan en alguna lista con que se entren
 
 El de la hackathon escoge entre 23 aves y este entre 11.131. Por eso se cuenta de dos maneras: entre todas, que es como contesta la app, y
 entre las mismas 23. Los dos escogen siempre un ave: no se cuentan los rechazos, ni la salida "sin ave" del primero. "En Bogota" es con el
-lugar puesto en la ciudad y sin fecha, porque la lista no la trae: vale la mejor semana del ano.
+lugar puesto en la ciudad y sin fecha, porque la lista no la trae: vale la mejor semana del ano. Las que duran menos de medio segundo
+este no las contesta: cuentan como error suyo, y las del otro modelo valen lo que contesto.
 
 Uso: python mundo/medir_bogota.py       (una vez, al final, con todo congelado). Deja mundo/resultados/bogota.json
 """
@@ -15,7 +16,7 @@ from pathlib import Path
 import numpy as np
 
 from calibrar import guardar_resultado
-from comun import DATOS, RAIZ, abrir_audio, aves, energia, leer, partir, ventanas
+from comun import DATOS, RAIZ, ArchivoMalo, abrir_audio, aves, energia, leer, partir, ventanas
 from decidir import con_lugar, juntar, oir_ventanas
 from medidas import intervalo
 from motor import MAX_AUDIO, MotorSonido
@@ -37,20 +38,25 @@ def main():
     g = np.fmax.reduce([m.lugar(([SITIO], f"2026-{mes:02}-{dia:02}")) for mes in range(1, 13) for dia in (4, 11, 18, 25)])
     real, quien = np.array([las23.index(x["especie"]) for x in filas]), [x["autor"] for x in filas]
     dice = {k: np.zeros((len(filas), 2), bool) for k in ("hackathon", "entre_23", "entre_todas", "entre_todas_en_bogota")}      # primera; entre tres
+    cortas = 0
     for i, x in enumerate(filas):
-        y = abrir_audio(RAIZ / x["archivo"], MAX_AUDIO)
-        tramos, ini = ventanas(y, maximo=m.c["ventanas"])
-        todos, de = partir(y)
-        fuerte = energia(todos)[[int(np.abs(de - t).argmin()) for t in ini]]
-        s = juntar(oir_ventanas(m.oido.para_decidir(tramos)), m.c["filo"], fuerte, m.c["volumen"])
-        antes = np.array([float(viejo[x["archivo"]][n]) for n in las23])
-        for k, p, es in (("hackathon", antes, real[i]), ("entre_23", s[col], real[i]), ("entre_todas", s, col[real[i]]),
-                         ("entre_todas_en_bogota", con_lugar(s, g, m.c), col[real[i]])):
+        van = [("hackathon", np.array([float(viejo[x["archivo"]][n]) for n in las23]), real[i])]
+        try:
+            y = abrir_audio(RAIZ / x["archivo"], MAX_AUDIO)
+            tramos, ini = ventanas(y, maximo=m.c["ventanas"])
+            todos, de = partir(y)
+            fuerte = energia(todos)[[int(np.abs(de - t).argmin()) for t in ini]]
+            s = juntar(oir_ventanas(m.oido.para_decidir(tramos)), m.c["filo"], fuerte, m.c["volumen"])
+            van += [("entre_23", s[col], real[i]), ("entre_todas", s, col[real[i]]), ("entre_todas_en_bogota", con_lugar(s, g, m.c), col[real[i]])]
+        except ArchivoMalo:
+            cortas += 1
+        for k, p, es in van:
             orden = np.argsort(-p)[:3]
             dice[k][i] = orden[0] == es, es in orden
         if (i + 1) % 100 == 0:
             print(f"{i + 1}/{len(filas)}", flush=True)
-    sale = {"grabaciones": len(filas), "personas": len(set(quien)), "especies": len(set(real.tolist())), "quitadas": len(todas) - len(filas)}
+    sale = {"grabaciones": len(filas), "personas": len(set(quien)), "especies": len(set(real.tolist())), "quitadas": len(todas) - len(filas),
+            "cortas": cortas}
     for k, a in dice.items():
         por = [a[real == e, 0].mean() for e in np.unique(real)]
         sale[k] = {"top1": a[:, 0].mean(), "top3": a[:, 1].mean(), "por_especie": float(np.mean(por)), "ic95": intervalo(a[:, 0], quien)}

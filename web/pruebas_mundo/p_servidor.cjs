@@ -74,7 +74,9 @@ module.exports = async () => {
     const acercar = async () => { await p.click("#centrar"); await p.click("#mas"); await p.click("#mas"); };
     for (const [f, mover, que] of hay.foto ? FOTOS : []) {
       const [n, c] = await contestar(f, mover && acercar), corre = Math.max(...n.cuadro.map((x, k) => Math.abs(x - c.cuadro[k])));
-      ok(!c.cayo && n.titulo === c.titulo && n.lista[0][0] === c.lista[0][0] && Math.abs(n.lista[0][1] - c.lista[0][1]) <= 2 && corre < 12, `${f}, ${que}: los dos motores responden lo mismo`, `${c.titulo}, ${n.lista[0].join(" ")} y ${c.lista[0][1]} %, cuadro a ${corre.toFixed(1)} px`);
+      // si las dos primeras empatan, cualquiera puede ir de primera
+      const [suya, p1] = n.lista[0], misma = c.lista.some(([e, v]) => e === suya && Math.abs(v - p1) <= 2 && c.lista[0][1] - v <= 1);
+      ok(!c.cayo && n.titulo === c.titulo && misma && Math.abs(p1 - c.lista[0][1]) <= 2 && corre < 12, `${f}, ${que}: los dos motores responden lo mismo`, `${n.titulo === c.titulo ? c.titulo : `${n.titulo} / ${c.titulo}`}, ${n.lista[0].join(" ")} y ${c.lista[0].join(" ")} %, cuadro a ${corre.toFixed(1)} px`);
     }
     ok(!falta.filter(x => !/ojo|cantos\.json/.test(x)).length, "el servidor tiene todo lo que pide la página", falta.join(", "));
     ok(!p.errores.length, "sin errores de la página", p.errores.join(" | "));
