@@ -1,9 +1,11 @@
 """Entrena la cabeza de fotos: del vector de una foto (mundo/ojo.py) a las especies de la lista.
 
 La red base queda congelada. Primero una formula cerrada (LDA en dos niveles): el promedio de las fotos de cada especie,
-acercado al de su genero cuando tiene pocas, pesando menos lo que varia entre fotos de una misma ave (la pose, la luz,
-el fondo) y mas lo que separa una especie de otra. Despues unas vueltas de ajuste fino desde ese punto, con un "adaptador"
-que mueve el vector igual para todas las especies, y se queda con la mezcla de los dos que mas acierta.
+pesando menos lo que varia entre fotos de una misma ave (la pose, la luz, el fondo) y mas lo que separa una especie de otra.
+Cuando una especie tiene pocas fotos, su promedio se acerca a como deberia verse: lo que dicen su nombre (nombres_ojo.py) y
+las otras de su genero. Asi tambien quedan las que no tienen ninguna. Al ojo grande se le suma ademas lo que BioCLIP dice
+directamente del nombre. Despues unas vueltas de ajuste fino desde ese punto, con un "adaptador" que mueve el vector igual para
+todas las especies, y se queda con la mezcla de los dos que mas acierta.
 Se escoge con las fotos de "ajuste", que son de otras personas, mirando la foto entera y el recorte como la app. El examen
 no se toca aqui.
 
@@ -29,7 +31,7 @@ from decidir import CABEZAS_FOTO, RECORTE
 from fotos import leer_lista
 from limpieza import fotos_limpias
 from ojo import NOMBRE, PARTES, normalizar
-from tarjeta import Adam, esperar, tarjeta
+from tarjeta import FILAS, Adam, esperar, tarjeta
 
 LISTAS = ("fotos_mundo", "fotos_extra")
 
@@ -84,41 +86,72 @@ def cabeza_ave(x, xa):
     return {"w_ave": w.numpy(), "b_ave": b.numpy()}
 
 
+def nombres():
+    """Lo que BioCLIP sabe de cada especie por su nombre: (especies, 1024), de largo 1."""
+    with np.load(CALCULOS / "nombres_ojo.npz") as z:
+        return F.normalize(torch.from_numpy(sum(z[k] for k in z)), dim=1)
+
+
 def resumir(x, y, genero):
-    """Lo que la formula necesita de las fotos. x: (n, largo); y: columna de cada foto; genero: el de cada columna, desde 0."""
+    """Lo que la formula necesita de las fotos. x: (n, largo); y: especie de cada foto; genero: el de cada especie, desde 0."""
     D, C = x.shape[1], len(genero)
     n, medio = torch.bincount(y, minlength=C).double()[:, None], torch.zeros(C, D)
     for i in range(0, len(x), 20000):
         medio.index_add_(0, y[i:i + 20000], x[i:i + 20000].float())
-    medio = medio.double() / n
+    medio = medio.double() / n.clamp_min(1)
     dentro = torch.zeros(D, D, dtype=torch.float64)                # lo que varia entre fotos de la misma especie
     for i in range(0, len(x), 20000):
         r = x[i:i + 20000].double() - medio[y[i:i + 20000]]
         dentro += r.T @ r
-    return n, medio, dentro / max(len(x) - C, 1), genero
+    return n, medio, dentro / max(len(x) - int((n > 0).sum()), 1), genero
 
 
-def formula(resumen, freno=1.0, parejo=0.9):
-    """(w, b) de LDA en dos niveles: genero y especie. freno y parejo: cuanto se redondean las dos matrices de variacion
-    (entre fotos y entre especies), que calculadas con pocos ejemplos salen exageradas."""
+def segun_el_nombre(resumen, t, freno=0.1, partes=10):
+    """(como deberia verse cada especie segun su nombre, que parte de las diferencias entre especies explica eso). Es una recta de
+    los numeros del nombre a los de la foto, que se aprende con las especies que tienen fotos. Cada especie se adivina con la recta
+    de las otras: sus propias fotos no cuentan."""
+    n, medio, _, _ = resumen
+    t = torch.cat([(t - t.mean(0)).double(), torch.ones(len(t), 1, dtype=torch.float64)], 1)
+    con, peso, sale = n[:, 0] > 0, (n / (n + 3))[:, 0], torch.zeros_like(medio)
+    grupo = torch.from_numpy(np.random.default_rng(1).permutation(len(t)) % partes)
+    for j in range(partes):
+        q = con & (grupo != j)
+        A = t[q].T * peso[q] @ t[q]
+        r = torch.full((len(A),), freno * A.diagonal()[:-1].mean().item(), dtype=torch.float64)
+        r[-1] = 0
+        sale[grupo == j] = t[grupo == j] @ torch.linalg.solve(A + r.diag(), t[q].T * peso[q] @ medio[q])
+    lejos = lambda v: (peso[con] * ((medio - v)[con] ** 2).sum(1)).sum().item()
+    return sale, 1 - lejos(sale) / lejos((peso[con, None] * medio[con]).sum(0) / peso[con].sum())
+
+
+def formula(resumen, freno=1.0, parejo=0.9, previa=None):
+    """(w, b) de LDA en dos niveles: genero y especie. freno y parejo: cuanto se redondean las dos matrices de variacion (entre
+    fotos y entre especies), que calculadas con pocos ejemplos salen exageradas. previa: como deberia verse cada especie antes de
+    mirar sus fotos; sin ella, todas igual."""
     n, medio, dentro, genero = resumen
-    (C, D), G = medio.shape, int(genero.max()) + 1
-    del_genero = lambda v: torch.zeros(G, D, dtype=torch.float64).index_add_(0, genero, v) / cuantas
-    cuantas, uno = torch.bincount(genero, minlength=G).double()[:, None], torch.eye(D, dtype=torch.float64)
+    (C, D), G, con = medio.shape, int(genero.max()) + 1, n[:, 0] > 0
+    uno, si = torch.eye(D, dtype=torch.float64), con.double()[:, None]
+    previa = medio[con].mean(0).expand(C, D) if previa is None else previa
+    cuantas = torch.zeros(G, 1, dtype=torch.float64).index_add_(0, genero, si)
+    hay = cuantas[:, 0] > 0
+    del_genero = lambda v: torch.zeros(G, D, dtype=torch.float64).index_add_(0, genero, v * si) / cuantas.clamp_min(1)
     # lo que separa a las especies de un mismo genero, sin contar el ruido de promediar pocas fotos
-    r = medio - del_genero(medio)[genero]
-    entre = r.T @ r / max(C - G, 1) - dentro * (1 / n[cuantas[genero][:, 0] > 1]).mean()
+    propio = (medio - previa) * si
+    r = (propio - del_genero(propio)[genero]) * si
+    entre = r.T @ r / max(int(con.sum()) - int(hay.sum()), 1) - dentro * (1 / n[con & (cuantas[genero][:, 0] > 1)]).mean()
     # ejes donde lo que varia entre fotos vale parecido en todos y lo que separa especies va de menor a mayor
     raiz = torch.linalg.inv(torch.linalg.cholesky(dentro + freno * dentro.trace() / D * uno))
     entre = raiz @ entre @ raiz.T
     fuerza, ejes = torch.linalg.eigh((1 - parejo) * entre + parejo * entre.trace() / D * uno)
     fuerza, ejes = fuerza.clamp_min(1e-3), ejes.T @ raiz
     foto = ((ejes @ dentro) * ejes).sum(1)                         # lo que mueve una sola foto en cada eje
-    z = medio @ ejes.T
-    zg, ruido = del_genero(z), (fuerza + foto * (1 / n).mean()) / cuantas
-    ancho = (zg.var(0, correction=0) - ruido.mean(0)).clamp_min(1e-3)
-    zg = zg.mean(0) + ancho / (ancho + ruido) * (zg - zg.mean(0))   # el genero con pocas especies se acerca al promedio de todas
-    z = zg[genero] + n * fuerza / (n * fuerza + foto) * (z - zg[genero])
+    z = propio @ ejes.T
+    zg, ruido = del_genero(z), (fuerza + foto * (1 / n[con]).mean()) / cuantas.clamp_min(1)
+    todos = zg[hay].mean(0)
+    ancho = (zg[hay].var(0, correction=0) - ruido[hay].mean(0)).clamp_min(1e-3)
+    # el genero con pocas especies se acerca al promedio de todos; el que no tiene ninguna foto, queda ahi
+    zg = todos + ancho / (ancho + ruido) * (zg - todos) * hay[:, None]
+    z = zg[genero] + n * fuerza / (n * fuerza + foto) * (z - zg[genero]) + previa @ ejes.T
     return (z @ ejes).float(), (-0.5 * (z * z).sum(1)).float()
 
 
@@ -186,7 +219,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--red", choices=PARTES, default=NOMBRE)
     ap.add_argument("--vueltas", type=int, default=6)
-    ap.add_argument("--lote", type=int, default=1024)
+    ap.add_argument("--lote", type=int, default=6 * FILAS)
     ap.add_argument("--adapta", type=int, default=1024, help="tamano del adaptador")
     ap.add_argument("--seco", type=float, default=0.5, help="parte del adaptador que se apaga al azar")
     ap.add_argument("--paso", type=float, default=5e-4, help="velocidad del adaptador")
@@ -208,46 +241,59 @@ def main():
     if args.cuantas:
         k = np.random.default_rng(0).permutation(len(y))[:args.cuantas]
         x, y, ids = x[k], y[k], ids[k]
-    S = len(aves())
-    hay = np.bincount(y, minlength=S)
-    especies = np.flatnonzero(hay)
-    col = np.full(S, len(especies), np.int64)
-    col[especies] = np.arange(len(especies))
-    genero = torch.from_numpy(np.unique([aves()[e]["nombre_cientifico"].split()[0] for e in especies], return_inverse=True)[1].astype(np.int64))
-    y, juez = torch.from_numpy(col[y]), Jurado(xa, xr, torch.from_numpy(col[ya]), donde)
-    print(f"{len(x)} fotos de {len(especies)} especies para entrenar, {len(xa)} de {len(set(ya.tolist()))} para ajustar, "
+    hay = np.bincount(y, minlength=len(aves()))
+    genero = torch.from_numpy(np.unique([x["nombre_cientifico"].split()[0] for x in aves()], return_inverse=True)[1].astype(np.int64))
+    y, juez = torch.from_numpy(y), Jurado(xa, xr, torch.from_numpy(ya), donde)
+    print(f"{len(x)} fotos de {(hay > 0).sum()} especies para entrenar, {len(xa)} de {len(set(ya.tolist()))} para ajustar, "
           f"{time.time() - inicio:.0f} s", flush=True)
-    resumen, mejor = resumir(x, y, genero), None
-    for freno in (0.3, 1.0, 3.0):
+    resumen, mejor, nombre = resumir(x, y, genero), None, nombres()
+    previa, explica = segun_el_nombre(resumen, nombre)
+    print(f"el nombre explica {explica:.0%} de lo que separa a las especies", flush=True)
+
+    def probar(que, w0, b0):
+        nonlocal mejor
+        m = juez.medir({"w": w0, "b": b0})
+        print(f"{que}: {texto(m)}  {time.time() - inicio:.0f} s", flush=True)
+        if mejor is None or m["error"] < mejor[0]:
+            mejor = m["error"], {"w": w0, "b": b0}, 0, 0.0, m
+    for freno in (1.0, 3.0, 10.0) if args.red == "grande" else (0.3, 1.0, 3.0):
         for parejo in (0.5, 0.8, 1.0):
-            w0, b0 = formula(resumen, freno, parejo)
-            m = juez.medir({"w": w0, "b": b0})
-            print(f"formula, freno {freno} parejo {parejo}: {texto(m)}  {time.time() - inicio:.0f} s", flush=True)
-            if mejor is None or m["error"] < mejor[0]:
-                mejor = m["error"], {"w": w0, "b": b0}, 0, 0.0, m
+            probar(f"formula, freno {freno} parejo {parejo}", *formula(resumen, freno, parejo, previa))
     _, c, _, _, m = mejor
     w0, b0, grado = c["w"], c["b"], m["grado"]
+    if args.red == "grande":                                       # aqui el nombre y la foto hablan el mismo idioma: se suma directo
+        for cuanto in (50, 100, 150, 200):
+            probar(f"formula y {cuanto} x nombre", w0 / grado + cuanto * nombre, b0 / grado)
+        _, c, _, _, m = mejor
+        w0, b0, grado = c["w"], c["b"], m["grado"]
 
     # ajuste fino desde ahi. La formula da puntajes grandes: se empieza con la temperatura que mejor queda
     red = Cabeza(w0 / grado, b0 / grado, x, args.adapta, args.seco).to(donde)
     opt = Adam([{"params": [red.w], "paso": args.paso_propio * w0.abs().mean().item() / grado}, {"params": [red.b], "paso": args.paso_propio * 10},
                 {"params": [*red.baja.parameters(), *red.sube.parameters()], "paso": args.paso, "freno": args.freno}])
-    pasos, van, historia = args.vueltas * -(-len(x) // args.lote), 0, []
+    pasos, van, historia = args.vueltas * (len(x) // args.lote), 0, []
+    con_fotos = torch.from_numpy((hay > 0).astype(np.float32))[:, None].to(donde)
     for vuelta in range(1, args.vueltas + 1):
         suma = 0.0
         for k in torch.randperm(len(x)).split(args.lote):
-            p = torch.log_softmax(red(x[k].to(donde).float()), 1)
-            # nunca se esta seguro del todo: una parte del peso va repartida entre todas
-            e = -((1 - args.suave) * p.gather(1, y[k].to(donde)[:, None])[:, 0] + args.suave * p.mean(1)).mean()
-            e.backward()
+            if len(k) < args.lote:                                 # las que sobran entran en otra vuelta
+                continue
+            for parte in k.split(FILAS):
+                p = torch.log_softmax(red(x[parte].to(donde).float()), 1)
+                # nunca se esta seguro del todo: una parte del peso va repartida entre todas
+                e = -((1 - args.suave) * p.gather(1, y[parte].to(donde)[:, None])[:, 0] + args.suave * p.mean(1)).sum() / args.lote
+                e.backward()
+                suma += esperar(e) * args.vueltas / pasos
+            # la recta de una especie sin fotos no se toca: solo oiria que ninguna foto es suya
+            red.w.grad *= con_fotos
+            red.b.grad *= con_fotos[:, 0]
             van += 1
             opt.dar(min(1, van / 50) * max(0.03, 1 - van / pasos))
-            suma += esperar(e) * len(k)
         for fuerza in (0.25, 0.5, 0.75, 1.0):
             c = red.piezas(w0, b0, grado, fuerza)
             m = juez.medir(c)
             historia.append([vuelta, fuerza, *(round(q, 4) for q in m.values())])
-            print(f"vuelta {vuelta} x{fuerza}: perdida {suma / len(x):.3f}  {texto(m)}  {time.time() - inicio:.0f} s", flush=True)
+            print(f"vuelta {vuelta} x{fuerza}: perdida {suma:.3f}  {texto(m)}  {time.time() - inicio:.0f} s", flush=True)
             if m["error"] < mejor[0]:
                 mejor = m["error"], c, vuelta, fuerza, m
     _, c, vuelta, fuerza, m = mejor
@@ -255,10 +301,10 @@ def main():
         c |= {"baja": torch.zeros(1, w0.shape[1]), "baja_b": torch.zeros(1), "sube": torch.zeros(w0.shape[1], 1)}
     c |= {k: c[k] / m["grado"] for k in ("w", "b")}
     ruta = CABEZAS_FOTO[args.red]
-    np.savez(ruta.with_stem(ruta.stem + args.salida), **{k: v.numpy().astype(np.float32) for k, v in c.items()}, especies=especies,
-             fotos=hay[especies], historia=json.dumps(historia), ajustes=json.dumps(vars(args)), entreno=ids,
+    np.savez(ruta.with_stem(ruta.stem + args.salida), **{k: v.numpy().astype(np.float32) for k, v in c.items()}, especies=np.arange(len(hay)),
+             fotos=hay, historia=json.dumps(historia), ajustes=json.dumps(vars(args)), entreno=ids,
              **(cabeza_ave(x, xa) if args.red == NOMBRE else {}))
-    print(f"LISTA la cabeza de fotos: {len(especies)} especies, vuelta {vuelta} x{fuerza}: {texto(m)}")
+    print(f"LISTA la cabeza de fotos: {(hay > 0).sum()} especies con fotos y {(hay == 0).sum()} solo por su nombre, vuelta {vuelta} x{fuerza}: {texto(m)}")
 
 
 if __name__ == "__main__":

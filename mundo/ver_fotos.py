@@ -70,7 +70,7 @@ def main():
         except ArchivoMalo:
             return int(x["foto"]), None, None
 
-    inicio, van, malas, poca, lote = time.time(), 0, 0, 0, LOTE_GRANDE if args.grande else LOTE
+    inicio, van, malas, lote = time.time(), 0, 0, LOTE_GRANDE if args.grande else LOTE
     n_lote = max([int(re.sub(r"\D", "", p.stem.split("-")[1])) for p in base.glob(f"{args.parte}-*.npz")] or [0])
     with ThreadPoolExecutor(args.lectores) as ex:
         for i in range(0, len(filas), lote):
@@ -78,10 +78,13 @@ def main():
             for fid, foto, x in en_orden(ex, preparar, filas[i:i + lote], args.lectores * 4):
                 sale["revisadas"].append(fid)
                 if args.grande and len(sale["revisadas"]) % 25 == 0:
-                    poca = poca + 1 if memoria_libre() < 1000 else 0
-                    if poca >= 3:
-                        print(f"PAUSA: quedan {memoria_libre():.0f} MB libres", flush=True)
-                        os._exit(3)
+                    # abrir otra vez la red tarda un minuto: primero espera un poco, por si lo que falta de memoria es pasajero
+                    limite = time.time() + 45
+                    while memoria_libre() < 1000:
+                        if time.time() > limite:
+                            print(f"PAUSA: quedan {memoria_libre():.0f} MB libres", flush=True)
+                            os._exit(3)
+                        time.sleep(3)
                 if foto is None:
                     malas += 1
                     continue

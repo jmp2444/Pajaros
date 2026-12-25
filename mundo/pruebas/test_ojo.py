@@ -67,6 +67,25 @@ def test_la_formula_usa_el_genero_cuando_hay_pocas_fotos():
     assert con["top1"] > sin["top1"] + 0.005 and con["error"] < sin["error"]
 
 
+def test_el_nombre_ayuda_a_las_especies_con_pocas_fotos_o_ninguna():
+    """300 especies cuyo nombre da una pista de como se ven. 30 no tienen fotos y las demas, dos: con la pista acierta mas en todas."""
+    torch = pytest.importorskip("torch")
+    from entrenar_ojo import Jurado, formula, resumir, segun_el_nombre
+    azar = torch.Generator().manual_seed(0)
+    al = lambda *t: torch.randn(*t, generator=azar)
+    nombre, genero = al(300, 16), torch.arange(300) // 3
+    centro = nombre @ al(16, 24) / 3 + 0.4 * al(300, 24)
+    y, ya = torch.arange(270).repeat_interleave(2), torch.arange(300).repeat_interleave(20)
+    x, xa = centro[y] + al(540, 24), centro[ya] + al(6000, 24)
+    r = resumir(x, y, genero)
+    previa, explica = segun_el_nombre(r, nombre)
+    assert 0.4 < explica < 1
+    con, sin = (dict(zip("wb", formula(r, 0.3, 1.0, p))) for p in (previa, None))
+    todas, nuevas = Jurado(xa, xa, ya), Jurado(xa[5400:], xa[5400:], ya[5400:])
+    assert todas.medir(con)["top1"] > todas.medir(sin)["top1"] + 0.03
+    assert nuevas.medir(con)["top1"] > 0.15 and nuevas.medir(sin)["top1"] < 0.05
+
+
 def test_la_app_da_lo_mismo_que_el_entrenamiento(monkeypatch):
     """Las piezas que se guardan dan el puntaje de la red entrenada; con fuerza 0, el de la formula."""
     torch = pytest.importorskip("torch")

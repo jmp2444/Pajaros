@@ -9,10 +9,14 @@ import torch
 
 from comun import memoria_libre
 
+# La tarjeta aparta la memoria en potencias de dos y no devuelve nada hasta terminar cada cuenta. Por eso un paso se hace de a
+# pocas filas y se suman: 188 filas de 11.131 puntajes caben justas en 8 MB. Con el paso entero se iban 4 GB; asi, la mitad.
+FILAS = 188
 
-def esperar(perdida, minimo=2000, paciencia=120):
+
+def esperar(perdida, minimo=1300, paciencia=180):
     """Espera a que la tarjeta termine el paso y devuelve la perdida. Sin esta espera la tarjeta va acumulando trabajo y
-    memoria: un entrenamiento de 1,7 GB llego a pedir 7. Si aun asi el computador se queda corto por mas de dos minutos,
+    memoria: un entrenamiento de 1,7 GB llego a pedir 7. Si aun asi el computador se queda corto por mas de tres minutos,
     se detiene: el equipo es compartido."""
     e = perdida.item()
     limite = time.time() + paciencia
@@ -51,22 +55,3 @@ class Adam:
                 fuerza.mul_(0.999).addcmul_(p.grad, p.grad, value=0.001)
                 p.mul_(1 - paso * freno).addcdiv_(media, (fuerza / (1 - 0.999 ** self.n)).sqrt() + 1e-8, value=-paso / (1 - 0.9 ** self.n))
                 p.grad = None
-
-
-class PasoPorEspecie:
-    """Como Adam, pero con una sola escala por especie: gasta la mitad de memoria, y lo que casi no se vio casi no se
-    mueve. vistas: columna de unos y ceros; las especies en cero no se tocan."""
-
-    def __init__(self, partes, vistas=None):
-        self.partes, self.vistas = [(p, torch.zeros_like(p), torch.zeros_like(p[:, :1])) for p in partes], vistas
-        self.n = 0
-
-    @torch.no_grad()
-    def dar(self, paso, freno=0.0):
-        self.n += 1
-        for p, media, escala in self.partes:
-            g = p.grad if self.vistas is None else p.grad * self.vistas
-            media.mul_(0.9).add_(g, alpha=0.1)
-            escala.mul_(0.99).add_(g.square().mean(1, keepdim=True), alpha=0.01)
-            p.mul_(1 - freno).addcdiv_(media, (escala / (1 - 0.99 ** self.n)).sqrt() + 1e-8, value=-paso / (1 - 0.9 ** self.n))
-            p.grad = None
