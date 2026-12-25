@@ -56,7 +56,7 @@ class MotorSonido(Motor):
         if np.abs(y).max() < 1e-4:
             return {"estado": "vacio", "lista": [], "momentos": []}
         x, ini = ventanas(y, maximo=None)
-        v, g = {m: q["vector"] for m, q in self.oido.oir(x).items()}, self.lugar(sitio)
+        v, g = self.oido.para_decidir(x), self.lugar(sitio)
         s = oir_ventanas(v)
         # cada tramo por separado, para la linea de tiempo
         momentos, suena = [], otras_cosas(v)

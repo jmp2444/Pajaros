@@ -13,6 +13,7 @@ from contextlib import nullcontext
 import numpy as np
 import onnxruntime as ort
 
+from atencion import ATENTO
 from comun import BASE, a_especies, leer, DATOS
 
 MODELOS = {
@@ -20,10 +21,10 @@ MODELOS = {
     "perch": (BASE / "perch" / "perch_v2_no_dft.onnx", "label", "embedding", "perch"),
 }
 VACIO = {"birdnet": -30.0, "perch": -30.0}
-# las dos redes sin sus cabezas: lo unico que necesita la version "doble"
+# las dos redes sin sus cabezas: lo unico que necesita nuestra respuesta. La de BirdNET trae sus bloques de atencion, en 4 bits
 LIVIANAS = {
-    "birdnet": (BASE / "zenodo" / "birdnet_fp16_pruned.onnx", "input", "embeddings"),
-    "perch": (BASE / "perch" / "vector_fp32.onnx", "inputs", "embedding"),
+    "birdnet": (ATENTO, "input", {"vector": "embeddings", "atencion": "atencion"}),
+    "perch": (BASE / "perch" / "vector_fp32.onnx", "inputs", {"vector": "embedding"}),
 }
 
 
@@ -35,6 +36,8 @@ def sesion(ruta, gpu, hilos):
     # con la GPU los hilos de CPU casi no trabajan, pero se quedan girando mientras esperan: dos y sin girar
     o.intra_op_num_threads = 2 if en_gpu else hilos
     o.add_session_config_entry("session.intra_op.allow_spinning", "0" if en_gpu else "1")
+    # las matrices de atencion vienen en 4 bits: se abren una sola vez, al cargar, y no en cada ventana. Aqui la memoria alcanza
+    o.add_session_config_entry("session.disable_quant_qdq", "1")
     if en_gpu:
         o.enable_mem_pattern = False
         prov = ["DmlExecutionProvider"] + prov
@@ -76,7 +79,7 @@ class Oido:
 
 
 class OidoLiviano:
-    """Solo los vectores. En la CPU usa un hilo por ventana y se puede llamar desde varios hilos a la vez."""
+    """Los vectores y lo que dicen los bloques de atencion. En la CPU usa un hilo por ventana y se puede llamar desde varios hilos a la vez."""
 
     def __init__(self, modelos=("birdnet", "perch"), gpu=False, hilos=4):
         self.sesiones = {m: sesion(LIVIANAS[m][0], gpu, 1) for m in modelos}
@@ -84,11 +87,18 @@ class OidoLiviano:
         self.hilos, self.turno = hilos, threading.Lock() if en_gpu else nullcontext()
 
     def escuchar(self, m, x):
-        _, ent, vec = LIVIANAS[m]
+        _, ent, sale = LIVIANAS[m]
         with self.turno:
-            return {"vector": np.concatenate([self.sesiones[m].run([vec], {ent: x[i:i + 1]})[0] for i in range(len(x))])}
+            r = [self.sesiones[m].run(list(sale.values()), {ent: x[i:i + 1]}) for i in range(len(x))]
+        return {k: np.concatenate([q[j] for q in r]) for j, k in enumerate(sale)}
 
     def oir(self, x):
         with ThreadPoolExecutor(self.hilos) as ex:
             tareas = {m: [ex.submit(self.escuchar, m, x[i:i + 1]) for i in range(len(x))] for m in self.sesiones}
-            return {m: {"vector": np.concatenate([t.result()["vector"] for t in ts])} for m, ts in tareas.items()}
+            r = {m: [t.result() for t in ts] for m, ts in tareas.items()}
+        return {m: {k: np.concatenate([q[k] for q in rs]) for k in rs[0]} for m, rs in r.items()}
+
+    def para_decidir(self, x):
+        """Lo que pide decidir.oir_ventanas: el vector de cada red y lo que dicen los bloques de atencion."""
+        r = self.oir(x)
+        return {m: q["vector"] for m, q in r.items()} | {"atencion": r["birdnet"]["atencion"]}

@@ -3,6 +3,7 @@
 Canto
   1. cada ventana de 5 s:  dos redes la vuelven un vector de 2.816 numeros, y nuestra cabeza (entrenar_oido.py) da
                            s = w x (x + sube x silu(baja x x + baja_b)) + b
+                           mas lo que dicen los bloques de atencion de BirdNET+ (atencion.py)
   2. la grabacion:         ln(promedio de exp(filo x s) entre ventanas) / filo; manda el mejor momento, y mas con mas filo.
                            En el promedio cada ventana pesa segun lo fuerte que suena: energia ^ volumen
   3. el lugar:             + peso x ln(probabilidad de estar ahi)
@@ -80,8 +81,12 @@ def puntuar(x, c):
 
 
 def oir_ventanas(vectores, c=None):
-    """{red: (ventanas, largo)} -> puntaje de cada especie en cada ventana: (ventanas, especies)."""
-    return puntuar(np.concatenate([vectores[m].astype(np.float32) for m in REDES], 1), c or cabeza())
+    """{red: (ventanas, largo), "atencion": (ventanas, las aves de BirdNET)} -> puntaje de cada especie en cada ventana."""
+    c = c or cabeza()
+    s = puntuar(np.concatenate([vectores[m].astype(np.float32) for m in REDES], 1), c)
+    if c.get("atencion"):
+        s[:, conoce("birdnet")] += c["atencion"] * vectores["atencion"]
+    return s
 
 
 def juntar(s, filo=1.0, energia=None, volumen=0.0):

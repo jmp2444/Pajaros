@@ -18,12 +18,11 @@ entrenan. El examen no se toca aqui.
   .venv-dml/Scripts/python mundo/entrenar_oido.py --tanteos "adapta=512;adapta=1024,seco=0.5"      compara sin guardar
 
 Con .venv-dml usa la tarjeta grafica (PyTorch con DirectML); con .venv, la CPU, que tarda mucho mas.
-Deja mundo/calculos/oido.npz
+Deja mundo/calculos/oido_base.npz. Con mundo/atencion.py --juntar se le suma lo que falta y queda oido.npz.
 """
 import argparse
 import copy
 import json
-import re
 import time
 from functools import lru_cache
 from types import SimpleNamespace
@@ -35,7 +34,7 @@ import torch.nn.functional as F
 import volumen
 from comun import CALCULOS, DATOS, aves, leer
 from decidir import REDES, SIN_SALIDA, conoce, log_softmax
-from limpieza import limpiar, otras_cuentas, para_validar
+from limpieza import limpiar, otras_cuentas, para_validar, sin_derivadas
 from listar_sonido import persona
 from lugar import Lugar
 from medidas import como_graba_la_gente
@@ -73,7 +72,7 @@ def no_entrenan():
 
 def para_entrenar(x):
     """Ni personas que validan o estan en el examen, ni grabaciones cuya licencia prohibe hacer obras derivadas (ND)."""
-    return persona(x["autor"]) not in no_entrenan() and "nd" not in re.split("[^a-z]+", x["licencia"].lower())
+    return persona(x["autor"]) not in no_entrenan() and not sin_derivadas(x["licencia"])
 
 
 def ventanas_de(carpeta, modelo, ids, tope):
@@ -409,8 +408,8 @@ def main():
     numeros |= {"vueltas": [p["vuelta"] for p in partes], "fuerza": fuerza, "opciones": vars(o), "antes": recuerda["antes"], "despues": m,
                 "entrena": len(d.y), "valida": len(val.y)}
     # con la lista de lo que entreno, el examen se niega a empezar si algo se colo
-    np.savez(CALCULOS / "oido.npz", numeros=json.dumps(numeros), entreno=np.array([x["id"] for x in d.filas], "S"), **piezas)
-    print("guardado oido.npz")
+    np.savez(CALCULOS / "oido_base.npz", numeros=json.dumps(numeros), entreno=np.array([x["id"] for x in d.filas], "S"), **piezas)
+    print("guardado oido_base.npz: sigue mundo/atencion.py --juntar")
 
 
 if __name__ == "__main__":

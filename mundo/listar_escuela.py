@@ -28,7 +28,7 @@ from collections import Counter, defaultdict
 
 from comun import BASE, DATOS, escribir, leer
 from lista_maestra import AviList
-from limpieza import para_validar
+from limpieza import para_validar, sin_derivadas
 from listar_sonido import CAMPOS, CRUDO, parte_de, persona
 
 ZIP = BASE / "xeno_dwca" / "archivo.zip"
@@ -66,7 +66,7 @@ def comunes(entrena=9000, valida=1500, por_persona=12, por_especie=80):
     for x in todas:
         parte, quien = "valida" if para_validar(x["autor"]) else "entrena", persona(x["autor"])
         if van[parte] >= tope[parte] or x["id"] in usadas or parte_de(x["autor"]) != "ajuste" or not x["licencia"] \
-                or "nd" in re.split(r"[-/ ]", x["licencia"].lower()) or personas[quien] >= por_persona:
+                or sin_derivadas(x["licencia"]) or personas[quien] >= por_persona:
             continue
         e = especie_de(x["especie_fuente"])
         if not e or parte == "entrena" and especies[e] >= por_especie:
@@ -94,7 +94,7 @@ def recientes(por_especie, por_persona=2):
     for x in (x for f in ("inat", "xeno") for x in leer(CRUDO / f"{f}.csv")):
         quien = persona(x["autor"])
         if x["id"] in usadas or parte_de(x["autor"]) != "ajuste" or quien in validan or not x["licencia"] \
-                or "nd" in re.split(r"[-/ ]", x["licencia"].lower()):
+                or sin_derivadas(x["licencia"]):
             continue
         e = especie_de(x["especie_fuente"])
         if e:
@@ -138,7 +138,7 @@ def main():
                 fuera["sin audio publico"] += 1
             elif o["catalogNumber"] in prueba or parte_de(quien) == "examen":
                 fuera["persona del examen o ya en la prueba"] += 1
-            elif "ND" in s[3].upper().replace("-", " ").split():
+            elif sin_derivadas(s[3]):
                 fuera["licencia sin obras derivadas"] += 1
             elif not s[3]:
                 fuera["sin licencia"] += 1

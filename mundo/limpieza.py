@@ -8,14 +8,25 @@ Repartir por persona no basta:
     o de cualquier dia a menos de 1 km
 """
 import hashlib
+import re
+import subprocess
+import sys
 from collections import defaultdict
 from functools import lru_cache
+from pathlib import Path
 
-from comun import DATOS, leer
+import numpy as np
+
+from comun import CALCULOS, DATOS, aves, leer
 from fotos import leer_lista
 from listar_sonido import persona
 
 MISMO_DIA, MISMO_SITIO = 0.2, 0.01      # grados
+
+
+def sin_derivadas(licencia):
+    """Si la licencia prohibe hacer obras derivadas (ND). Con eso no se entrena."""
+    return bool(re.search(r"\bnd\b|noderiv", licencia.lower()))
 
 
 def _sitio(x):
@@ -66,6 +77,20 @@ def fotos_limpias(filas, parte="entrena"):
     return sin_repetir(limpiar(filas, aparte), leer_lista(DATOS / "fotos_raras.csv.gz"))
 
 
+def cuales_limpias(lista, parte="entrena"):
+    """(numeros de las fotos limpias, en orden; la especie de cada una) de mundo/datos/<lista>.csv.gz. Leer la lista grande pide un giga de
+    memoria: lo hace otro proceso, que al terminar la devuelve, y queda guardado hasta que cambie algo de lo que depende."""
+    de = [DATOS / f"{x}.csv.gz" for x in dict.fromkeys((lista, "fotos_mundo", "fotos_raras"))] + [DATOS / "especies_mundo.csv", Path(__file__)]
+    ruta, van = CALCULOS / f"limpias_{lista}_{parte}.npz", str([(p.name, p.stat().st_size, p.stat().st_mtime_ns) for p in de])
+    for hecho in (False, True):
+        if ruta.exists():
+            with np.load(ruta) as z:
+                if str(z["van"]) == van:
+                    return z["foto"], z["especie"]
+        assert not hecho, f"no quedo lista {ruta.name}"
+        subprocess.run([sys.executable, __file__, lista, parte, van], check=True)
+
+
 @lru_cache(maxsize=1)
 def otras_cuentas():
     """Cuentas de gente que tambien esta en el examen, con otro nombre."""
@@ -76,3 +101,10 @@ def para_validar(autor):
     """Una de cada cuatro personas de ajuste no entrena: con ellas se escoge y se calibra la cabeza de sonido."""
     quien = persona(autor)
     return hashlib.sha256(f"valida-{quien}".encode()).digest()[0] % 4 == 0 and quien not in otras_cuentas()
+
+
+if __name__ == "__main__":                # de cuales_limpias()
+    lista, parte, van = sys.argv[1:]
+    numero = {x["nombre_cientifico"]: i for i, x in enumerate(aves())}
+    f = sorted((int(x["foto"]), numero[x["especie"]]) for x in fotos_limpias(leer_lista(DATOS / f"{lista}.csv.gz", parte), parte))
+    np.savez(CALCULOS / f"limpias_{lista}_{parte}.npz", foto=np.array([x[0] for x in f], np.int64), especie=np.array([x[1] for x in f], np.int32), van=van)
