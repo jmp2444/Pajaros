@@ -100,17 +100,18 @@ de iPhone, acierta 91,5 % convertidas y 92,0 % sin convertir.
 - Con menos de 16 GB el oído y el ojo no se quedan abiertos a la vez: al abrir uno se cierra el otro, y se vuelve a abrir
   solo cuando hace falta.
 
-| Equipo | Abrir el modelo | Responder 20 s de audio | Cada tramo de 5 s | Memoria, lo más alto |
-|---|---|---|---|---|
-| Menos de 16 GB, 4 hilos | 6,4 s | 3,6 s | 1,5 s | 1.061 MB |
-| Menos de 16 GB, 1 hilo, como Safari | 6,2 s | 8,1 s | 3,8 s | 935 MB |
-| 16 GB o más, sin GPU, 4 hilos | 5,3 s | 3,4 s | 1,1 s | sin medir |
-| 16 GB o más, con GPU | 7,2 s | 1,5 s | 0,2 s | sin medir |
+| Equipo | Abrir el oído | Responder 20 s de audio | Cada tramo de 5 s | Cada vista de una foto | Memoria, lo más alto |
+|---|---|---|---|---|---|
+| Menos de 16 GB, 4 hilos | 2,7 s | 1,9 s | 0,4 s | 0,4 s | 883 MB |
+| Menos de 16 GB, 1 hilo, como Safari | 2,6 s | 3,9 s | 0,9 s | sin medir | 875 MB |
+| 16 GB o más, sin GPU, 4 hilos | 2,0 s | 1,4 s | 0,3 s | 0,3 s | sin medir |
+| 16 GB o más, con GPU | 4,8 s | 1,7 s | 0,4 s | 0,15 s | sin medir |
 
-Son del 25 de diciembre de 2026 en un portátil con Ryzen 9 270 y Chrome. Las tres primeras filas, con la CPU y la tarjeta
-ocupadas en otros cálculos: en un PC libre es más rápido. La última, con el PC libre y el oído anterior, de 74 MB. En un
-celular no se ha medido. `node correr.cjs tiempos memoria` los repite y los deja en `salidas/`. La primera visita baja unos
-147 MB; después queda todo guardado.
+Son del 25 de diciembre de 2026, con los modelos que están en la página, en un portátil con Ryzen 9 270 y Chrome, casi sin
+nada más corriendo. Con el PC ocupado en otros cálculos tardó entre dos y tres veces más. La gráfica es la integrada del
+portátil: le sirve a las fotos y al sonido no. En un celular no se ha medido. `node correr.cjs tiempos memoria fotoreal` los
+repite y los deja en `salidas/`. La primera visita baja unos 147 MB y la primera foto,
+otros 63; después queda todo guardado.
 
 Los 4 hilos necesitan que el servidor mande `Cross-Origin-Opener-Policy: same-origin` y
 `Cross-Origin-Embedder-Policy: credentialless`. Están en `web/publico/_headers`, solo para `/mundo/*`. Safari no entiende

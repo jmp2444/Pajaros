@@ -1,5 +1,5 @@
 // Cuánto tarda en este equipo: abrir la página, cargar el modelo y responder. Con la caché vacía y llena.
-const { ok, MOTORES, lanzar, abrir, servir, falso, fs, path, SALIDAS, mediana } = require("./comun.cjs");
+const { ok, RAIZ, MOTORES, lanzar, abrir, servir, falso, fs, path, SALIDAS, mediana } = require("./comun.cjs");
 
 // Cuánto pasa desde que llega un audio hasta lo primero que se dice y hasta la respuesta final. Un canto (0 a 5) o un archivo
 async function medir(p, canto) {
@@ -18,6 +18,8 @@ async function medir(p, canto) {
   await p.waitForTimeout(1000);
   return p.evaluate(() => medida);
 }
+// Tres audios de 20 segundos. Los cantos de ejemplo no sirven para esto: unos duran 6 y otros 20
+const VEINTE = [1, 3, 4].map(k => path.join(RAIZ, "web", "publico", "cantos", `canto${k}.mp3`));
 // Lo que le toca a cada clase de equipo según trabajador.js: [memoria en GB, qué se le pide, si el navegador da hilos, con qué debe correr]
 const EQUIPOS = {
   "menos de 16 GB": [8, "", true, "wasm"],
@@ -32,9 +34,9 @@ module.exports = async () => {
     let p = await abrir(b, s, { ruta });
     const cx = p.context(), t = await p.evaluate(async () => { const m = await quienCanta.abrirModelo("oido"); return { ...m.tiempos, motor: m.motor, hilos: m.hilos, ligero: m.ligero }; });
     f.motor = t.motor; f.hilos = t.hilos; f.ligero = t.ligero; f.bajar_primera = t.bajar; f.crear = t.crear;
-    f.respuesta_20s = mediana([(await medir(p, 0)).final, (await medir(p, 2)).final, (await medir(p, 3)).final]);
+    f.respuesta_20s = mediana([(await medir(p, VEINTE[0])).final, (await medir(p, VEINTE[1])).final, (await medir(p, VEINTE[2])).final]);
+    f.tramo = mediana(await p.evaluate(async () => { const v = []; for (let k = 0; k < 4; k++) { const t = performance.now(); await quienCanta.pedir("tramo", { k }); v.push(performance.now() - t); } return v; }));       // antes del largo: después de contestarlo la página sigue oyendo el resto
     ({ primera: f.largo_primera, final: f.largo_final } = await medir(p, falso("largo.mp3")));       // 60 tramos: deciden 12
-    f.tramo = mediana(await p.evaluate(async () => { const v = []; for (let k = 0; k < 4; k++) { const t = performance.now(); await quienCanta.pedir("tramo", { k }); v.push(performance.now() - t); } return v; }));
     await p.close();
     const antes = s.pedidos.length;                                                 // segunda visita: el modelo ya está en el equipo
     p = await abrir(b, s, { ruta, cx });
