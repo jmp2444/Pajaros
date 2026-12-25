@@ -8,6 +8,7 @@ Uso: python mundo/fotos.py [--parte ajuste] [--hilos 32]
 import argparse
 import csv
 import gzip
+import sys
 import threading
 import time
 from collections import Counter, deque
@@ -24,8 +25,9 @@ _local = threading.local()
 
 
 def leer_lista(ruta=DATOS / "fotos_mundo.csv.gz", parte=None):
+    """Las listas tienen medio millon de fotos: lo que se repite (la especie, el autor, el dia) queda una sola vez en la memoria."""
     with gzip.open(ruta, "rt", encoding="utf-8", newline="") as f:
-        return [x for x in csv.DictReader(f) if not parte or x["parte"] == parte]
+        return [{k: v if k in ("foto", "lat", "lon") else sys.intern(v) for k, v in x.items()} for x in csv.DictReader(f) if not parte or x["parte"] == parte]
 
 
 def ruta_foto(x, carpeta=CARPETA):
