@@ -12,6 +12,14 @@ async function elLector() {
   ok(f.fecha === DIA && f.punto === null, "si solo trae la fecha, lee la fecha");
   const otras = ["llena.png", "rota.jpg", "girada.jpg"].map(n => fs.readFileSync(falso(n)));
   ok((await Promise.all([...otras, b.subarray(0, 90), b.subarray(0, 2), Buffer.alloc(0)].map(lee))).every(nada), "sin EXIF, cortada o vacía: no dice nada");
+  // la letra del sur en blanco: Sídney al norte sería Japón. Sin ella no hay lugar, pero la fecha sí vale
+  const sinLetra = Buffer.from(b), sur = ["010002000200000053", "000100020000000253"].map(h => b.indexOf(Buffer.from(h, "hex"))).find(k => k > 0);
+  sinLetra[sur + 8] = 0;
+  const l = await lee(sinLetra);
+  ok(l.punto === null && l.fecha === DIA, "si no dice en qué hemisferio, no inventa el lugar", JSON.stringify(l));
+  const febrero = Buffer.from(b); febrero.write("2019:02:30", b.indexOf("2019:11:30"));
+  const m = await lee(febrero);
+  ok(m.fecha === "" && m.punto, "una fecha que no existe no vale", JSON.stringify(m));
   // el mismo archivo con cada pedazo del encabezado dañado: puede no leer, pero nunca se cae ni inventa un sitio que no existe
   let raras = 0;
   for (let k = 2; k < 420; k++) for (const v of [0, 255]) {
@@ -63,6 +71,19 @@ module.exports = async () => {
   ok(!s.pedidos.some(x => /33\.8|151\.2/.test(x.ruta)), "las coordenadas no aparecen en ningún pedido");
   ok(!p.errores.length, "sin errores de la página", p.errores.join(" | "));
   await p.context().close();
+
+  // la ubicación del equipo puede tardar, y mientras tanto la persona sigue
+  const g = await abrir(b, s, { ancho: 390 });
+  await g.evaluate(() => { navigator.geolocation.getCurrentPosition = si => { window.llega = () => si({ coords: { latitude: 4.65, longitude: -74.08 } }); }; });
+  const de = () => g.evaluate(async () => { const l = await import("/mundo/lugar.js"); return [l.puntosLugar(true)[0]?.[0], l.puntosLugar()[0]?.[0]].map(v => v && Math.round(v)); });
+  await g.click("#ubicacion"); await g.click("#t-foto"); await subirFoto(g, falso("sidney.jpg"));
+  await g.evaluate(() => llega());
+  ok(`${await de()}` === "-34,5", "la ubicación que llega tarde no le quita el lugar a la foto que abrió después", `foto y canto en ${await de()}`);
+  await g.click("#cambiarLugar"); await g.click("#ubicacion"); await g.click("#t-sonido");
+  await g.evaluate(() => llega());
+  ok(`${await de()}` === "5,5", "y si la pidió para la foto, la foto la toma aunque ya esté en Sonido", `foto y canto en ${await de()}`);
+  ok(!g.errores.length, "sin errores de la página", g.errores.join(" | "));
+  await g.context().close();
 
   // al motor completo, que es de este computador, sí le llega el sitio de la foto
   s.control.completo = structuredClone(EJEMPLO); s.recibidos.length = 0;

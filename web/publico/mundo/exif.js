@@ -11,13 +11,15 @@ function leerTiff(v) {
   }));
   const texto = ([n, o] = [0, 0]) => Array.from({ length: Math.min(n, 40) }, (_, k) => String.fromCharCode(v.getUint8(o + k))).join("").split("\0")[0];
   const raiz = carpeta(u32(4)), dentro = t => (raiz.has(t) ? carpeta(u32(raiz.get(t)[1])) : new Map()), gps = dentro(GPS);
-  // grados, minutos y segundos, cada uno como una división. Algunos celulares dejan los segundos en 0/0
-  const grados = (cual, lado) => {
+  // grados, minutos y segundos, cada uno como una división. Algunos celulares dejan los segundos en 0/0. El signo lo da una letra: si no
+  // está, no se sabe en qué mitad del mundo fue, y es como si la foto no trajera el lugar
+  const grados = (cual, lado, signo) => {
     const [n, o] = gps.get(cual) || [0], [g, m, s] = [0, 1, 2].map(k => (k < n ? u32(o + 8 * k) / u32(o + 8 * k + 4) : 0));
-    return n ? (g + (m || 0) / 60 + (s || 0) / 3600) * (/[SW]/i.test(texto(gps.get(lado))) ? -1 : 1) : NaN;
+    return n ? (g + (m || 0) / 60 + (s || 0) / 3600) * (signo[texto(gps.get(lado))[0]?.toUpperCase()] ?? NaN) : NaN;
   };
-  const lat = grados(2, 1), lon = grados(4, 3), dia = /^(\d{4}):(\d\d):(\d\d)/.exec(texto(dentro(EXIF).get(TOMADA)));
-  const fecha = dia ? dia.slice(1).join("-") : "", buena = !Number.isNaN(Date.parse(fecha)) && fecha > "1995" && Date.parse(fecha) < Date.now() + 864e5;
+  const lat = grados(2, 1, { N: 1, S: -1 }), lon = grados(4, 3, { E: 1, W: -1 }), dia = /^(\d{4}):(\d\d):(\d\d)/.exec(texto(dentro(EXIF).get(TOMADA)));
+  // un 30 de febrero el navegador lo vuelve 1 de marzo: solo vale si queda igual
+  const fecha = dia ? dia.slice(1).join("-") : "", t = Date.parse(fecha), buena = !Number.isNaN(t) && new Date(t).toISOString().startsWith(fecha) && fecha > "1995" && t < Date.now() + 864e5;
   // 0, 0 es lo que escribe una cámara que no encontró satélites
   return { punto: Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && (lat || lon) ? [lat, lon] : null, fecha: buena ? fecha : "" };
 }

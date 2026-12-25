@@ -57,9 +57,10 @@ export function lugarDeFoto({ punto, fecha }) {
   deFoto = { sitio: punto && { nombre: "Donde se tomó la foto", puntos: [punto] }, fecha };
   if (tenia || punto || fecha) pintar();
 }
-function poner(nuevo, decir = true) {
+// suya: la foto que deja de usar el lugar que trae, porque la persona escogió este para ella
+function poner(nuevo, decir = true, suya = enFoto && deFoto) {
   sitio = nuevo;
-  if (enFoto) deFoto.sitio = null;
+  if (suya) suya.sitio = null;
   $("notaLugar").textContent = "";
   try { nuevo?.guardar ? localStorage.setItem(CLAVE, nuevo.nombre) : localStorage.removeItem(CLAVE); } catch { /* sin memoria local */ }
   pintar();
@@ -79,13 +80,13 @@ function cerca(punto) {
   return todos[0][0] < 60 ? `Cerca de ${todos[0][1]}` : "Tu ubicación";
 }
 function ubicar() {
-  const antes = sitio, b = $("ubicacion"), nota = $("notaLugar"), no = t => { b.disabled = false; b.textContent = "Usar mi ubicación"; nota.textContent = t; };
+  const antes = sitio, suya = enFoto && deFoto, b = $("ubicacion"), nota = $("notaLugar"), no = t => { b.disabled = false; b.textContent = "Usar mi ubicación"; nota.textContent = t; };
   const permitido = document.permissionsPolicy?.allowsFeature?.("geolocation") ?? document.featurePolicy?.allowsFeature?.("geolocation") ?? true;
   if (!navigator.geolocation || !isSecureContext || !permitido) return no("Este navegador no me deja ver tu ubicación. Escoge un lugar de la lista.");
   b.disabled = true; b.textContent = "Buscando…"; nota.textContent = "";
-  // si mientras tanto escogió otro lugar o "No sé", eso manda
+  // puede tardar: si mientras tanto escogió otro lugar o "No sé", eso manda; y si abrió otra foto, esa sigue con el suyo
   navigator.geolocation.getCurrentPosition(
-    ({ coords: c }) => { no(""); const p = [c.latitude, c.longitude]; if (sitio === antes) poner({ nombre: cerca(p), puntos: [p] }); },
+    ({ coords: c }) => { no(""); const p = [c.latitude, c.longitude]; if (sitio === antes) poner({ nombre: cerca(p), puntos: [p] }, true, suya); },
     e => no(sitio !== antes ? "" : e.code === 1 ? "No tengo permiso para ver tu ubicación. Escoge un lugar de la lista." : "No pude encontrar tu ubicación. Escoge un lugar de la lista."),
     { timeout: 15000, maximumAge: 600000 });
 }
