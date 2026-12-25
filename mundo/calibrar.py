@@ -184,12 +184,13 @@ def informe(r, real, gente, personas, la, lo, otros):
               f"    dice \"ave\" en {m['dice_ave_gente']:.0%} de lo que hace la gente y acierta {m['acierta_si_dice_ave_gente']:.1%}; "
               f"por especie, en {m['dice_ave_especie']:.0%} y acierta {m['acierta_si_dice_ave_especie']:.1%}")
         sale[modo] = m
-    sale["por_especie"], sale["regiones"] = por_especie(cinco, real), {}
+    sale["por_especie"], sale["por_especie_sin_lugar"], sale["regiones"] = por_especie(cinco, real), por_especie(r.contestadas("sin_lugar"), real), {}
     cual = continente(la, lo)
     for k in ("Colombia", *REGIONES):
         t = en_colombia(la, lo) if k == "Colombia" else cual == k
-        if t.sum() >= 30:
+        if t.any():
             sale["regiones"][k] = region(cinco[t], real[t], np.array(personas)[t])
+        if t.sum() >= 30:
             print("    {}: por especie {por_especie:.1%}, acierto simple {top1:.1%} (entre {ic95[0]:.1%} y {ic95[1]:.1%}); {n} de {especies} especies "
                   "y {personas} personas".format(k, **sale["regiones"][k]))
     sale["no_ave"] = {"aves_rechazadas": float((~es).mean())}

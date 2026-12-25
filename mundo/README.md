@@ -10,14 +10,14 @@ Es la continuación del modelo de 23 aves de Bogotá que el equipo entrenó en l
 ## Qué tan bien le va
 
 <!-- resultados -->
-**Reconoció 8.562 especies de aves**, el 78 % de las 10.976 que viven hoy: las acertó de primera, al menos una vez, con cantos y fotos recientes de personas que no entrenaron nada de esa especie. En 8.323 acertó la mitad de las veces o más. Otras 2.012 no quedaron en ningún examen: de la mayoría no hay un canto ni una foto reciente de alguien que no haya entrenado.
+**Reconoció 8.562 especies de aves**, el 78 % de las 10.976 que viven hoy: las acertó de primera, al menos una vez, con cantos y fotos recientes de personas que no entrenaron nada de esa especie, y sabiendo dónde y cuándo se tomaron. En 8.323 acertó la mitad de las veces o más. Sin decirle el lugar son 7.953 y 7.344. De 3.049 solo había una o dos pruebas. Otras 2.012 no quedaron en ningún examen: de la mayoría no hay un canto ni una foto reciente de alguien que no haya entrenado.
 
-| Con qué | Especies con prueba | Acertó alguna vez | Acertó la mitad o más |
-|---|---|---|---|
-| Canto | 2.753 | 2.346 (85 %) | 2.307 (84 %) |
-| Foto, en la página | 8.837 | 8.445 (96 %) | 8.183 (93 %) |
-| Canto o foto, en la página | 8.964 | 8.562 (96 %) | 8.323 (93 %) |
-| Canto o foto, en la página, aves de Colombia | 1.432 | 1.394 (97 %) | 1.358 (95 %) |
+| Con qué | Especies con prueba | Acertó alguna vez | Acertó la mitad o más | Alguna vez, sin lugar |
+|---|---|---|---|---|
+| Canto | 2.753 | 2.346 (85 %) | 2.307 (84 %) | 2.278 (83 %) |
+| Foto, en la página | 8.837 | 8.445 (96 %) | 8.183 (93 %) | 7.757 (88 %) |
+| Canto o foto, en la página | 8.964 | 8.562 (96 %) | 8.323 (93 %) | 7.953 (89 %) |
+| Canto o foto, en la página, aves de Colombia | 1.432 | 1.394 (97 %) | 1.358 (95 %) | 1.340 (94 %) |
 
 ### Qué tan seguido acierta
 
@@ -28,14 +28,14 @@ La respuesta de primera, con el lugar puesto y entre paréntesis el intervalo de
 | Canto, parejo | 4.811 | 2.725 | **78,4 %** (76,1 a 80,5) | 90,4 % | 85,1 % (80,9 a 88,8) | 75,4 % | 84,3 % |
 | Canto, aves comunes | 1.603 | 430 | **85,6 %** (83,1 a 88,2) | 96,4 % | 86,7 % (84,4 a 89,0) | 85,7 % | 86,0 % |
 | Foto en la página | 16.491 | 6.522 | **89,6 %** (88,9 a 90,3) | 96,3 % | 88,0 % (86,1 a 89,8) | 77,4 % | 76,8 % |
-| Foto en la página, solo tomadas desde agosto | 6.672 | 4.408 | **88,4 %** (87,3 a 89,4) | 95,9 % | 84,5 % (81,0 a 87,8) | 76,4 % | 71,6 % |
+| Foto en la página, solo tomadas desde agosto | 6.672 | 4.408 | **88,4 %** (87,3 a 89,4) | 95,9 % | 83,7 % (79,6 a 87,7) | 76,4 % | 70,4 % |
 | Foto en la página, especies raras | 4.837 | 2.315 | **83,4 %** (82,2 a 84,7) | 95,0 % | 86,4 % (85,2 a 87,7) | 64,8 % | 72,7 % |
 
 En una grabación suelen cantar varias aves y la persona anotó una sola. La página también dice qué oye en cada momento: ahí aparece la anotada en el 92,8 % de las grabaciones de aves comunes, en listas de 1,4 aves en promedio.
 
 ### Frente al modelo de la hackathon
 
-Las grabaciones de campo de Bogotá con que se midió el modelo de 23 aves: 388, de 20 especies y 74 personas. Quedaron fuera las 6 que este modelo usó para entrenar o calibrar. Aquí los dos contestan siempre un ave, sin rechazos. Es una referencia y no un examen limpio: casi todas son de antes de abril de 2026, y las redes de partida pudieron oírlas al entrenarse.
+Las grabaciones de campo de Bogotá con que se midió el modelo de 23 aves: 388, de 20 especies y 74 personas; una sola hizo 184. Quedaron fuera las 6 que este modelo usó para entrenar o calibrar. Aquí los dos contestan siempre un ave, sin rechazos. Es una referencia y no un examen limpio: casi todas son de antes de abril de 2026, y las redes de partida pudieron oírlas al entrenarse.
 
 | Modelo | Acierta de primera | Entre las 3 primeras | Por especie |
 |---|---|---|---|
@@ -46,17 +46,17 @@ Las grabaciones de campo de Bogotá con que se midió el modelo de 23 aves: 388,
 
 ### Por región
 
-Aciertos por especie, con el lugar puesto.
+Aciertos por especie, con el lugar puesto. En las fotos van juntos el examen parejo y el de especies raras.
 
 | Región | Canto | Foto, página |
 |---|---|---|
-| Colombia | 75,9 % de 54 especies | 91,2 % de 413 especies |
-| Suramérica | 78,4 % de 570 especies | 90,2 % de 1.770 especies |
-| Norteamérica, Centroamérica y el Caribe | 84,2 % de 544 especies | 88,2 % de 1.298 especies |
-| Europa | 83,4 % de 369 especies | 82,5 % de 429 especies |
-| África | 70,1 % de 376 especies | 92,0 % de 983 especies |
-| Asia | 77,4 % de 701 especies | 88,5 % de 1.854 especies |
-| Oceanía | 74,2 % de 249 especies | 90,5 % de 793 especies |
+| Colombia | 75,9 % de 54 especies, 65 grabaciones | 88,8 % de 541 especies, 829 fotos |
+| Suramérica | 78,4 % de 570 especies, 749 grabaciones | 87,9 % de 2.469 especies, 5.443 fotos |
+| Norteamérica, Centroamérica y el Caribe | 84,2 % de 544 especies, 954 grabaciones | 88,4 % de 1.524 especies, 3.635 fotos |
+| Europa | 83,4 % de 369 especies, 842 grabaciones | 82,6 % de 431 especies, 928 fotos |
+| África | 70,1 % de 376 especies, 638 grabaciones | 89,3 % de 1.562 especies, 3.548 fotos |
+| Asia | 77,4 % de 701 especies, 1.081 grabaciones | 87,4 % de 2.369 especies, 5.207 fotos |
+| Oceanía | 74,2 % de 249 especies, 428 grabaciones | 86,7 % de 1.130 especies, 2.547 fotos |
 
 ### Cuándo creerle
 
@@ -66,9 +66,10 @@ Aciertos por especie, con el lugar puesto.
 | Y entonces acierta | 91,9 % | 94,2 % |
 | Si cada especie pesa igual, responde "ave" en | 82,5 % | 93,3 % |
 | Y entonces acierta | 87,7 % | 94,2 % |
-| Aves que rechaza por error | 1,9 % | 1,8 % |
+| Aves de las que dice "no es un ave" | 1,9 % | 1,8 % |
+| Aves de las que dice "no la conozco" | 1,6 % | 1,0 % |
 
-| Lo que no es un ave | Pruebas | Dijo un ave, segura o quizá | Dijo un ave segura |
+| Lo que no es un ave, sin decir el lugar | Pruebas | Dijo un ave, segura o quizá | Dijo un ave segura |
 |---|---|---|---|
 | Cantos de ranas, insectos y mamíferos | 596 | 9,1 % | 4,5 % |
 | Ruidos de casa y de calle | 736 | 1,5 % | 0,7 % |
@@ -155,10 +156,12 @@ de 81,0 % a 80,1 %. Casi todo viene del descuento, que él solo ya da 54,4 %; el
   Macaulay; las de Xeno-canto e iNaturalist, hasta enero), [Perch 2](https://arxiv.org/abs/2508.04665) se publicó en agosto de 2025 y BioCLIP 2.5, el
   10 de febrero de 2026. De Bio-DINO no hay fecha de los datos, solo que se publicó el 31 de julio: por eso las fotos tomadas desde agosto se
   cuentan aparte.
-- **Con otras personas.** Quien está en el examen no entrena, y en las fotos cuenta una sola por observación. También se buscaron sus otras cuentas (49), los audios subidos dos veces, lo
+- **Con otras personas.** Quien está en el examen no entrena; en el de fotos raras, no entrena con esa especie. De cada observación cuenta una sola foto. También se buscaron sus otras cuentas (49), los audios subidos dos veces, lo
   grabado el mismo día en el mismo sitio y sus fotos en Commons, donde a veces firman con otro nombre (`limpieza.py`).
 - **Una sola vez.** Todo se escogió y se calibró con otras personas ("ajuste"). El examen se contestó al final, con todo congelado, y las
   respuestas quedaron guardadas una por una.
+- **En el computador, con las redes sin comprimir.** La página las lleva en 8 bits para que pesen menos, y casi no cambia. En 800 fotos de ajuste con
+  lugar dijo la misma ave en 98,8 % y acertó 90,1 % contra 90,5 %; sin lugar, la misma en 97,2 % y 79,8 % contra 80,2 %. En 60 cantos, la misma en todos.
 - **Lo que la página rechaza cuenta como error**, aunque la especie fuera la correcta.
 - **Los intervalos son de 95 %** y remuestrean personas, no grabaciones.
 
@@ -167,7 +170,7 @@ Los exámenes:
 | Examen | Qué tiene | Para qué sirve |
 |---|---|---|
 | Canto, parejo | De cada especie, hasta 3 grabaciones de Xeno-canto y 3 de iNaturalist | Cuántas especies reconoce |
-| Canto, aves comunes | Lo que la gente sube a iNaturalist, en su proporción, con un tope de 80 por especie y 12 por persona | Cómo le va con lo que más se oye |
+| Canto, aves comunes | Lo que la gente sube a iNaturalist, con un tope de 80 por especie y 12 por persona. Sus especies son el 74 % de lo que se sube. El 83 % es de Norteamérica, Centroamérica y Europa, y de Colombia no hay nada | Cómo le va con lo que más se oye |
 | Foto, parejo | Hasta 3 fotos por especie | Cuántas especies reconoce |
 | Foto, raras | Hasta 3 fotos de 2.315 especies que al anterior no le tocaron. Quien tomó la foto pudo entrenar con otras especies, no con esa | Cubrir más especies |
 
@@ -176,12 +179,12 @@ Los exámenes:
 - Los audios se evaluaron con su primer minuto, o menos: para no cargar a las fuentes, de los archivos pesados se bajó solo el comienzo. La
   página acepta hasta cinco minutos.
 - "Especie correcta" es la que anotó la persona o la comunidad de iNaturalist, y a veces se equivocan.
-- En 41 de las 2.660 grabaciones de Xeno-canto del examen la especie anotada no vive ahí, según el modelo de lugar, pero una hermana suya sí. Unas son
+- En 41 de las 2.660 grabaciones de Xeno-canto del examen que dicen el sitio, la especie anotada no vive ahí, según el modelo de lugar, pero una hermana suya sí. Unas son
   aves perdidas y otras llevan el nombre de antes de que la especie se dividiera. No las cambiamos: si ahí la respuesta es la hermana, cuenta como error.
 - Casi todo viene de gente que sabe grabar y fotografiar aves. Con un celular lejos del ave le va peor.
 - "Con lugar" usa el punto exacto y la fecha. Si en la página se escoge un país entero, el lugar ayuda menos; eso no lo medimos.
 - El modelo de lugar pudo conocer parte de las observaciones del examen. Por eso siempre damos también la cifra sin lugar.
-- De las especies que nadie grabó ni fotografió desde marzo de 2026 no hay ninguna cifra. Tampoco de unas 70 con tan pocas fotos que se
+- De las especies que nadie grabó ni fotografió desde marzo de 2026 no hay ninguna cifra. Tampoco hay cifra de foto de unas 70 con tan pocas que se
   dejaron todas para entrenar, ni de las 67 cuyas únicas fotos de examen eran de las 15 personas que pasaron a entrenar.
 
 ## Lo que probamos y no sirvió

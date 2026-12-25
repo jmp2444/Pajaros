@@ -141,11 +141,12 @@ def contar(v, c, otros, ruta=None, c_solo=None):
     la, lo, quien = *(np.array([float(x[k]) for x in filas]) for k in ("lat", "lon")), np.array([x["persona"] for x in filas])
     sale = informe(r, real, gente, quien, la, lo, otros) | {"sin_abrir": v.faltan}
     nadie, igual = np.array([x["fecha"] >= "2026-08" for x in filas]), 1 / np.bincount(real)[real]
+    gente_nadie = como_fotografia_la_gente([x for x, si in zip(filas, nadie) if si])      # los pesos son de las que hay, no de todas
     for modo in MODOS:
         cinco = r.contestadas(modo)[nadie]
-        m = sale[modo]["desde_agosto"] = medidas(cinco, real[nadie], gente[nadie])
+        m = sale[modo]["desde_agosto"] = medidas(cinco, real[nadie], gente_nadie)
         m["ic95"] = {k: intervalo(cinco[:, 0] == real[nadie], quien[nadie], w) for k, w in (
-            ("por_especie", 1 / np.bincount(real[nadie])[real[nadie]]), ("gente", gente[nadie]))}
+            ("por_especie", 1 / np.bincount(real[nadie])[real[nadie]]), ("gente", gente_nadie))}
         print("    " + linea(f"solo desde agosto, {modo.replace('_', ' ')} (n {nadie.sum()})", m))
         if c_solo:
             otro = r["bioclip_" + modo]

@@ -4,6 +4,8 @@
   probada        habia al menos una grabacion o una foto suya en los examenes, de alguien que no entreno con esa especie
   una vez        la reconocio de primera al menos una vez, con el lugar puesto
   la mitad       la reconocio de primera en la mitad de sus pruebas o mas, juntando las de canto y las de foto
+  sin lugar      las mismas dos cuentas, sin decirle donde ni cuando
+  una o dos pruebas   las que tuvieron tan pocas que "una vez" y "la mitad" son lo mismo
 
 "pagina" y "computador" oyen igual; se distinguen por la foto: el computador usa ademas el ojo grande.
 
@@ -34,7 +36,7 @@ def de_colombia():
 
 
 def examenes():
-    """{canto, foto o foto_grande: {especie: [pruebas, aciertos]}}, con los dos examenes de cada cosa sumados."""
+    """{canto, foto o foto_grande: {especie: [pruebas, aciertos, aciertos sin lugar]}}, con los dos examenes de cada cosa sumados."""
     sale = {}
     for tipo, nombre, otro in (("canto", "sonido", "comunes"), *((f, f, "raras") for f in FOTOS)):
         ruta = RESULTADOS / f"{nombre}.json"
@@ -43,9 +45,10 @@ def examenes():
         r, sale[tipo] = json.loads(ruta.read_text(encoding="utf-8")), {}
         for parte in (r.get("parejo", r), r[otro]):
             for e, (n, bien, _) in parte["por_especie"].items():
-                x = sale[tipo].setdefault(int(e), [0, 0])
+                x = sale[tipo].setdefault(int(e), [0, 0, 0])
                 x[0] += n
                 x[1] += bien
+                x[2] += parte["por_especie_sin_lugar"][e][1]
     return sale
 
 
@@ -61,9 +64,10 @@ def las_que_conoce():
 
 def contar(filas, tipos):
     """La cuenta de un grupo de especies. tipos: con que se reconocen; basta con uno."""
-    n, bien = (np.array([sum(x[f"{t}_{que}"] for t in tipos) for x in filas]) for que in ("pruebas", "aciertos"))
+    n, bien, sin = (np.array([sum(x[f"{t}_{que}"] for t in tipos) for x in filas]) for que in ("pruebas", "aciertos", "aciertos_sin_lugar"))
     return {"la conoce": sum(any(x[f"conoce_{t}"] for t in tipos) for x in filas), "probada": int((n > 0).sum()),
-            "una vez": int((bien > 0).sum()), "la mitad": int(((n > 0) & (2 * bien >= n)).sum())}
+            "una vez": int((bien > 0).sum()), "la mitad": int(((n > 0) & (2 * bien >= n)).sum()),
+            "una vez, sin lugar": int((sin > 0).sum()), "la mitad, sin lugar": int(((n > 0) & (2 * sin >= n)).sum()), "una o dos pruebas": int(((n > 0) & (n <= 2)).sum())}
 
 
 def main():
@@ -72,8 +76,8 @@ def main():
     for i, x in enumerate(aves()):
         fila = {"especie": x["nombre_cientifico"], "nombre": x["nombre_es"], "extinta": x["extinta"], "colombia": int(i in colombia)}
         for t in r:
-            n, bien = r[t].get(i, [0, 0])
-            fila |= {f"conoce_{t}": int(sabe[t][i]), f"{t}_pruebas": n, f"{t}_aciertos": bien}
+            n, bien, sin = r[t].get(i, [0, 0, 0])
+            fila |= {f"conoce_{t}": int(sabe[t][i]), f"{t}_pruebas": n, f"{t}_aciertos": bien, f"{t}_aciertos_sin_lugar": sin}
         filas.append(fila)
     escribir(RESULTADOS / "especies.csv", filas)
     todo = {}
