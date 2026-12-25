@@ -1556,7 +1556,9 @@ FALSO = {"Mionectes olivaceus": "este de América Central|este de Costa Rica", "
          "Cinnyris jugularis": "Asia hasta Australia", "Iduna opaca": "Asia", "Turdus erythropleurus": "Tasmania",
          "Hypsipetes longirostris": "Filipinas", "Acrocephalus astrolabii": "Micronesia", "Strix butleri": "Egipto|Israel",
          "Aerodramus spodiopygius": "Australia", "Eudynamys scolopaceus": "Australia", "Ptilinopus iozonus": "Australia",
-         "Phylloscopus maforensis": "Molucas|Melanesia"}
+         "Phylloscopus maforensis": "Molucas|Melanesia", "Theristicus melanopis": "Colombia", "Antrostomus sericocaudatus": "Colombia",
+         "Chaetura fumosa": "Colombia", "Forpus xanthopterygius": "Colombia", "Euphonia violacea": "Colombia",
+         "Cypsiurus gracilis": "separación"}
 DEL_MAR = set("Stercorariidae Laridae Alcidae Spheniscidae Diomedeidae Oceanitidae Hydrobatidae Procellariidae Fregatidae Sulidae "
               "Phaethontidae".split())
 CONTINENTES = ("América del Norte", "América Central", "América del Sur", "África", "Europa", "Asia", "Oceanía")
