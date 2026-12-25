@@ -1,8 +1,15 @@
-"""La cuenta que convierte lo que dicen los modelos en una respuesta. La usan la medicion y el servidor.
+"""La cuenta que convierte lo que dicen los modelos en una respuesta. La usan la medicion, el servidor y la pagina.
 
-puntaje de una especie = suma de (peso del modelo x lo que dice el modelo) + peso del lugar x ln(probabilidad de
-estar ahi). Con softmax sale la seguridad. Los numeros viven en mundo/calibracion.json: se ajustaron con la parte
-"ajuste" y nunca con el examen. La pagina hace la misma cuenta con web/publico/mundo/calibracion.json.
+Canto
+  1. cada ventana de 5 s:  s = a x BirdNET + c x Perch + W x vectores + b      (la cabeza propia: entrenar_oido.py)
+  2. la grabacion:         logaritmo del promedio de exp(s) entre ventanas; manda el mejor momento
+  3. el lugar:             + peso x ln(probabilidad de estar ahi)
+  4. seguridad = softmax(puntaje / temperatura)
+Foto
+  cada ojo tiene su cabeza (entrenar_ojo.py); se suman con pesos, se promedian la foto y su espejo, y siguen 3 y 4.
+Antes de contestar: es_ave(). Si no hay un ave, no se dice una especie.
+
+Los numeros viven en mundo/calibracion.json. Se ajustaron con la parte "ajuste", nunca con el examen.
 """
 import json
 from functools import lru_cache
@@ -10,10 +17,11 @@ from pathlib import Path
 
 import numpy as np
 
-from comun import aves, mapa
+from comun import CALCULOS, aves, mapa
 
 RUTA = Path(__file__).resolve().parent / "calibracion.json"
 TABLA = {"birdnet": "birdnet_fuente", "perch": "perch"}
+S = 11131
 
 
 @lru_cache(maxsize=1)
@@ -34,34 +42,104 @@ def log_softmax(x):
     return x - m - np.log(np.exp(x - m).sum(-1, keepdims=True))
 
 
-def resumir(modelo, logits):
-    """(ventanas, especies) de una grabacion -> (especies,). BirdNET da logits sueltos; Perch, una torta."""
-    return (log_softmax(logits.astype(np.float32)) if modelo == "perch" else logits.astype(np.float32)).mean(0)
+@lru_cache(maxsize=4)
+def cabeza(nombre):
+    """La cabeza de sonido ya entrenada: 'completo' (este computador), 'doble' o 'navegador'."""
+    with np.load(CALCULOS / f"oido_{nombre}.npz") as z:
+        c = {"w": z["w"], "b": z["b"], **json.loads(str(z["numeros"]))}
+    if nombre != "completo":
+        with np.load(CALCULOS / "cabeza_original.npz") as o:
+            c["w0"], c["b0"] = np.zeros((S, 1280), np.float32), np.full(S, SIN_SALIDA, np.float32)
+            c["w0"][o["especies"]], c["b0"][o["especies"]] = o["w"].astype(np.float32), o["b"]
+            c["w_otras"], c["b_otras"] = o["w_otras"].astype(np.float32), o["b_otras"]
+    return c
 
 
-def mezclar(partes, g, c):
-    """partes: {modelo: (n, especies)}; g: probabilidad de lugar (n, especies), nan donde no se sabe, o None.
+SIN_SALIDA = -12.0          # punto de partida de una especie que BirdNET no conoce: la decide nuestra cabeza
 
-    A la especie que un modelo no conoce se le pone un valor neutro en ese modelo, para que el otro decida.
-    """
-    s = 0
-    for m, v in partes.items():
-        if m in TABLA:
-            v = np.where(conoce(m), v, c["neutro"][m])
-        s = s + c["pesos"][m] * v
-    if g is not None:
-        s = s + c["lugar_peso"] * np.log(np.maximum(np.where(np.isnan(g), c["lugar_desconocida"], g), c["lugar_piso"]))
+
+def oir_ventanas(nombre, logits, vectores):
+    """Puntaje de cada especie en cada ventana: (ventanas, especies)."""
+    c = cabeza(nombre)
+    s = np.concatenate([vectores[m].astype(np.float32) for m in c["vectores"]], 1) @ c["w"].T + c["b"]
+    if nombre != "completo":
+        return s + c["peso"]["birdnet"] * (vectores["birdnet"].astype(np.float32) @ c["w0"].T + c["b0"])
+    for m, a in c["peso"].items():
+        x = logits[m].astype(np.float32)
+        x = log_softmax(x) if m == "perch" else x
+        s = s + a * np.where(conoce(m), x, c["neutro"][m])
     return s
 
 
-def seguridad(puntajes):
-    return np.exp(log_softmax(puntajes))
+def juntar(s):
+    """Varias ventanas -> una grabacion."""
+    m = s.max(0)
+    return m + np.log(np.exp(s - m).mean(0))
 
 
-def decidir(p, c, no_ave=False):
-    """p: (especies,). Devuelve (estado, mejores cinco)."""
+@lru_cache(maxsize=4)
+def cabeza_foto(ojo):
+    with np.load(CALCULOS / f"cabeza_{ojo}.npz") as z:
+        return {k: z[k] for k in ("w", "b", "especies", "w_ave", "b_ave") if k in z}
+
+
+def puntaje_ojo(v, ojo):
+    """Vectores de un ojo -> puntaje de cada especie (n, especies). Las que esa cabeza no conoce quedan muy abajo."""
+    from ojo import normalizar
+    c = cabeza_foto(ojo)
+    q = normalizar(v, ojo) @ c["w"].T + c["b"]
+    sale = np.repeat(q.min(1, keepdims=True) - 5, S, 1)
+    sale[:, c["especies"]] = q
+    return sale
+
+
+def puntaje_foto(vectores, c):
+    """vectores: {ojo: (n, largo)}. Suma con los pesos de la calibracion."""
+    return sum(a * puntaje_ojo(vectores[o], o) for o, a in c["peso"].items())
+
+
+def senales_foto(s, vectores):
+    """s: puntaje sin lugar. "ave" es lo que dice la cabeza de ave o no ave de cada ojo, en promedio."""
+    from ojo import normalizar
+    ave = [normalizar(v, o) @ cabeza_foto(o)["w_ave"] + cabeza_foto(o)["b_ave"] for o, v in vectores.items()]
+    ave = np.mean(ave, 0)
+    return {"ave": ave.mean() if s.ndim == 1 else ave, "claro": log_softmax(s).max(-1)}
+
+
+def con_lugar(s, g, c):
+    """g: probabilidad de encontrar cada especie en ese sitio y semana; nan donde no se sabe; None si no hay lugar."""
+    if g is None:
+        return s
+    return s + c["lugar_peso"] * np.log(np.maximum(np.where(np.isnan(g), c["lugar_desconocida"], g), c["lugar_piso"]))
+
+
+def seguridad(puntajes, temperatura=1.0):
+    return np.exp(log_softmax(puntajes / temperatura))
+
+
+def otra_cosa(nombre, r):
+    """Que tanto suena a algo que no es ave (rana, insecto, voz, motor): el promedio entre ventanas del mayor logit."""
+    if nombre == "completo":
+        return float(np.mean(r["birdnet"]["no_ave"].astype(np.float32)))
+    c = cabeza(nombre)
+    return float((r["birdnet"]["vector"].astype(np.float32) @ c["w_otras"].T + c["b_otras"]).max(1).mean())
+
+
+def senales(s, otra):
+    """Las tres senales de "aqui hay un ave". s: puntaje sin lugar (n, especies)."""
+    return {"mejor": s.max(-1), "otra": otra, "claro": log_softmax(s).max(-1)}
+
+
+def es_ave(senales, c):
+    """Que tan seguro es que haya un ave, con una suma sencilla de senales y una curva logistica."""
+    z = c["ave_base"] + sum(c["ave_pesos"][k] * v for k, v in senales.items())
+    return 1 / (1 + np.exp(-z))
+
+
+def decidir(p, c, ave=1.0):
+    """p: seguridad por especie. Devuelve (estado, mejores cinco)."""
     k = np.argsort(-p)[:5]
-    if no_ave:
+    if ave < c.get("umbral_no_ave", 0):
         return "no_es_ave", k
     if p[k[0]] >= c["umbral_ave"]:
         return "ave", k

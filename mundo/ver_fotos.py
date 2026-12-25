@@ -3,7 +3,7 @@
   .venv-gpu/Scripts/python mundo/ver_fotos.py --ojos chico,mediano --parte ajuste
   .venv-gpu/Scripts/python mundo/ver_fotos.py --ojos mediano --lista mundo/datos/fotos_extra.csv.gz --al-vuelo
 
-Con --al-vuelo baja cada foto, la mira y no la guarda en el disco. Trabaja por lotes: se puede cortar y
+Con --al-vuelo, la foto que no este en el disco se baja, se mira y no se guarda. Trabaja por lotes: se puede cortar y
 volver a correr. Deja mundo/calculos/<lista>/<ojo>/<parte>-<lote>.npz con: foto, vector.
 """
 import argparse
@@ -48,7 +48,9 @@ def main():
 
     def preparar(x):
         try:
-            cosa = pedir_foto(x) if args.al_vuelo else ruta_foto(x)
+            cosa = ruta_foto(x)
+            if not cosa.exists():
+                cosa = pedir_foto(x) if args.al_vuelo else None
             if cosa is None:
                 return int(x["foto"]), None
             f = abrir(cosa)

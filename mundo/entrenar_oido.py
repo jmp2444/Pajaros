@@ -24,7 +24,7 @@ import torch
 import torch.nn.functional as F
 
 from comun import CALCULOS, DATOS, aves, leer
-from decidir import conoce, log_softmax
+from decidir import SIN_SALIDA, conoce, log_softmax
 from limpieza import limpiar
 from listar_sonido import persona
 from lugar import Lugar
@@ -129,10 +129,12 @@ def de_byte(b):
 
 
 class Oido(torch.nn.Module):
+    """La mezcla de los modelos originales mas la correccion. En cada paso solo compiten las especies que tienen
+    alguna opcion (las 15 mejores de cada ventana y las correctas del lote): da casi lo mismo y es mucho mas rapido."""
+
     def __init__(self, nombre, d):
         super().__init__()
-        self.nombre, self.modelos = nombre, d.modelos
-        self.liviano = nombre in LIVIANOS
+        self.nombre, self.modelos, self.liviano = nombre, d.modelos, nombre in LIVIANOS
         base = ("birdnet",) if self.liviano else d.modelos
         P = lambda x: torch.nn.Parameter(torch.tensor(float(x)))
         self.peso = torch.nn.ParameterDict({m: P(np.log(0.15 if m == "perch" else 0.85)) for m in base})
@@ -143,59 +145,80 @@ class Oido(torch.nn.Module):
         for m in d.modelos:
             q = d.vec[m][torch.randperm(len(d.vec[m]))[:20000]].float()
             self.centro[m], self.escala[m] = q.mean(0), 1 / (q.std(0).clamp_min(1e-4) * q.shape[1] ** 0.5)
-        self.w = torch.nn.Parameter(torch.zeros(S, sum(d.vec[m].shape[1] for m in d.modelos)))
-        self.b = torch.nn.Parameter(torch.zeros(S))
+        self.w = torch.nn.Embedding(S, sum(d.vec[m].shape[1] for m in d.modelos), sparse=True)
+        self.b = torch.nn.Embedding(S, 1, sparse=True)
+        torch.nn.init.zeros_(self.w.weight)
+        torch.nn.init.zeros_(self.b.weight)
         self.sabe = {m: torch.from_numpy(conoce(m)) for m in d.modelos}
         if self.liviano:
             z = np.load(CALCULOS / "cabeza_original.npz")
-            self.w0, self.b0 = torch.zeros(S, 1280), torch.full((S,), -30.0)
+            self.w0, self.b0 = torch.zeros(S, 1280), torch.full((S,), SIN_SALIDA)
             self.w0[z["especies"]], self.b0[z["especies"]] = torch.from_numpy(z["w"].astype(np.float32)), torch.from_numpy(z["b"])
 
     def mezcla(self):
         return [*self.peso.parameters(), *self.neutro.parameters(), self.lugar_peso, self.lugar_piso, self.lugar_nada]
 
-    def ventana(self, d, j, corrige=True):
-        s, vec = 0, []
+    def original(self, d, j, c):
+        """Lo que dicen los modelos originales en las ventanas j de las especies c."""
+        if self.liviano:
+            return self.peso["birdnet"].exp() * (d.vec["birdnet"][j].float() @ self.w0[c].T + self.b0[c])
+        s = 0
         for m in self.modelos:
-            e = d.vec[m][j].float()
-            vec.append((e - self.centro[m]) * self.escala[m])
-            if m not in self.peso:
-                continue
-            if self.liviano:
-                x = e @ self.w0.T + self.b0
-            else:
-                x = torch.full((len(j), S), FONDO[m]).scatter_(1, d.k[m][j].long(), d.v[m][j].float())
-                x = torch.where(self.sabe[m], x, self.neutro[m].clamp(-14, -3))
-            s = s + self.peso[m].exp() * x
-        return s + torch.cat(vec, 1) @ self.w.T + self.b if corrige else s
-
-    def forward(self, d, i, con_lugar, azar=None, corrige=True, tope=VENT):
-        j, de = d.ventanas(i, azar, tope)
-        s = self.ventana(d, j, corrige)
-        m = torch.full((len(i), S), -1e9).index_reduce_(0, de, s.detach(), "amax")
-        t = torch.zeros(len(i), S).index_add_(0, de, (s - m[de]).exp())
-        s = m + torch.log(t / torch.bincount(de, minlength=len(i))[:, None])
-        if con_lugar:
-            lg, nada = de_byte(d.g[i.numpy()])
-            s = s + self.lugar_peso.exp() * torch.where(nada, self.lugar_nada.clamp(-7, -1.5),
-                                                        torch.maximum(lg, self.lugar_piso.clamp(-13, -3)))
+            x = torch.full((len(j), S), FONDO[m]).scatter_(1, d.k[m][j].long(), d.v[m][j].float())[:, c]
+            s = s + self.peso[m].exp() * torch.where(self.sabe[m][c], x, self.neutro[m].clamp(-14, -3))
         return s
 
+    def mejores(self, d, cuantas=15):
+        """Las especies con mas opcion en cada ventana, segun los modelos originales."""
+        if not self.liviano:
+            return torch.cat([torch.gather(d.k[m].long(), 1, d.v[m].float().topk(cuantas, 1).indices) for m in self.modelos], 1)
+        with torch.no_grad():
+            return torch.cat([(d.vec["birdnet"][j].float() @ self.w0.T + self.b0).topk(cuantas, 1).indices
+                              for j in torch.arange(len(d.vec["birdnet"])).split(1500)])
 
-def evaluar(red, d, con_lugar, corrige=True, gente=None):
-    a1, a5, nll = [], [], []
+    def forward(self, d, i, c, con_lugar, azar=None, corrige=True, tope=VENT):
+        j, de = d.ventanas(i, azar, tope)
+        s = self.original(d, j, c)
+        if corrige:
+            z = torch.cat([(d.vec[m][j].float() - self.centro[m]) * self.escala[m] for m in self.modelos], 1)
+            s = s + z @ self.w(c).T + self.b(c)[:, 0]
+        m = torch.full((len(i), len(c)), -1e9).index_reduce_(0, de, s.detach(), "amax")
+        t = torch.zeros(len(i), len(c)).index_add_(0, de, (s - m[de]).exp())
+        s = m + torch.log(t / torch.bincount(de, minlength=len(i))[:, None])
+        return s + self.del_lugar(d, i, c) if con_lugar else s
+
+    def del_lugar(self, d, i, c):
+        lg, nada = de_byte(d.g[i.numpy()][:, c.numpy()])
+        return self.lugar_peso.exp() * torch.where(nada, self.lugar_nada.clamp(-7, -1.5),
+                                                   torch.maximum(lg, self.lugar_piso.clamp(-13, -3)))
+
+    def perdida(self, d, i, top, con_lugar, azar, corrige, tope, peso, freno=0.0):
+        j, _ = d.ventanas(i)
+        c = torch.unique(torch.cat([d.y[i], top[j].reshape(-1)]))
+        s = self(d, i, c, con_lugar, azar, corrige, tope)
+        e = (peso[i] * F.cross_entropy(s, torch.searchsorted(c, d.y[i]), reduction="none")).mean()
+        return e + freno * self.w(c).pow(2).sum(1).mean() if corrige and freno else e
+
+
+def evaluar(red, d, corrige=True, gente=None):
+    """{con lugar: medidas} contra las 11.131 especies."""
+    notas, todas = {False: [], True: []}, torch.arange(S)
     with torch.no_grad():
-        for i in torch.arange(len(d.y)).split(400):
-            s = red(d, i, con_lugar, corrige=corrige)
-            o = s.topk(5, 1).indices
-            a1.append(o[:, 0] == d.y[i])
-            a5.append((o == d.y[i][:, None]).any(1))
-            nll.append(F.cross_entropy(s, d.y[i], reduction="none"))
-    a1, a5, nll = (torch.cat(t).numpy() for t in (a1, a5, nll))
+        for i in torch.arange(len(d.y)).split(200):
+            s = red(d, i, todas, False, corrige=corrige)
+            for l in (False, True):
+                q = s + red.del_lugar(d, i, todas) if l else s
+                o = q.topk(5, 1).indices
+                notas[l].append(torch.stack([(o[:, 0] == d.y[i]).float(), (o == d.y[i][:, None]).any(1).float(),
+                                             F.cross_entropy(q, d.y[i], reduction="none")]))
     igual = 1 / np.bincount(d.y.numpy(), minlength=S)[d.y.numpy()]
-    p = lambda v, w: float(np.average(v, weights=w))
-    return {"especie": p(a1, igual), "especie5": p(a5, igual), "gente": p(a1, gente), "gente5": p(a5, gente),
-            "error": (p(nll, igual) + p(nll, gente)) / 2}
+    sale = {}
+    for l, t in notas.items():
+        a1, a5, nll = torch.cat(t, 1).numpy()
+        p = lambda v, w: float(np.average(v, weights=w))
+        sale[l] = {"especie": p(a1, igual), "especie5": p(a5, igual), "gente": p(a1, gente), "gente5": p(a5, gente),
+                   "error": (p(nll, igual) + p(nll, gente)) / 2}
+    return sale
 
 
 def texto(m):
@@ -221,40 +244,40 @@ def main():
     val = Datos([("prueba_sonido", "ajuste")], modelos, cifras, lambda x: para_validar(x["autor"]))
     d = Datos([("prueba_sonido", "ajuste")] + ([] if args.tanteo else [("escuela_sonido", "entrena")]), modelos, cifras,
               lambda x: not para_validar(x["autor"]))
-    from medir_sonido import como_graba_la_gente
+    from medidas import como_graba_la_gente
     gente = como_graba_la_gente(val.filas)
     print(f"{args.nombre}: entrena con {len(d.y)} grabaciones ({d.ini[-1]} ventanas) de {len(d.y.unique())} especies; valida con "
           f"{len(val.y)} de {len(val.y.unique())} especies y {len({x['autor'] for x in val.filas})} personas", flush=True)
     red = Oido(args.nombre, d)
+    top = red.mejores(d)
     # cada especie pesa parecido, sin que las de una sola grabacion manden demasiado
     peso = torch.from_numpy(1 / np.bincount(d.y.numpy(), minlength=S)[d.y.numpy()] ** 0.5).float()
     peso = peso / peso.mean()
-    nuevas = np.array([x["fecha"] >= "2026-04" for x in d.filas])          # la mezcla se ajusta con lo que nadie ha oido
-    opt = torch.optim.Adam(red.mezcla(), lr=0.04)
-    inicio, donde = time.time(), np.flatnonzero(nuevas)
-    for paso in range(80):
-        i = torch.from_numpy(azar.choice(donde, 192))
-        e = (peso[i] * F.cross_entropy(red(d, i, paso % 2 == 0, azar, False, 3), d.y[i], reduction="none")).mean()
+    donde = np.flatnonzero([x["fecha"] >= "2026-04" for x in d.filas])     # la mezcla se ajusta con lo que nadie ha oido
+    opt, inicio = torch.optim.Adam(red.mezcla(), lr=0.04), time.time()
+    for paso in range(100):
+        e = red.perdida(d, torch.from_numpy(azar.choice(donde, 192)), top, paso % 2 == 0, azar, False, 3, peso)
         opt.zero_grad()
         e.backward()
         opt.step()
-    antes = {l: evaluar(red, val, l, False, gente) for l in (False, True)}
+    antes = evaluar(red, val, False, gente)
     for l in (False, True):
         print(f"  original, {'con' if l else 'sin'} lugar   {texto(antes[l])}  {time.time() - inicio:.0f} s", flush=True)
-    opt = torch.optim.Adam([{"params": [red.w, red.b], "lr": args.paso}, {"params": red.mezcla(), "lr": 0.002}])
-    pasos = args.vueltas * -(-len(d.y) // args.lote)
-    plan = torch.optim.lr_scheduler.LambdaLR(opt, lambda n: min(1, (n + 1) / 30) * max(0.05, 1 - n / pasos))
+    raras = torch.optim.SparseAdam([red.w.weight, red.b.weight], lr=args.paso)
+    opt = torch.optim.Adam(red.mezcla(), lr=0.001)
+    pasos, n = args.vueltas * -(-len(d.y) // args.lote), 0
     mejor, nota = None, 9e9
     for vuelta in range(1, args.vueltas + 1):
-        orden = torch.from_numpy(azar.permutation(len(d.y)))
-        for n, i in enumerate(orden.split(args.lote)):
-            e = (peso[i] * F.cross_entropy(red(d, i, n % 2 == 0, azar, True, args.tope), d.y[i], reduction="none")).mean()
-            e = e + args.freno * red.w.pow(2).sum(1).mean()
-            opt.zero_grad(set_to_none=True)
+        for i in torch.from_numpy(azar.permutation(len(d.y))).split(args.lote):
+            raras.param_groups[0]["lr"] = args.paso * min(1, (n + 1) / 30) * max(0.05, 1 - n / pasos)
+            e = red.perdida(d, i, top, n % 2 == 0, azar, True, args.tope, peso, args.freno)
+            raras.zero_grad()
+            opt.zero_grad()
             e.backward()
+            raras.step()
             opt.step()
-            plan.step()
-        m = {l: evaluar(red, val, l, True, gente) for l in (False, True)}
+            n += 1
+        m = evaluar(red, val, True, gente)
         print(f"  vuelta {vuelta}  sin lugar {m[False]['especie']:.1%} / {m[False]['gente']:.1%}  con lugar {texto(m[True])}  "
               f"{time.time() - inicio:.0f} s", flush=True)
         if m[True]["error"] + m[False]["error"] < nota:
@@ -267,8 +290,8 @@ def main():
         return
     # la correccion se guarda lista para usar sobre el vector crudo: w x vector + b
     esc, cen = torch.cat([red.escala[k] for k in modelos]), torch.cat([red.centro[k] for k in modelos])
-    w = estado["w"] * esc
-    b = estado["b"] - w @ cen
+    w = estado["w.weight"] * esc
+    b = estado["b.weight"][:, 0] - w @ cen
     numeros = {"peso": {k: float(estado[f"peso.{k}"].exp()) for k in red.peso},
                "neutro": {k: float(estado[f"neutro.{k}"].clamp(-14, -3)) for k in red.neutro}, "vectores": list(modelos),
                "lugar_peso": float(estado["lugar_peso"].exp()), "lugar_piso": float(estado["lugar_piso"].clamp(-13, -3).exp()),
