@@ -50,9 +50,9 @@ def sin_cabeza(especies):
     D.cabeza_foto, O.normalizar = lambda red=None: c, lambda v, red=None: v
 
 
-def contestar(l, especies, otras, g, c, cuantas=60, peso=None, fuerza=None):
+def contestar(l, especies, otras, g, c, cuantas=60, peso=None, fuerza=None, comun=None):
     """l: (tramos, salidas del modelo). g: probabilidad de cada especie en el lugar, o None. fuerza: la energia de cada tramo.
-    Con peso es una foto: l trae la vista del centro y, si hubo recorte, la del recorte."""
+    comun: que tan comun es cada salida. Con peso es una foto: l trae la vista del centro y, si hubo recorte, la del recorte."""
     n, l = len(especies), np.asarray(l, float)
     if peso is None:
         s = D.juntar(l[:, :n], c.get("filo", 1.0), None if fuerza is None else np.asarray(fuerza, float), c.get("volumen", 0.0))
@@ -63,7 +63,7 @@ def contestar(l, especies, otras, g, c, cuantas=60, peso=None, fuerza=None):
         s = D.puntaje_foto(l[:1], l[-1:])[:, especies]
         senales, s = {k: v[0] for k, v in D.senales_foto(l[:1], l[-1:], s).items()}, s[0]
     m = c["sin_lugar" if g is None else "con_lugar"]
-    p = D.seguridad(D.con_lugar(s, None if g is None else g[especies], c), m["temperatura"])
+    p = D.seguridad(D.con_lugar(s, None if g is None else g[especies], c, comun), m["temperatura"])
     ave = D.es_ave(senales, c)
     estado, _ = D.decidir(p, {**m, "umbral_no_ave": c["umbral_no_ave"]}, ave)
     k = np.argsort(-p, kind="stable")[:cuantas]          # mas de 5: con la GPU la quinta y la sexta pueden cambiar de puesto
@@ -76,7 +76,8 @@ def contestar(l, especies, otras, g, c, cuantas=60, peso=None, fuerza=None):
 def cuenta():
     casos = json.loads((SALIDAS / "cuenta.json").read_text(encoding="utf-8"))
     sale = [contestar(x["tramos"], np.array(x["especies"]), x["otras"],
-                      None if x["lugar"] is None else np.array(x["lugar"], float), x["c"], peso=x.get("peso"), fuerza=x.get("energia")) for x in casos]
+                      None if x["lugar"] is None else np.array(x["lugar"], float), x["c"], peso=x.get("peso"), fuerza=x.get("energia"),
+                      comun=x.get("comun") and np.array(x["comun"])) for x in casos]
     (SALIDAS / "cuenta_ref.json").write_text(json.dumps(sale), encoding="utf-8")
     cajas = json.loads((SALIDAS / "cajas.json").read_text(encoding="utf-8"))
     sale = [caja_del_ave(np.array(x["mapa"], np.float32).reshape(18, 18), x["ancho"], x["alto"]) for x in cajas]
@@ -167,7 +168,7 @@ def fotos():
         caja = caja_del_ave(mapa[0], *foto.size)
         vistas = [l[0]] if caja is None else [l[0], ver(foto, caja)[0][0]]
         sale.append({"tamano": foto.size, "caja": caja, "logits": np.stack(vistas).round(4).tolist() if pedido.get("logits") else None,
-                     **contestar(vistas, especies, None, None, c, 5, d["peso_recorte"])})
+                     **contestar(vistas, especies, None, None, c, 5, d["peso_recorte"], comun=d.get("comun") and np.array(d["comun"]))})
     (SALIDAS / "fotos_ref.json").write_text(json.dumps(sale), encoding="utf-8")
 
 

@@ -4,6 +4,7 @@
 //                             en ese promedio cada tramo pesa energía ^ volumen: el que suena más fuerte suele ser el ave que quisieron grabar
 //      foto, las dos vistas:  s = (1 - peso) * centro + peso * recorte        el recorte es donde está el ave
 //   2. entra el lugar:        puntaje = s + lugar_peso * ln(max(lugar, lugar_piso))
+//      foto sin lugar:        puntaje = s + comun_peso * comun            qué tan común es cada ave en el mundo
 //   3. la seguridad:          p = softmax(puntaje / temperatura) entre las aves
 //   4. antes de contestar:    ¿hay un ave? Una suma de señales y una curva logística
 // Los números salen de calibracion.json, bloques "sonido" y "foto". Este archivo no toca la página.
@@ -42,12 +43,12 @@ export function juntar(tramos, n, { filo = 1, volumen = 0 } = {}, energia = tram
 export const mezclar = (centro, recorte, peso) => Float64Array.from(centro, (v, k) => (1 - peso) * v + peso * recorte[k]);
 
 // especies[k]: número en la lista maestra de la salida k. lugar[i]: qué tan esperada es la especie i, NaN si el
-// modelo de lugar no la conoce, o null si no hay lugar.
-export function repartir(s, especies, lugar, c) {
+// modelo de lugar no la conoce, o null si no hay lugar. comun[k]: qué tan común es la salida k. Lo traen los modelos a los que les sirve.
+export function repartir(s, especies, lugar, c, comun) {
   const t = cortes(c, lugar).temperatura, puntaje = lugar ? s.map((v, k) => {
     const g = lugar[especies[k]];
     return v + c.lugar_peso * Math.log(Math.max(Number.isNaN(g) ? c.lugar_desconocida : g, c.lugar_piso));
-  }) : s, total = lnSuma(puntaje, t);
+  }) : comun && c.comun_peso ? s.map((v, k) => v + c.comun_peso * comun[k]) : s, total = lnSuma(puntaje, t);
   return puntaje.map(v => Math.exp(v / t - total));
 }
 
@@ -82,8 +83,8 @@ export function hayAve(vistas, s, otras, c) {
 }
 
 // vistas: los logits de cada tramo de la grabación. En la foto, uno solo: lo que da mezclar(). energia: la de cada tramo
-export function responder(vistas, { especies, otras = [] }, lugar, c, { cuantas = 5, energia } = {}) {
-  const s = juntar(vistas, especies.length, c, energia), p = repartir(s, especies, lugar, c), { ave, cual } = hayAve(vistas, s, otras, c);
+export function responder(vistas, { especies, otras = [], comun }, lugar, c, { cuantas = 5, energia } = {}) {
+  const s = juntar(vistas, especies.length, c, energia), p = repartir(s, especies, lugar, c, comun), { ave, cual } = hayAve(vistas, s, otras, c);
   const lista = mayores(p, cuantas).map(k => {
     const g = lugar ? lugar[especies[k]] : NaN;
     return { i: especies[k], p: p[k], lugar: Number.isNaN(g) ? null : g };

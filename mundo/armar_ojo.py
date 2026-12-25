@@ -21,7 +21,7 @@ from onnx import TensorProto, helper, numpy_helper
 
 from armar_navegador import TROZOS, WEB, partir
 from comun import CALCULOS, aves
-from decidir import CABEZAS_FOTO, RECORTE, cabeza_foto, huella
+from decidir import CABEZAS_FOTO, RECORTE, cabeza_foto, huella, que_tan_comun
 from fotos import leer_lista, ruta_foto
 from liviano import a_fp16, a_int8
 from ojo import LADO, RED, G, a_entrada, abrir, encuadrar
@@ -75,6 +75,7 @@ def main():
     (args.salida / "ojo.json").write_text(json.dumps({
         "cabeza": huella(CABEZAS_FOTO["mediano"]), "partes": partes, "bytes": total, "entrada": "foto", "lado": LADO, "media": [0.5] * 3, "desv": [0.5] * 3, "rejilla": G,
         "peso_recorte": round(RECORTE, 6), "especies": [int(e) for e in c["especies"]],
+        "comun": [round(float(v), 2) for v in que_tan_comun()[c["especies"]]],               # para cuando no se sabe el lugar
         # puede decirlas por lo que sugiere su nombre, pero la pagina no promete reconocerlas
         "sin_fotos": [int(e) for e in c["especies"][c["fotos"] == 0]]}, separators=(",", ":")), encoding="utf-8")
     lista = aves()

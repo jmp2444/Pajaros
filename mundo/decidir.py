@@ -6,7 +6,7 @@ Canto
                            mas lo que dicen los bloques de atencion de BirdNET+ (atencion.py)
   2. la grabacion:         ln(promedio de exp(filo x s) entre ventanas) / filo; manda el mejor momento, y mas con mas filo.
                            En el promedio cada ventana pesa segun lo fuerte que suena: energia ^ volumen
-  3. el lugar:             + peso x ln(probabilidad de estar ahi)
+  3. el lugar:             + peso x ln(probabilidad de estar ahi). En fotos sin lugar cuenta un poco que tan comun es cada ave en el mundo
   4. seguridad = softmax(puntaje / temperatura)
 Foto
   la red vuelve la foto un vector x de 1.024 numeros y nuestra cabeza (entrenar_ojo.py) hace la misma cuenta de 1. Si el ave
@@ -23,7 +23,7 @@ from pathlib import Path
 
 import numpy as np
 
-from comun import CALCULOS, aves, mapa
+from comun import CALCULOS, DATOS, aves, leer, mapa
 
 RUTA = Path(__file__).resolve().parent / "calibracion.json"
 TABLA = {"birdnet": "birdnet_fuente", "perch": "perch"}
@@ -131,10 +131,23 @@ def senales_foto(centro, recorte, s):
             "claro": log_softmax(s).max(-1)}
 
 
-def con_lugar(s, g, c):
-    """g: probabilidad de encontrar cada especie en ese sitio y semana; nan donde no se sabe; None si no hay lugar."""
+@lru_cache(maxsize=1)
+def que_tan_comun():
+    """Que tan comun es cada especie en el mundo: el logaritmo de cuantas veces la han visto en iNaturalist (mas 30), contra el promedio."""
+    vistas, n = {x["inat_id"]: int(x["observaciones"]) for x in leer(DATOS / "inat_taxones.csv")}, np.full(S, 30.0)
+    for x in leer(DATOS / "etiquetas_inat.csv"):
+        if x["especie"]:
+            n[int(x["avilist"])] += vistas[x["salida"]]
+    l = np.log(n)
+    return (l - l.mean()).astype(np.float32)
+
+
+def con_lugar(s, g, c, comun=None):
+    """g: probabilidad de encontrar cada especie en ese sitio y semana; nan donde no se sabe; None si no hay lugar. Sin lugar cuenta un
+    poco que tan comun es cada una, si la calibracion trae "comun_peso": la de fotos lo trae y la de canto no, porque ahi no ayuda.
+    comun: lo de que_tan_comun(), si s no trae todas las especies."""
     if g is None:
-        return s
+        return s + c["comun_peso"] * (que_tan_comun() if comun is None else comun) if c.get("comun_peso") else s
     return s + c["lugar_peso"] * np.log(np.maximum(np.where(np.isnan(g), c["lugar_desconocida"], g), c["lugar_piso"]))
 
 

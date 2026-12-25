@@ -18,7 +18,7 @@ from collections import defaultdict
 
 import numpy as np
 
-from calibrar import MODOS, POR_VEZ, Respuestas, ajustar, ajustar_lugar, error, guardar, guardar_resultado, informe, leer_calibracion
+from calibrar import MODOS, POR_VEZ, Respuestas, ajustar, ajustar_comun, ajustar_lugar, error, guardar, guardar_resultado, informe, leer_calibracion
 from comun import CALCULOS, DATOS, aves
 from decidir import CABEZAS_FOTO, RECORTE, con_el_grande, con_lugar, huella, puntaje_foto, senales_foto
 from entrenar_ojo import LISTAS, nombres
@@ -181,9 +181,10 @@ def main():
         peso = igual / igual.sum() + gente[k] / gente[k].sum()
         c = {"peso_grande": escoger_mezcla(v, k, real[k], peso)} if args.grande else {}
         (s, si), g = v.puntajes(k, c), lugares([filas[i] for i in k])
-        guardar(bloque, {"cabeza": cabeza} | c | ajustar(s, g, real[k], peso, si, no.puntajes(slice(None))[1]))
+        guardar(bloque, {"cabeza": cabeza} | c | ajustar(s, g, real[k], peso, si, no.puntajes(slice(None))[1], comun=True))
         if args.grande:
-            guardar("bioclip", ajustar_lugar(v.solo_nombres(k), g, real[k], peso))
+            s = v.solo_nombres(k)
+            guardar("bioclip", ajustar_lugar(s, g, real[k], peso) | {"comun_peso": ajustar_comun(s, real[k], peso)})
         del s, g
     c, c_solo = leer_calibracion(bloque, cabeza), leer_calibracion("bioclip") if args.grande else None
     print(c)

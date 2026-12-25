@@ -5,8 +5,8 @@ import numpy as np
 import pytest
 
 import calibrar
-from calibrar import Respuestas, ajustar, descalibrado, informe, las_que_compiten, leer_calibracion, temperatura, umbrales
-from decidir import S, huella
+from calibrar import Respuestas, ajustar, ajustar_comun, descalibrado, informe, las_que_compiten, leer_calibracion, temperatura, umbrales
+from decidir import S, huella, que_tan_comun
 from medidas import cinco_mejores, continente, en_colombia, intervalo, medidas, por_especie
 
 
@@ -24,6 +24,16 @@ def test_la_temperatura_deshace_un_exceso_de_confianza():
     peso = np.ones(160)
     uno, dos = (temperatura(*respuestas_falsas(exceso=e), peso) for e in (1.0, 2.0))
     assert 1.7 < dos / uno < 2.3
+
+
+def test_lo_comun_pesa_solo_si_la_gente_trae_aves_comunes():
+    azar, l = np.random.default_rng(2), que_tan_comun()
+    parejas = azar.integers(0, S, 200)
+    corrientes = azar.choice(S, 200, p=np.exp(l) / np.exp(l).sum())
+    for real, justo in ((parejas, lambda w: w == 0), (corrientes, lambda w: w >= 0.3)):
+        s = azar.normal(0, 1, (200, S)).astype(np.float32)
+        s[np.arange(200), real] += 3
+        assert justo(ajustar_comun(s, real, np.ones(200)))
 
 
 def test_las_que_compiten_no_pierden_la_correcta():

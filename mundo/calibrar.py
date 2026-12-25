@@ -41,12 +41,18 @@ def ajustar_lugar(s, g, real, peso):
     """Peso y piso del lugar, y que se supone donde no hay dato. Se mueve un numero a la vez, dos rondas."""
     s, g, real = las_que_compiten(s, g, real)
     c = {"lugar_peso": 0.7, "lugar_piso": 1e-4, "lugar_desconocida": 0.02}
-    opciones = {"lugar_peso": (0.3, 0.5, 0.7, 0.9, 1.1, 1.3), "lugar_piso": (1e-7, 1e-6, 1e-5, 1e-4, 1e-3), "lugar_desconocida": (3e-3, 0.02, 0.1)}
+    opciones = {"lugar_peso": (0.3, 0.5, 0.7, 0.9, 1.1, 1.3, 1.6, 2.0), "lugar_piso": (1e-7, 1e-6, 1e-5, 1e-4, 1e-3), "lugar_desconocida": (3e-3, 0.02, 0.1)}
     vale = lambda c: min(error(con_lugar(s, g, c) / t, real, peso) for t in (0.8, 1.2))
     for _ in range(2):
         for k, valores in opciones.items():
             c[k] = min((vale(c | {k: x}), x) for x in valores)[1]
     return c
+
+
+def ajustar_comun(s, real, peso, opciones=(0.0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3)):
+    """Cuando no se sabe el lugar, cuanto cuenta que una especie sea comun en el mundo: lo que deja menos error. Con mas de 0,3 las raras
+    empiezan a perder de verdad."""
+    return min((min(error(con_lugar(s, None, {"comun_peso": w}) / t, real, peso) for t in (0.8, 1.2)), w) for w in opciones)[1]
 
 
 def umbrales(seguro, bien, peso):
@@ -75,9 +81,10 @@ def ajustar_es_ave(si, no, perder=0.02):
     return c | {"umbral_no_ave": round(float(np.quantile(es_ave(si, c), perder)), 4)}
 
 
-def ajustar(s, g, real, peso, si, no):
-    """Todos los numeros de una vez. s: puntajes sin lugar; si, no: las senales de "aqui hay un ave" en aves y en lo demas."""
-    c = ajustar_lugar(s, g, real, peso) | ajustar_es_ave(si, no)
+def ajustar(s, g, real, peso, si, no, comun=False):
+    """Todos los numeros de una vez. s: puntajes sin lugar; si, no: las senales de "aqui hay un ave" en aves y en lo demas; comun: si
+    cuenta que tan comun es cada especie cuando no hay lugar."""
+    c = ajustar_lugar(s, g, real, peso) | ajustar_es_ave(si, no) | ({"comun_peso": ajustar_comun(s, real, peso)} if comun else {})
     for modo in MODOS:
         q = con_lugar(s, g if modo == "con_lugar" else None, c)
         t = temperatura(q, real, peso)

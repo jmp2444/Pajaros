@@ -1,7 +1,8 @@
 """La cuenta final: juntar ventanas, lugar, seguridad y umbrales."""
 import numpy as np
 
-from decidir import S, con_lugar, decidir, es_ave, juntar, log_softmax, seguridad
+from comun import aves
+from decidir import S, con_lugar, decidir, es_ave, juntar, log_softmax, que_tan_comun, seguridad
 
 C = {"lugar_peso": 1.0, "lugar_piso": 1e-3, "lugar_desconocida": 0.01, "umbral_ave": 0.6, "umbral_quiza": 0.3,
      "umbral_no_ave": 0.5, "ave_base": 0.0, "ave_pesos": {"ave": 1.0, "otro": -1.0}}
@@ -33,6 +34,18 @@ def test_el_lugar_desempata_y_sin_dato_no_es_cero():
     g[5] = np.nan
     r = con_lugar(s, g, C)
     assert np.isfinite(r).all() and r[5] > s[5] + np.log(0.005)
+
+
+def test_sin_lugar_cuenta_un_poco_que_tan_comun_es_el_ave():
+    numero, l = {x["nombre_cientifico"]: i for i, x in enumerate(aves())}, que_tan_comun()
+    comun, rara = numero["Turdus merula"], numero["Erythropitta meeki"]
+    assert l.shape == (S,) and abs(l.mean()) < 1e-3 and np.isfinite(l).all() and l[comun] > 5 > 0 > l[rara]
+    s, c = np.full((2, S), -10.0, np.float32), C | {"comun_peso": 0.2}
+    s[:, comun], s[:, rara] = 3.0, 3.5
+    assert (con_lugar(s, None, C).argmax(1) == rara).all() and (con_lugar(s, None, c).argmax(1) == comun).all()
+    g = np.full((2, S), 0.5)                          # si se sabe el lugar, manda el lugar
+    assert (con_lugar(s, g, c) == con_lugar(s, g, C)).all()
+    assert np.allclose(con_lugar(s[:, :50], None, c, l[:50]), con_lugar(s, None, c)[:, :50])
 
 
 def test_estados():

@@ -17,10 +17,10 @@ function casos(cuantos) {
       return Array.from({ length: E + (foto ? 1 : OTRAS) }, (_, k) => Math.fround(normal() * alto - (k < E ? 0 : baja)));
     });
     return { tramos, peso, energia: foto ? undefined : tramos.map(() => (r() < 0.05 ? 0 : 10 ** entre(-4, 7))), especies, otras: foto ? [] : Array.from({ length: OTRAS }, (_, k) => `cosa ${k}`),
-      lugar: r() < 0.35 ? null : Array.from({ length: S }, () => (r() < 0.15 ? null : r() < 0.12 ? 0 : Math.fround(r() ** 6))),
+      comun: foto ? especies.map(() => entre(-4, 6)) : undefined, lugar: r() < 0.35 ? null : Array.from({ length: S }, () => (r() < 0.15 ? null : r() < 0.12 ? 0 : Math.fround(r() ** 6))),
       c: { filo: r() < 0.3 ? undefined : entre(0.2, 5), volumen: [undefined, 0, 0.35, entre(0, 1.5)][Math.floor(r() * 4)], lugar_peso: entre(0.3, 1.5), lugar_piso: 10 ** entre(-5, -2), lugar_desconocida: entre(0.001, 0.1), ave_base: entre(-1, 3),
         ave_pesos: foto ? { ave: entre(0.3, 2), claro: entre(0, 0.6) } : { mejor: entre(0.1, 1), otra: -entre(0.1, 1), claro: entre(0, 0.6) },
-        umbral_no_ave: entre(0.05, 0.6), sin_lugar: corte(), con_lugar: corte() } };
+        comun_peso: foto && r() < 0.8 ? entre(0, 0.5) : undefined, umbral_no_ave: entre(0.05, 0.6), sin_lugar: corte(), con_lugar: corte() } };
   });
 }
 
@@ -62,6 +62,9 @@ module.exports = async () => {
   ok(r([1, 0, 0, 0, 5]).estado !== "no_es_ave", "si la duda es poca, sigue siendo ave");
   const cf = { ...c, ave_pesos: { ave: 1, claro: 0.2 } }, f = C.responder([[1, 0, 0, -9]], { especies }, null, cf);
   ok(f.estado === "no_es_ave" && f.otra === undefined && f.lista.length === 3 && C.responder([[9, 0, 0, 4]], { especies }, null, cf).estado === "ave", "foto: la última salida dice si hay un ave");
+  const comun = [-2, 3, 0], sinLugar = { ...c, comun_peso: 0.5 }, q = (l, cc) => [...C.repartir(Float64Array.from([2, 1, 0]), especies, l, cc, comun)];
+  ok(q(null, sinLugar)[1] > q(null, sinLugar)[0] && q(null, c).every((v, k) => cerca(v, C.repartir(Float64Array.from([2, 1, 0]), especies, null, c)[k])) && q(lugar, sinLugar).every((v, k) => cerca(v, p[k])),
+    "sin lugar cuenta un poco qué tan común es el ave; con lugar, o si el modelo no lo trae, no");
   ok([...C.mezclar([3, 0, -3], [0, 3, 3], 2 / 3)].every((x, k) => cerca(x, [1, 2, 1][k])), "foto: el recorte pesa el doble que el centro");
   ok(C.momento({ ini: 5, fin: 10, logits: [1, 0.5, 0, -9, -9] }, canto, null, c).duda === true && C.momento({ ini: 0, fin: 5, logits: [1, 0, 0, 0, 6] }, canto, null, c) === null, "línea de tiempo: un tramo con duda y otro sin ave");
   ok([[0.97, "ave", "Casi seguro"], [0.85, "ave", "Muy probable"], [0.5, "ave", "Probable"], [0.97, "quiza", "Quizá"]].every(([p, e, t]) => C.enPalabras(p, e) === t), "las palabras no contradicen el estado");
