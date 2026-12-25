@@ -38,7 +38,7 @@ from limpieza import cuales_limpias, sin_derivadas
 from ojo import NOMBRE, PARTES, normalizar
 from tarjeta import FILAS, Adam, esperar, tarjeta
 
-LISTAS = ("fotos_mundo", "fotos_extra", "fotos_commons")
+LISTAS = ("fotos_mundo", "fotos_extra", "fotos_unicas", "fotos_commons")
 
 
 def algebra(cuenta, *x):

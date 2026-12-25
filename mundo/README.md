@@ -48,12 +48,17 @@ cada especie, y sus fotos van corrigiendo esa idea (`nombres_ojo.py` y `entrenar
 - **El ojo grande** acierta 74 % solo con el nombre, 62 % solo con 22.600 fotos y 76 % con las dos cosas. Casi todo lo trae BioCLIP de antes.
 - **El de la página** pasa de 67 % a 68 %.
 
-Para las que tienen menos de 12 buscamos además en Wikimedia Commons (`listar_commons.py`). Quedaron 1.503 fotos de 708 especies; 63 de ellas no tenían
-ninguna.
+Para las que tienen menos de 12 buscamos dos cosas más, y así 108 especies vivas que no tenían ninguna foto ahora tienen:
+
+- **Wikimedia Commons** (`listar_commons.py`): 1.669 fotos de 779 especies.
+- **Las únicas que hay** (`listar_fotos.py unicas`): de 41 especies, todas las fotos libres eran de alguien que el sorteo había dejado en el examen o en el
+  ajuste. Antes de contestar el examen de fotos, 15 personas pasaron de ahí a entrenar (están en `datos/pasan_a_entrenar.csv`). Con eso y con lo de otra
+  gente que no está en ninguna prueba entraron 1.353 fotos de 524 especies. El examen perdió 247 fotos.
 
 Al entrenar la capa hacemos dos cosas más. Descontamos cuántas fotos tiene cada especie: sin eso, ante la duda gana la más fotografiada. Y una
-quinta parte de cada respuesta se reparte entre las especies que el ojo grande ve parecidas. Lo probamos con 5.025 especies, dejándoles a 609
-entre 1 y 20 fotos a propósito: esas pasaron de 39,2 % a 54,5 % de aciertos, y las demás, de 81,0 % a 80,1 %.
+quinta parte de cada respuesta se reparte según qué tanto se parece esa especie a cada una, ella incluida, para el ojo grande: a las otras les llega
+un 7 %. Lo probamos con 5.025 especies, dejándoles a 609 entre 1 y 20 fotos a propósito: esas pasaron de 39,2 % a 54,5 % de aciertos, y las demás,
+de 81,0 % a 80,1 %. Casi todo viene del descuento, que él solo ya da 54,4 %; el reparto baja un poco más el error.
 
 ## Cómo se midió
 
@@ -62,8 +67,8 @@ entre 1 y 20 fotos a propósito: esas pasaron de 39,2 % a 54,5 % de aciertos, y 
   Macaulay; las de Xeno-canto e iNaturalist, hasta enero), [Perch 2](https://arxiv.org/abs/2508.04665) se publicó en agosto de 2025 y BioCLIP 2.5, el
   10 de febrero de 2026. De Bio-DINO no hay fecha de los datos, solo que se publicó el 31 de julio: por eso las fotos tomadas desde agosto se
   cuentan aparte.
-- **Con otras personas.** Quien está en el examen no entrena, y en las fotos cuenta una sola por observación. También se buscaron sus otras cuentas (49), los audios subidos dos veces y lo
-  grabado el mismo día en el mismo sitio (`limpieza.py`).
+- **Con otras personas.** Quien está en el examen no entrena, y en las fotos cuenta una sola por observación. También se buscaron sus otras cuentas (49), los audios subidos dos veces, lo
+  grabado el mismo día en el mismo sitio y sus fotos en Commons, donde a veces firman con otro nombre (`limpieza.py`).
 - **Una sola vez.** Todo se escogió y se calibró con otras personas ("ajuste"). El examen se contestó al final, con todo congelado, y las
   respuestas quedaron guardadas una por una.
 - **Lo que la página rechaza cuenta como error**, aunque la especie fuera la correcta.
@@ -89,7 +94,7 @@ Los exámenes:
 - "Con lugar" usa el punto exacto y la fecha. Si en la página se escoge un país entero, el lugar ayuda menos; eso no lo medimos.
 - El modelo de lugar pudo conocer parte de las observaciones del examen. Por eso siempre damos también la cifra sin lugar.
 - De las especies que nadie grabó ni fotografió desde marzo de 2026 no hay ninguna cifra. Tampoco de unas 70 con tan pocas fotos que se
-  dejaron todas para entrenar.
+  dejaron todas para entrenar, ni de las 67 cuyas únicas fotos de examen eran de las 15 personas que pasaron a entrenar.
 
 ## Lo que probamos y no sirvió
 
@@ -102,7 +107,7 @@ Se probó con las personas de ajuste. Lo dejamos escrito para que nadie lo repit
 | Otras diez formas de juntar los tramos: el promedio, el máximo, la probabilidad de cada tramo, que pesen más los primeros, y mezclas | La mejor sube 0,3 puntos, dentro del ruido |
 | Mirar la foto también en espejo | No mueve el resultado |
 | Entrenar el ojo también con los recortes | Baja de 86,0 % a 85,6 % en 800 especies |
-| Un adaptador más ancho en el ojo: 8.192 en vez de 4.096 | Acierta 75,9 % contra 75,8 % y pesa el doble. De 1.024 a 4.096 sí se notó: 74,9 % a 75,8 % |
+| Un adaptador más ancho en el ojo: 8.192 en vez de 4.096 | Acierta 75,9 % contra 75,8 % y pesa el doble. De 1.024 a 4.096 sí se notó: 74,9 % a 75,8 %. Se probaron mientras bajaban más fotos (168.000, 183.000 y 192.000): parte de la diferencia puede ser de ahí |
 | Entrenar el ojo tres veces, de maneras distintas, y promediar | El mejor solo acierta 75,9 % y los mejores dos juntos, 76,1 %, con el mismo error: quedó uno |
 | Buscar en Observation.org fotos de las 1.607 especies que tienen menos de 12 | De 8,77 millones de observaciones con foto, solo unas 760 son de ellas, y muchas prohíben obras derivadas |
 | Otras nueve fórmulas para el lugar, contando qué tan común es cada ave por mes | Ninguna mejora la actual |
@@ -123,7 +128,7 @@ Cada script explica arriba qué necesita y qué deja. Todos se pueden cortar y v
 |---|---|---|
 | Lista de especies y nombres | `.venv` | `inat_taxones.py`, `lista_maestra.py`, `armar_fichas.py` |
 | Qué fotos y qué cantos | `.venv` | `bajar_catalogo.py`, `listar_fotos.py`, `listar_no_aves_foto.py`, `listar_sonido.py`, `listar_escuela.py`, `listar_no_aves.py`, `listar_ruido.py`, `listar_examen.py` |
-| Bajarlos | `.venv` | `fotos.py`, `listar_commons.py`, `bajar_sonidos.py`, `audios_repetidos.py` |
+| Bajarlos | `.venv` | `fotos.py`, `listar_commons.py`, `listar_fotos.py unicas`, `bajar_sonidos.py`, `audios_repetidos.py` |
 | Preparar los modelos de partida | `.venv` | `armar_perch.py`, `armar_navegador.py --original`, `exportar_ojo.py`, `exportar_ojo_grande.py`, `nombres_ojo.py --exportar`, `armar_mapa.py`, `entrenar_recorte.py`, `atencion.py --comprimir` |
 | Medir qué tan fuerte suena cada tramo | `.venv` | `volumen.py` |
 | Oír y mirar todo | `.venv-gpu` | `escuchar.py --liviano`, `ver_fotos.py --de-a-varias`, `ver_fotos.py --grande`, `nombres_ojo.py` |

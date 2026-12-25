@@ -57,17 +57,22 @@ def quien(x):
     return n if n and ("persona" not in x or " " in x["autor"].strip() or len(n) > 8) else x.get("persona", x["autor"])
 
 
+def senas(x):
+    """Por donde se reconoce a la persona: su nombre y, en las fotos, tambien su cuenta. En Commons puede salir con otro nombre."""
+    return {quien(x), x.get("persona") or quien(x)}
+
+
 def limpiar(filas, examen):
-    """Sin nadie que se llame como alguien del examen y sin nada que pueda ser el mismo pajaro."""
-    gente = {quien(x) for x in examen}
-    filas = [x for x in filas if quien(x) not in gente]
+    """Sin nadie que este en el examen, por su nombre o por su cuenta, y sin nada que pueda ser el mismo pajaro."""
+    gente = {q for x in examen for q in senas(x)}
+    filas = [x for x in filas if not senas(x) & gente]
     return [x for x, c in zip(filas, choca(filas, examen)) if not c]
 
 
 def sin_repetir(filas, examen):
     """Para el examen de fotos de especies raras: quien aporto la foto puede entrenar con otras especies, pero con nada de esa."""
-    pares = {(x["especie"], quien(x)) for x in examen}
-    filas = [x for x in filas if (x["especie"], quien(x)) not in pares]
+    pares = {(x["especie"], q) for x in examen for q in senas(x)}
+    filas = [x for x in filas if not any((x["especie"], q) in pares for q in senas(x))]
     return [x for x, c in zip(filas, choca(filas, examen)) if not c]
 
 

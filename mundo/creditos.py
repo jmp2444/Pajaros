@@ -76,12 +76,12 @@ def main():
         if ruta.exists():
             with np.load(ruta) as z:
                 ids |= set(z["entreno"].tolist())
-    listas, extra, commons = leer_lista(), *([x for x in leer_lista(DATOS / f"fotos_{q}.csv.gz") if int(x["foto"]) in ids] for q in ("extra", "commons"))
+    listas, extra, *otras = leer_lista(), *([x for x in leer_lista(DATOS / f"fotos_{q}.csv.gz") if int(x["foto"]) in ids] for q in ("extra", "unicas", "commons"))
     with gzip.open(DATOS / "fotos_extra_usadas.csv.gz", "wt", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(extra[0]))
         w.writeheader()
         w.writerows(extra)
-    foto = [x for x in listas if int(x["foto"]) in ids] + extra + commons
+    foto = [x for x in listas if int(x["foto"]) in ids] + extra + sum(otras, [])
     foto_examen = [x for x in listas if x["parte"] == "examen"] + leer_lista(DATOS / "fotos_raras.csv.gz")
     gente = defaultdict(Counter)
     for tipo, filas in (("canto", canto + viejas + examen + las_que_validan()), ("foto", foto + foto_examen)):

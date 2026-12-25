@@ -9,6 +9,7 @@ from comun import DATOS, leer
 from entrenar_oido import ENTRENA, del_examen, las_que_validan, para_entrenar
 from fotos import leer_lista
 from limpieza import choca, fotos_limpias, limpiar, otras_cuentas, quien, sin_repetir
+from listar_fotos import quienes_pasan
 from listar_sonido import persona
 from medir_foto import una_por_observacion
 
@@ -65,6 +66,34 @@ def test_quien_esta_en_el_examen_de_raras_no_entrena_con_esa_especie():
         quedan = fotos_limpias(leer_lista(parte=parte), parte)
         assert len(quedan) > 0.9 * len(leer_lista(parte=parte)) and not pares(quedan) & pares(raras)
         assert not {x["foto"] for x in quedan} & {x["foto"] for x in raras}
+
+
+def test_la_misma_cuenta_con_otro_nombre_no_entrena():
+    foto = lambda e, autor, cuenta: fila(e, "2019-01-01", "50", "3", autor) | {"persona": cuenta}
+    examen = [foto("Turdus fuscater", "James Eaton", "9") | {"fecha": "2026-05-01"}]
+    otra, ajena = foto("Turdus merula", "james_birdtourasia", "9"), foto("Turdus merula", "Ana", "10")
+    assert limpiar([otra, ajena], examen) == [ajena]
+    assert sin_repetir([otra, ajena, foto("Turdus fuscater", "james_birdtourasia", "9")], examen) == [otra, ajena]
+
+
+def test_nadie_del_examen_de_fotos_entrena_por_ninguna_lista():
+    examen, raras = leer_lista(parte="examen"), leer_lista(DATOS / "fotos_raras.csv.gz")
+    gente, pares, numeros = {x["persona"] for x in examen}, {(x["especie"], x["persona"]) for x in raras}, {x["foto"] for x in examen + raras}
+    assert len(examen) > 16000
+    for lista in ("fotos_unicas", "fotos_commons"):
+        filas = leer_lista(DATOS / f"{lista}.csv.gz")
+        quedan = fotos_limpias(filas)
+        assert len(quedan) > 1000 and len({x["foto"] for x in filas}) == len(filas)
+        assert not {x["persona"] for x in quedan} & gente and not {(x["especie"], x["persona"]) for x in quedan} & pares and not {x["foto"] for x in quedan} & numeros
+        assert not any(re.search(r"\bnd\b", x["licencia"].lower()) for x in filas)
+    pasan = {x["persona"] for x in leer(DATOS / "pasan_a_entrenar.csv")}
+    assert pasan and not pasan & {x["persona"] for x in leer_lista() if x["parte"] != "entrena"} and pasan & {x["persona"] for x in leer_lista(DATOS / "fotos_unicas.csv.gz")}
+
+
+def test_pasan_a_entrenar_las_menos_personas_que_alcancen():
+    solo_de = {1: {"a", "b"}, 2: {"b", "c"}, 3: {"c"}, 4: {"d"}, 5: {"d"}}
+    assert quienes_pasan(solo_de, {1: 9, 2: 1, 3: 2, 4: 7, 5: 0}) == [2, 5, 1]              # 5 cubre lo mismo que 4 y no saca nada del examen
+    assert quienes_pasan({}, {}) == []
 
 
 def test_el_mismo_audio_se_reconoce_aunque_el_archivo_este_corrido():

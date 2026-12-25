@@ -14,6 +14,10 @@ las fotos tomadas desde agosto, que esa red no pudo ver de ninguna manera.
   python mundo/listar_fotos.py raras
       -> mundo/datos/fotos_raras.csv.gz   segundo examen: hasta 3 fotos de las especies que el primero no alcanza a tocar.
          Aqui la persona puede entrenar con otras especies, pero con ninguna otra foto de esa (limpieza.sin_repetir)
+  python mundo/listar_fotos.py unicas          va despues de listar_commons.py, y antes de contestar ningun examen
+      -> mundo/datos/fotos_unicas.csv.gz  mas fotos de las especies que tienen menos de 12. De algunas vivas las unicas fotos libres son de
+         alguien que el sorteo dejo en el examen o en el ajuste: esa persona sale de ahi y pasa a entrenar
+      -> mundo/datos/pasan_a_entrenar.csv quienes son. Sus fotos de examen y de ajuste salen de fotos_mundo.csv.gz
 """
 import argparse
 import csv
@@ -238,6 +242,62 @@ def raras():
           f"{sum(usan[e][p] for e, p in set(zip(t.especie, t.persona)))} fotos de {sum(map(Counter.total, usan.values()))}")
 
 
+def quienes_pasan(solo_de, prueban):
+    """Las menos personas que alcanzan para que toda especie tenga de quien aprender. solo_de: {persona: especies sin fotos que ella si tiene};
+    prueban: cuantas fotos suyas hay en el examen y en el ajuste. Primero quien cubre mas especies y, si empatan, quien menos fotos saca de alla."""
+    faltan, pasan = set().union(*solo_de.values()), []
+    while faltan:
+        p = max(solo_de, key=lambda p: (len(solo_de[p] & faltan), -prueban[p], -p))
+        pasan.append(p)
+        faltan -= solo_de[p]
+    return pasan
+
+
+def unicas(menos_de=12, tope=15):
+    from limpieza import cuales_limpias
+    vivas, numero = np.array([x["extinta"] == "0" for x in aves()]), {x["nombre_cientifico"]: i for i, x in enumerate(aves())}
+    commons = leer_lista(DATOS / "fotos_commons.csv.gz")
+    hay = sum(np.bincount(cuales_limpias(x)[1], minlength=len(vivas)) for x in ("fotos_mundo", "fotos_extra", "fotos_commons"))
+    o, f = pq.read_table(CALCULOS / "obs.parquet"), pq.read_table(CALCULOS / "fotos.parquet")
+    o = o.filter(cuenta.is_in(o["especie"], pa.array(np.flatnonzero((hay < menos_de) & vivas).astype(np.int32)))).to_pandas()
+    t = f.filter(cuenta.is_in(f["licencia"], pa.array(sorted(LIBRES)))).to_pandas().merge(o, on="llave")
+    lista = leer_lista()
+    prueban, donde = Counter(int(x["persona"]) for x in lista if x["parte"] != "entrena"), {int(x["persona"]): x for x in lista if x["parte"] != "entrena"}
+    # las especies que se quedan sin ninguna foto si no se toca a los de las pruebas
+    libres, solo_de = set(t[~t.persona.isin(prueban)].especie), defaultdict(set)
+    for e, p in zip(t.especie, t.persona):
+        if not hay[e] and e not in libres:
+            solo_de[p].add(e)
+    pasan = quienes_pasan(solo_de, prueban)                        # al volver a correrlo ya no estan en las pruebas: no pasa nadie mas
+    if pasan:
+        with open(DATOS / "pasan_a_entrenar.csv", "w", encoding="utf-8", newline="") as arch:
+            w = csv.writer(arch)
+            w.writerow(["persona", "autor", "estaba", "fotos", "especies_que_solo_tiene_ella"])
+            for p in pasan:
+                w.writerow([p, donde[p]["autor"], donde[p]["parte"], prueban[p], "; ".join(sorted(aves()[e]["nombre_cientifico"] for e in solo_de[p]))])
+    # lo que ya esta en las otras listas o ya trajo Commons no se repite
+    ya = {int(x["foto"]) for q in ("fotos_mundo", "fotos_extra", "fotos_raras") for x in leer_lista(DATOS / f"{q}.csv.gz")}
+    de_commons = {(numero[x["especie"]], x["persona"], x["fecha"]) for x in commons}
+    t = t[~t.persona.isin(set(prueban) - set(pasan)) & ~t.foto.isin(ya)]
+    t = t[[(e, str(p), str(np.datetime64(int(d), "D"))) not in de_commons for e, p, d in zip(t.especie, t.persona, t.fecha)]]
+    t["azar"] = np.random.default_rng(SEMILLA).random(len(t))
+    t = t.sort_values(["especie", "posicion", "azar"])
+    t["vuelta"] = t.groupby(["especie", "persona"]).cumcount()
+    t = t.sort_values(["especie", "vuelta", "posicion", "azar"])
+    t["puesto"] = t.groupby("especie").cumcount()
+    t = t[t.puesto < tope].assign(parte="entrena")
+    guardar_lista(DATOS / "fotos_unicas.csv.gz", t.sort_values(["puesto", "azar"]), nombres(set(t.persona)))
+    if pasan:
+        fuera = {str(p) for p in pasan}
+        with gzip.open(DATOS / "fotos_mundo.csv.gz", "wt", encoding="utf-8", newline="") as arch:
+            w = csv.DictWriter(arch, fieldnames=list(lista[0]))
+            w.writeheader()
+            w.writerows(x for x in lista if x["persona"] not in fuera)
+    print(f"{len(pasan)} personas pasan a entrenar: salen {sum(prueban[p] for p in pasan if donde[p]['parte'] == 'examen')} fotos del examen y "
+          f"{sum(prueban[p] for p in pasan if donde[p]['parte'] == 'ajuste')} del ajuste")
+    print(f"fotos_unicas: {len(t)} fotos de {t.especie.nunique()} especies; {t[hay[t.especie] == 0].especie.nunique()} no tenian ninguna")
+
+
 def nombres(personas):
     with isal.igzip.open(CATALOGO / "observers.csv.gz", "rt", encoding="utf-8") as arch:
         return {int(x["observer_id"]): x["name"] or x["login"] for x in csv.DictReader(arch, delimiter="\t") if int(x["observer_id"]) in personas}
@@ -257,5 +317,5 @@ def guardar_lista(ruta, t, nombre):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("paso", choices=["observaciones", "fotos", "sortear", "raras"])
+    ap.add_argument("paso", choices=["observaciones", "fotos", "sortear", "raras", "unicas"])
     globals()[ap.parse_args().paso]()

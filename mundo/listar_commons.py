@@ -3,7 +3,8 @@
 Casi todas las fotos salen de iNaturalist, pero de muchas especies vivas no hay ninguna que sirva. Aqui se mira en Commons la
 categoria de cada una (la de su nombre cientifico y la que diga Wikidata) y se deja lo que parece foto de un ave viva: JPG, tomada
 entre 1990 y febrero de 2026, sin palabras de lamina, mapa, huevo o museo. Lo que Commons copio de iNaturalist solo se trae si no esta ya
-en las otras listas. Despues limpieza.py saca lo que se parezca a los examenes.
+en las otras listas, ni siquiera entre lo que se aparto por parecerse a un examen. De esas copias se busca de quien son, donde y cuando se
+tomaron: quien en Commons sale como "James" puede estar en el examen con otro nombre. Despues limpieza.py saca lo que se parezca a los examenes.
 
 Deja mundo/datos/fotos_commons.csv.gz, con las columnas de las otras listas mas el titulo del archivo en Commons, y las fotos en
 data/mundo_fotos. El numero de cada foto es el de su pagina en Commons mas 10^12, para que no choque con los de iNaturalist.
@@ -22,20 +23,24 @@ import html
 import json
 import re
 import time
+import unicodedata
 from collections import defaultdict
+from datetime import date, timedelta
 
 import numpy as np
 import requests
 
-from comun import CABECERA, CALCULOS, DATOS, aves
+from comun import CABECERA, CALCULOS, DATOS, RAIZ, aves
 from fotos import CARPETA, leer_lista, ruta_foto
 from limpieza import cuales_limpias, sin_derivadas
+from listar_sonido import persona
 
 SALIDA, CRUDO = DATOS / "fotos_commons.csv.gz", DATOS / "crudo" / "commons.json"
 CAMPOS = ["parte", "especie", "foto", "ext", "persona", "autor", "licencia", "lat", "lon", "fecha", "titulo", "url"]
 NO_ES = re.compile(r"\b(map|range|distribution|egg|eggs|nest|nests|skull|skeleton|bones?|specimens?|skins?|holotype|syntype|lectotype|museum|naturalis|mus[eé]um|"
                    r"nhm|mhnt|zoologicum|taxiderm\w*|stuffed|mounted|feathers?|stamps?|illustrations?|drawings?|paintings?|plates?|lithographs?|engravings?|watercolou?rs?|"
                    r"keulemans|gould|monograph|biodiversity heritage|sculptures?|logo|coat of arms|sonograms?|spectrograms?|fossils?)\b", re.I)
+CUENTA = re.compile(r"inaturalist\.org/(?:users|people)/([\w.-]+)")
 SIRVE = re.compile(r"^(cc0|cc[ -]by([ -]sa)?|public domain|pdm|no restrictions|attribution)", re.I)
 s = requests.Session()
 s.headers.update(CABECERA)
@@ -110,17 +115,78 @@ def texto(m, clave):
     return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", str(m.get(clave, {}).get("value", "")))).split())
 
 
-def fila(especie, p, tenemos=()):
-    """La foto como una fila de las listas, o por que no sirve. tenemos: los numeros de las fotos de iNaturalist que ya estan."""
+def datos(p):
+    return (p.get("imageinfo") or [{}])[0].get("extmetadata", {})
+
+
+def copia(p):
+    """El numero que tenia en iNaturalist una foto que Commons copio de alla, o None."""
+    m = datos(p)
+    de_alla = "inaturalist" in f"{p['title']} {texto(m, 'Categories')} {texto(m, 'Credit')}".lower()
+    n = re.search(r"inaturalist\.org/photos/(\d+)", m.get("Credit", {}).get("value", "")) or de_alla and re.search(r"(\d{6,})\.jpe?g$", p["title"], re.I)
+    return int(n[1]) if n else None
+
+
+def enlazada(p):
+    """La cuenta de iNaturalist que enlaza el autor o el credito, por su numero o por su nombre de usuario; o None."""
+    u = CUENTA.search(" ".join(datos(p).get(k, {}).get("value", "") for k in ("Artist", "Credit")))
+    return u[1] if u else None
+
+
+def originales(numeros):
+    """{foto: (cuenta, lat, lon, fecha)} de las que estan en el catalogo abierto de iNaturalist."""
+    import duckdb
+    r = duckdb.sql(f"SELECT f.foto, o.persona, o.lat, o.lon, o.fecha FROM '{(CALCULOS / 'fotos.parquet').as_posix()}' f JOIN '{(CALCULOS / 'obs.parquet').as_posix()}' o "
+                   f"USING (llave) WHERE f.foto IN ({','.join(map(str, numeros)) or 'NULL'})").fetchall()
+    return {n: (str(q), "" if la is None else f"{la:.3f}", "" if lo is None else f"{lo:.3f}", (date(1970, 1, 1) + timedelta(d)).isoformat()) for n, q, la, lo, d in r}
+
+
+def partes(nombre):
+    """Las palabras de un nombre, sin tildes y sin las muy cortas."""
+    n = unicodedata.normalize("NFKD", html.unescape(nombre)).encode("ascii", "ignore").decode().lower().replace("'", "")
+    return {x for x in re.split(r"[^a-z]+", n) if len(x) > 2}
+
+
+def mismo_nombre(a, b):
+    """Si un nombre esta dentro del otro, con dos palabras o mas: "Forest Jarvis" y "Forest Botial-Jarvis", "Adri Constantino" y "Adrian
+    Constantino", "James Eaton from Kuala Lumpur" y "James Eaton". Puede juntar a dos personas distintas: aqui eso solo cuesta unas fotos."""
+    a, b = sorted((partes(a), partes(b)), key=len)
+    igual = lambda x, y: x == y or min(len(x), len(y)) > 3 and (x.startswith(y) or y.startswith(x))
+    return len(a) > 1 and all(any(igual(x, y) for y in b) for x in a)
+
+
+def cuentas_de(textos, enlaces):
+    """{nombre sin tildes ni espacios: numero de la cuenta de iNaturalist}. enlaces: nombres de usuario que hay que buscar. textos: los autores
+    de Commons; de esos solo importa si se llaman como alguien de los examenes o de ajuste."""
+    prueban = {x["persona"] for lista, parte in (("fotos_mundo", "examen"), ("fotos_mundo", "ajuste"), ("fotos_raras", None)) for x in leer_lista(DATOS / f"{lista}.csv.gz", parte)}
+    enlaces, textos, sale, suyos, nombres = {persona(x) for x in enlaces}, {persona(x): x for x in textos if persona(x)}, {}, {}, {}
+    with gzip.open(RAIZ / "modelos_base" / "inat_catalogo" / "observers.csv.gz", "rt", encoding="utf-8", newline="") as f:
+        for x in csv.reader(f, delimiter="\t", quoting=csv.QUOTE_NONE):
+            if persona(x[1]) in enlaces:
+                sale[persona(x[1])] = x[0]
+            if x[0] in prueban:
+                suyos |= {persona(q): x[0] for q in x[1:3] if persona(q)}
+                if len(partes(x[2])) > 1:
+                    nombres[x[0]] = x[2]
+    for a, escrito in textos.items():
+        cuenta = sale.get(a) or suyos.get(a) or next((c for c, n in nombres.items() if mismo_nombre(escrito, n)), None)
+        if cuenta:
+            sale[a] = cuenta
+    return sale
+
+
+def fila(especie, p, tenemos=(), copias={}, cuentas={}):
+    """La foto como una fila de las listas, o por que no sirve. tenemos: los numeros de las fotos de iNaturalist que ya estan en las listas, sirvan
+    o no; copias: originales(); cuentas: cuentas_de()."""
     i = (p.get("imageinfo") or [{}])[0]
-    m = i.get("extmetadata", {})
+    m = datos(p)
     # de las que miden menos de 500 pixeles no hay miniatura, y Commons no deja bajar originales a un programa
     if i.get("mime") != "image/jpeg" or min(i.get("width", 0), i.get("height", 0)) < 300 or "/thumb/" not in i.get("thumburl", ""):
         return "no es JPG o es muy pequena"
     if NO_ES.search(" ".join([p["title"], *(texto(m, k) for k in ("Categories", "Credit", "ImageDescription"))])):
         return "lamina, mapa o museo"
-    copia = re.search(r"inaturalist\.org/photos/(\d+)", m.get("Credit", {}).get("value", "")) or "naturalist" in texto(m, "Categories") and re.search(r"(\d{6,})\.jpe?g$", p["title"], re.I)
-    if copia and int(copia[1]) in tenemos:
+    n = copia(p)
+    if n in tenemos:
         return "ya estaba en iNaturalist"
     licencia = texto(m, "LicenseShortName")
     if not SIRVE.match(licencia) or sin_derivadas(licencia) or re.search(r"\bnc\b", licencia.lower()):
@@ -129,12 +195,23 @@ def fila(especie, p, tenemos=()):
     dia = re.search(r"\b((?:19|20)\d\d)[-:](\d\d)[-:](\d\d)", d)
     ano = re.search(r"\b((?:19|20)\d\d)\b", d)
     fecha = "-".join(dia.groups()) if dia else f"{ano[1]}-00-00" if ano else "" if re.match("public|pdm", licencia, re.I) else texto(m, "DateTime")[:10]     # sin fecha, la de subirla
-    if not "1990" <= fecha < ("2026-03-01" if dia else "2026"):
-        return "fecha"
-    autor = texto(m, "Artist")[:100] or "sin nombre"
+    autor, enlace = texto(m, "Artist")[:300], enlazada(p)
+    if not autor and re.match("cc[ -]by|attribution", licencia, re.I):
+        return "sin autor"
     lat, lon = (texto(m, k) if re.fullmatch(r"-?\d+(\.\d+)?", texto(m, k)) else "" for k in ("GPSLatitude", "GPSLongitude"))
-    return {"parte": "entrena", "especie": especie, "foto": 10 ** 12 + p["pageid"], "ext": "jpg", "persona": f"commons {autor}", "autor": autor,
+    cuenta = enlace if enlace and enlace.isdigit() else cuentas.get(persona(enlace or autor)) or cuentas.get(persona(autor))
+    if n in copias:
+        cuenta, lat, lon, fecha = copias[n]
+    if not "1990" <= fecha < ("2026-03-01" if dia or n in copias else "2026"):
+        return "fecha"
+    return {"parte": "entrena", "especie": especie, "foto": 10 ** 12 + p["pageid"], "ext": "jpg", "persona": cuenta or f"commons {autor}", "autor": autor or "sin nombre",
             "licencia": "PD" if re.match("public|pdm|no rest", licencia, re.I) else licencia, "lat": lat, "lon": lon, "fecha": fecha, "titulo": p["title"], "url": i["thumburl"]}
+
+
+def todas(lista):
+    """Los numeros de todas las fotos de una lista, sirvan o no. Sin abrirla entera: la grande no cabe comoda en la memoria."""
+    with gzip.open(DATOS / f"{lista}.csv.gz", "rt", encoding="utf-8", newline="") as f:
+        return {int(x["foto"]) for x in csv.DictReader(f)}
 
 
 def escribir_lista(filas):
@@ -169,8 +246,7 @@ def main():
     args = ap.parse_args()
     if args.revisar:
         return revisar()
-    tenemos = [cuales_limpias(x) for x in ("fotos_mundo", "fotos_extra")]
-    hay, tenemos = sum(np.bincount(e, minlength=len(aves())) for _, e in tenemos), {n for f, _ in tenemos for n in f.tolist()}
+    hay = sum(np.bincount(cuales_limpias(x)[1], minlength=len(aves())) for x in ("fotos_mundo", "fotos_extra"))
     faltan = [a for a, n in zip(aves(), hay) if n <= args.hasta and a["extinta"] != "1"]
     print(f"{len(faltan)} especies vivas con {args.hasta} fotos o menos", flush=True)
     if not CRUDO.exists():
@@ -185,11 +261,14 @@ def main():
         for e in {crudo["por"][c] for c in texto(p["imageinfo"][0].get("extmetadata", {}), "Categories").split("|") if c in crudo["por"]}:
             suyos[e].append(p)
     inicio = time.time()
+    tenemos = todas("fotos_mundo") | todas("fotos_extra") | todas("fotos_raras")
+    copias = originales({copia(p) for p in crudo["archivos"]} - {None})
+    cuentas = cuentas_de({texto(datos(p), "Artist") for p in crudo["archivos"]}, {enlazada(p) for p in crudo["archivos"]} - {None})
     filas, no, ya = [], {}, set()
     for a in faltan:
         suyas = []
         for p in suyos[a["nombre_cientifico"]]:
-            x = fila(a["nombre_cientifico"], p, tenemos)
+            x = fila(a["nombre_cientifico"], p, tenemos, copias, cuentas)
             if isinstance(x, str):
                 no[x] = no.get(x, 0) + 1
             elif x["foto"] not in ya:
