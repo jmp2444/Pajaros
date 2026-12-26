@@ -16,7 +16,9 @@ El repo es del equipo: nada de esto se hace sin su sí, uno por uno.
 |---|---|---|---|
 | Fusionar el PR #3 | botón Merge, cuando el equipo lo revise | `main` queda con la carpeta `mundo/` y la página nueva. Cinco autores firman con su correo en Xeno-canto o iNaturalist, y así salen en las listas de `mundo/datos/` | el botón Revert del PR |
 | Compartir los modelos | `mundo/armar_publicacion.py` los junta en `huggingface/mundo/`; después, `hf upload` a un repositorio nuevo | Pesos públicos con licencia CC BY-NC-SA 4.0. Va después del código: la ficha manda a leer `mundo/README.md` | borrar ese repositorio |
-| Copia de respaldo | la rama, los modelos y la página, en una carpeta nueva del disco externo | Unos 4 GB, con lo necesario para seguir entrenando. Hoy todo esto está solo en este computador | borrar esa carpeta |
+
+**Respaldo del 26-dic:** `_respaldo-aves-2026-12-25`, en la carpeta `Proyectos` del disco externo (12 GB, 15.822 archivos comprobados por huella). Trae el git completo,
+los modelos, la página, las listas y los cálculos; su `LEEME.md` dice cómo abrirlo. No trae las redes base, los audios ni las fotos.
 
 **Lo publicado el 26-dic:** versión `00493a83` de Cloudflare. Los 139 archivos en vivo son iguales a los de aquí; en Chrome respondió bien un canto y una foto,
 y la de Bogotá, sus 6 cantos y una foto. Para volver a la del 19-dic: `npx wrangler rollback 446aa7e4-c9d3-40f9-8015-14b682904797` desde `web/`. Una de cinco
