@@ -134,6 +134,18 @@ la segunda y sigue con un hilo. No sirve `require-corp`: bloquea los cantos de X
 | `onnx.js` | abrirlos gastando menos memoria |
 | `completo.js` | cliente del motor grande (`mundo/servidor.py`) |
 | `servicio.js` | abrir la página sin conexión |
+| `mundo.css` | cómo se ve. Parte de `../guia.css`, que es de la página de Bogotá y no se toca |
+| `letra/` | Alegreya para los títulos y los nombres científicos: dos archivos de 23 KB con las letras del español y del latín, y su licencia |
+
+## Cómo se ve
+
+- **El verde es el escenario, el papel es lo que sale.** La franja verde de cada pestaña (`.escena`) tiene la única cosa que hay que hacer ahí: grabar,
+  poner la foto o buscar. Debajo, en papel, la respuesta, que es la única hoja blanca.
+- **El naranja es del canto:** el botón de grabar, los sonidos fuertes del dibujo, la primera ave de la línea de tiempo y el botón principal de las otras pestañas. No se usa para adornar.
+- **La portada se recoge** cuando hay un canto o una foto puestos, o en "Las aves", para que la respuesta quepa en la primera pantalla.
+- **Las fotos no se recortan** en la respuesta ni en la ficha: a un ave se la reconoce también por la cola y las patas.
+- **La letra** sale de Alegreya en `github.com/google/fonts`, con `fontTools`: grosor 800 y cursiva 500, de U+0020 a U+017F y la puntuación. Si falta una letra
+  la pone Palatino o Georgia.
 
 ## Lo que conviene saber
 

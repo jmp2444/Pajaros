@@ -28,6 +28,9 @@ module.exports = async () => {
     await canto(p);
     let t = await respuesta(p);
     ok(/Copetón/.test(t) && /Zonotrichia capensis/.test(t) && /\d+\s%/.test(t) && /Tuve en cuenta el lugar: Bogotá/.test(t), `${ancho}: ave`, t.split("\n").filter(Boolean)[1]);
+    const letrero = await p.evaluate(() => { const q = document.querySelector("#quien").getBoundingClientRect(); return [q.top - document.querySelector("nav").getBoundingClientRect().bottom, innerHeight - q.bottom].map(Math.round); });
+    ok(letrero.every(x => x >= 0), `${ancho}: al llegar la respuesta se ve el letrero con el nombre, sin taparlo las pestañas`, `a ${letrero[0]} px de ellas`);
+    await foto(p, `llega_${ancho}`, false);
     ok(await p.locator("#respuesta .opciones li").count() === 5 && await p.locator("#respuesta figcaption a").count() >= 1, `${ancho}: 5 parecidas y foto con crédito`);
     await foto(p, `ave_${ancho}`);
     await canto(p, "amenazada");

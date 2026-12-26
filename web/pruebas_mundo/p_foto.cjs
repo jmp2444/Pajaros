@@ -53,10 +53,13 @@ module.exports = async () => {
     ok((await cuadro()).ancho === 900, `${ancho}: y no recorta`);
 
     // un ave chiquita: el cuadro se acerca solo. Una vista del centro y una del recorte
+    await p.waitForTimeout(1500);                                            // que termine de bajar a la respuesta: nadie escoge otra foto antes
     await subir("chiquita.png");
     await ubicada();
     c = await cuadro();
     ok(alAve(c) < 60 && c.ancho > 300 && c.ancho < 560, `${ancho}: el cuadro se acerca solo al ave`, `de 1200 a ${c.ancho.toFixed(0)} px, a ${alAve(c).toFixed(0)} px del centro del ave`);
+    const caben = await p.waitForFunction(() => { const c = document.querySelector("#cuadro").getBoundingClientRect(), n = document.querySelector("nav").getBoundingClientRect(); return c.top >= n.bottom && c.bottom <= innerHeight; }, null, { timeout: 5000 }).then(() => true, () => false);
+    ok(caben, `${ancho}: al cambiar la foto después de una respuesta, la nueva queda a la vista`);
     await foto(p, `acerca_solo_${ancho}`, false);
     ok(await reconocer() === nombres[K.chiquita] && await pasadas() === 3, `${ancho}: acierta, y miró esa foto dos veces`, `${nombres[K.chiquita]}, ${await pasadas() - 1} vistas`);
     await p.waitForTimeout(2600);

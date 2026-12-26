@@ -23,9 +23,14 @@ function pastilla(texto, numero, alTocar) {
 }
 const espera = ms => new Promise(listo => setTimeout(listo, ms));
 const suave = () => (matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth");
+const verLienzo = () => $("lienzo").scrollIntoView({ behavior: suave(), block: "nearest" });
+// con un audio puesto la portada se recoge, y la bajada que ya iba en camino dejaba el dibujo y el nombre del ave debajo de las pestañas
+const portadaQuieta = () => Promise.allSettled(document.querySelector(".portada").getAnimations({ subtree: true }).map(x => x.finished));
 const bajarARespuesta = () => $("respuesta").scrollIntoView({ behavior: suave(), block: "start" });
 
-function limpiar(texto) {
+// abierto: el lienzo oscuro del dibujo. Cerrado solo queda el mensaje sobre el verde
+function limpiar(texto, abierto = false) {
+  $("lienzo").classList.toggle("abierto", abierto);
   actual = null;
   callar();
   $("largo").style.width = "";
@@ -44,7 +49,8 @@ function noPude(titulo, detalle) { limpiar(); decir(titulo, detalle); marcar(); 
 function cancelar() { turno++; noPude(INICIO); $("grabar").focus({ preventScroll: true }); }
 
 // ---------- dibujo
-const PALETA = [[10, 8, 7], [38, 20, 46], [104, 32, 74], [184, 60, 58], [242, 140, 72], [255, 238, 200]];
+// del verde del monte de noche al naranja del canto. Siempre más claro donde suena más fuerte
+const PALETA = [[13, 36, 25], [17, 50, 37], [30, 80, 59], [92, 114, 66], [245, 160, 76], [255, 241, 208]];
 const COLORES = Uint8ClampedArray.from({ length: 1024 }, (_, k) => {
   if (k % 4 === 3) return 255;
   const x = (k >> 2) / 255.01 * (PALETA.length - 1), i = x | 0;
@@ -135,10 +141,10 @@ function ponerEjes() {
 // ---------- reconocer
 async function reconocer(archivo, { sonar, ...origen } = {}) {
   const { dice, grabado } = origen, mio = ++turno, sigo = () => mio === turno, a = $("audio");
-  const poner = cosa => { if (url) URL.revokeObjectURL(url); a.src = url = URL.createObjectURL(cosa); a.hidden = false; };
-  limpiar("Leyendo el audio…");
+  const poner = cosa => { if (url) URL.revokeObjectURL(url); a.src = url = URL.createObjectURL(cosa); a.hidden = false; portadaQuieta().then(() => sigo() && verLienzo()); };
+  limpiar("Leyendo el audio…", true);
   $("parar").hidden = false;
-  $("lienzo").scrollIntoView({ behavior: suave(), block: "nearest" });      // el canto se escogió más abajo y la respuesta sale arriba
+  verLienzo();      // el canto se escogió más abajo y la respuesta sale arriba
   let leido;
   try {
     if (!grabado) {
@@ -287,10 +293,10 @@ async function grabar() {
     return noPude("No tengo permiso para usar el micrófono", "Permítelo en el candado de la barra de direcciones. También puedes subir un audio.");
   } finally { ocupar(false); }
 
-  turno++; marcar(); limpiar(); $("audio").hidden = true;
+  turno++; marcar(); limpiar("", true); $("audio").hidden = true;
   try {
     g = new MediaRecorder(flujo, { audioBitsPerSecond: 160000 }); ctx = new AudioContext(); oye = ctx.createAnalyser();
-    oye.fftSize = 2048; oye.smoothingTimeConstant = 0; oye.minDecibels = -95; oye.maxDecibels = -30;
+    oye.fftSize = 2048; oye.smoothingTimeConstant = 0; oye.minDecibels = -95; oye.maxDecibels = -42;
     ctx.createMediaStreamSource(flujo).connect(oye);
     g.start(1000);
   } catch (e) {
@@ -340,10 +346,12 @@ async function grabar() {
   ajustarLienzo();
   const e = $("espectro"), x = e.getContext("2d");
   let antes = 0;
+  const quieto = suave() === "auto";                         // quien pide menos movimiento no ve crecer el botón con el sonido
   const cuadro = () => {
     if (grabando !== esta) return;
     const s = Math.min(van(), MAXIMO), ahora = s / MAXIMO * e.width;
     oye.getByteFrequencyData(bandas);
+    if (!quieto) b.style.setProperty("--nivel", (Math.max(...filas.map(k => bandas[k])) / 255).toFixed(2));
     for (let f = 0; f < FILAS; f++) im.data.set(COLORES.subarray(bandas[filas[f]] * 4, bandas[filas[f]] * 4 + 4), (FILAS - 1 - f) * 4);
     cx.putImageData(im, 0, 0);
     x.drawImage(columna, 0, 0, 1, FILAS, antes, 0, Math.max(1, ahora - antes + 0.5), e.height);
@@ -354,6 +362,7 @@ async function grabar() {
   const contar = () => {
     const s = van(), falta = Math.ceil(MINIMO - s);
     $("cuentaSegundos").textContent = reloj(Math.min(s, MAXIMO));
+    b.style.setProperty("--van", Math.min(s / MAXIMO, 1).toFixed(3));
     b.textContent = falta > 0 ? `Espera ${falta} s` : "Parar y reconocer";
     if (falta > 0) b.setAttribute("aria-disabled", "true"); else b.removeAttribute("aria-disabled");
     if (s >= MAXIMO) parar();

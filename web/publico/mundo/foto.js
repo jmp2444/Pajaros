@@ -127,7 +127,7 @@ async function escoger(archivo) {
   centrar();
   tocado = false;
   buscando = activo("foto") ? null : acercarSolo();
-  $("encuadre").scrollIntoView({ block: "nearest" });
+  $("cuadro").scrollIntoView({ block: "nearest" });      // sus márgenes, en mundo.css, dejan a la vista el título y Reconocer
 }
 
 // Lo que miró el modelo, para mostrarlo con la respuesta
