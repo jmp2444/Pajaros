@@ -48,5 +48,6 @@ web/publico/mundo/*.json
 mundo/datos/escuela_sonido.csv
 runs/registros/
 runs/*.sh
+runs/*.ps1
 # 23 MB: se vuelve a generar con mundo/listar_fotos.py sortear
 mundo/datos/fotos_extra.csv.gz

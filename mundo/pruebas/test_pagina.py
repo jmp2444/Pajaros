@@ -37,6 +37,16 @@ def test_la_pagina_guarda_todo_lo_que_usa():
     assert not hay - aparte - {*pagina, *quiza}
 
 
+def test_publicar_no_dana_la_de_bogota():
+    """Las dos paginas se publican juntas y Cloudflare deja de servir lo que falte en web/publico. Los modelos de la de Bogota no van
+    en git: un computador puede tener los del mundo y no esos."""
+    bogota = [PUB.parent / n for n in ("modelo.onnx", "fotos.onnx", "ort/ort.wasm.min.js", "ort/ort-wasm-simd-threaded.mjs", "ort/ort-wasm-simd-threaded.wasm")]
+    faltan = [p.relative_to(PUB.parent).as_posix() for p in bogota if not p.exists()]
+    assert not faltan, f"no publiques todavia, a la pagina de Bogota le falta {faltan}. Los arma web/construir.py: los pasos estan en README.md"
+    pesados = [p.name for p in PUB.parent.rglob("*") if p.is_file() and p.stat().st_size > 25 * 2**20]
+    assert not pesados, f"Cloudflare no recibe archivos de mas de 25 MB: {pesados}"
+
+
 @pytest.mark.parametrize("cual, bloque", [("oido", "sonido"), ("ojo", "foto")])
 def test_cada_modelo_lleva_sus_propios_numeros(cual, bloque):
     """La pagina usa el modelo que la persona ya tenia hasta que baje el nuevo: por eso cada uno lleva adentro su calibracion."""

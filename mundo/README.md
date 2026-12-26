@@ -1,7 +1,8 @@
 # ¿Quién canta? Aves del mundo
 
 Dice qué ave es, por su canto o por una foto, entre las 11.131 especies de la lista [AviList 2025](https://www.avilist.org).
-Es la continuación del modelo de 23 aves de Bogotá que el equipo entrenó en la hackathon.
+De las 10.976 que viven hoy puede nombrar 10.733 por el canto y 10.658 por una foto. Es la continuación del modelo de 23 aves de Bogotá
+que el equipo entrenó en la hackathon.
 
 - **En la página** (`web/publico/mundo/`): los modelos corren en el navegador. El audio, la foto y el lugar no salen del equipo.
 - **En el computador** (`abrir_mundo.cmd`): la misma página, con una red de fotos más grande. Pide tarjeta gráfica y 4 GB de memoria libre;
@@ -231,16 +232,17 @@ Se probó con las personas de ajuste. Lo dejamos escrito para que nadie lo repit
 Tres entornos, porque la tarjeta es AMD: `requisitos/general.txt` (`.venv`), `requisitos/tarjeta.txt` (`.venv-gpu`) y
 `requisitos/entrenar.txt` (`.venv-dml`). Cada archivo trae el comando para crearlo. También hace falta `ffmpeg`.
 
-Cada script explica arriba qué necesita y qué deja. Todos se pueden cortar y volver a correr. El orden:
+Cada script explica arriba qué necesita y qué deja. Todos se pueden cortar y volver a correr, menos `listar_fotos.py sortear`:
+vuelve a repartir las fotos y el examen que ya se contestó deja de servir. El orden:
 
 | Paso | Con | Scripts |
 |---|---|---|
 | Lista de especies y nombres | `.venv` | `inat_taxones.py`, `lista_maestra.py`, `armar_fichas.py` |
 | Qué fotos y qué cantos | `.venv` | `bajar_catalogo.py`, `listar_fotos.py`, `listar_no_aves_foto.py`, `listar_sonido.py`, `listar_escuela.py`, `listar_no_aves.py`, `listar_ruido.py`, `listar_examen.py` |
 | Bajarlos | `.venv` | `fotos.py`, `listar_commons.py`, `listar_fotos.py unicas`, `bajar_sonidos.py`, `audios_repetidos.py` |
-| Preparar los modelos de partida | `.venv` | `armar_perch.py`, `armar_navegador.py --original`, `exportar_ojo.py`, `exportar_ojo_grande.py`, `nombres_ojo.py --exportar`, `armar_mapa.py`, `entrenar_recorte.py`, `atencion.py --comprimir` |
+| Preparar los modelos de partida | `.venv` | `armar_birdnet.py`, `armar_perch.py`, `armar_navegador.py --original`, `exportar_ojo.py`, `exportar_ojo_grande.py`, `nombres_ojo.py --exportar`, `armar_mapa.py`, `entrenar_recorte.py`, `atencion.py --comprimir` |
 | Medir qué tan fuerte suena cada tramo | `.venv` | `volumen.py` |
-| Oír y mirar todo | `.venv-gpu` | `escuchar.py --liviano`, `ver_fotos.py --de-a-varias`, `ver_fotos.py --grande`, `nombres_ojo.py` |
+| Oír y mirar todo | `.venv-gpu` | `escuchar.py --modelo birdnet,perch --liviano`, `ver_fotos.py --de-a-varias`, `ver_fotos.py --grande`, `nombres_ojo.py` |
 | Sacar de lo que vino de Commons las fotos sin un ave a la vista | `.venv` | `listar_commons.py --revisar` |
 | Oír con BirdNET+ completo lo que se usa para comparar, y con sus capas de atención lo que valida y el examen | `.venv` | `escuchar.py --modelo birdnet --cpu`, `atencion.py --oir valida examen` |
 | Entrenar | `.venv-dml` | `entrenar_oido.py`, `entrenar_ojo.py --red grande`, `entrenar_ojo.py` |
@@ -250,6 +252,22 @@ Cada script explica arriba qué necesita y qué deja. Todos se pueden cortar y v
 | El examen, una sola vez | `.venv` | `medir_sonido.py`, `medir_foto.py` y `medir_foto.py --grande`, los tres con `--final`; `medir_bogota.py`, `contar_especies.py` |
 | Las cifras en los README y en la página, y los créditos | `.venv` | `escribir_resultados.py`, `creditos.py`, otra vez `web/construir_mundo.py` |
 | Juntar lo que iría a Hugging Face, sin subirlo | `.venv` | `armar_publicacion.py` |
+
+Antes de empezar, estos archivos van en `modelos_base/`. Los demás los dejan los scripts:
+
+| Dónde | Qué | De dónde |
+|---|---|---|
+| `avilist/avilist_2025.rda` | La lista de especies | `data/` del paquete de R [avilistr](https://github.com/dalyanalytics/avilistr) |
+| `birdnet/birdnet.onnx` | BirdNET+ V3.0.1 | `full/birdnet-plus-v3.0.1-fp32-b1.onnx` de [tphakala/BirdNET-Plus-V3.0](https://huggingface.co/tphakala/BirdNET-Plus-V3.0) |
+| `zenodo/birdnet_fp16_pruned.onnx`, `labels.csv` | El BirdNET+ liviano | `…_Global_12K_FP16_pruned.onnx` y `…_Global_12K_Labels.csv` de [Zenodo 24362980](https://zenodo.org/records/24362980) |
+| `zenodo/x_bnl/`, `x_source_checkpoint/`, `x_taxonomy/` | El BirdNET+ completo y sus nombres | `…_10K_BNL.zip`, `…_Source_Checkpoint.zip` y `…_Taxonomy_v0.5-Nov2026.zip`, de ahí mismo, descomprimidos |
+| `geo/geomodel.onnx`, `taxonomy.csv`, `labels_upstream.txt` | BirdNET Geomodel 3.0.4 | [tphakala/BirdNET-Geomodel](https://huggingface.co/tphakala/BirdNET-Geomodel) |
+| `perch/perch_v2_no_dft.onnx` | Perch 2 | [justinchuby/Perch-onnx](https://huggingface.co/justinchuby/Perch-onnx) |
+| `perch/class_names.json` | Sus nombres | `assets/` de [Arm/perch-v2-int8-litert](https://huggingface.co/Arm/perch-v2-int8-litert) |
+| `biodino/rope_deit3_m14_dino-v2-dist-bio/` | Bio-DINO M/14 | [birder-project](https://huggingface.co/birder-project/rope_deit3_m14_dino-v2-dist-bio), completo |
+| `bioclip25/open_clip_model.safetensors`, `open_clip_config.json` | BioCLIP 2.5 H/14 | [imageomics](https://huggingface.co/imageomics/bioclip-2.5-vith14) |
+| `xeno_dwca/archivo.zip` | El catálogo de Xeno-canto | [Naturalis](https://api.biodiversitydata.nl/v2/specimen/dwca/getDataSet/wildlife-sounds-birds) |
+| `coco/val2017.zip`, `annotations_trainval2017.zip` | Fotos sin aves | [COCO](https://cocodataset.org/#download) |
 
 Un cuidado: iNaturalist pide no bajar más de 5 GB de audio por hora ni 24 GB por día. El 25 de diciembre de 2026 nos pasamos (25,2 GB) y nos
 cerró la descarga; `bajar_sonidos.py` ahora se frena solo antes. Las fotos salen de su cubo público en Amazon y no cuentan ahí.

@@ -1,7 +1,8 @@
 # ¿Quién canta? Mundo: estado del trabajo
 
 Rama `mundo`, solo en la Vivobook (`C:\CODEX\Pajaros`). **Nada se ha publicado.** El objetivo, de David: reconocer la mayoría de las aves del mundo.
-Está hecho lo que se podía hacer aquí: reconoció de primera, al menos una vez, 8.562 especies en la página y 8.661 en el computador, de 10.976 vivas.
+Está hecho lo que se podía hacer aquí: reconoció de primera, al menos una vez, 8.562 especies en la página y 8.661 en el computador, de 10.976 vivas,
+sabiendo dónde y cuándo se tomó cada canto o foto. Sin el lugar son 7.953 y 8.149.
 Las cifras, el método y los límites están en [`mundo/README.md`](mundo/README.md).
 
 **Para probarla:** doble clic en `abrir_mundo.cmd`, en esta carpeta. Se abre en el navegador y responde con las redes grandes de este computador.
@@ -12,12 +13,17 @@ El repo es del equipo: nada de esto se hace sin su sí, uno por uno.
 
 | Qué | Cómo | Qué cambia | Cómo se devuelve |
 |---|---|---|---|
-| Subir el código | `git push -u origin mundo` y un PR hacia `main` | 59 commits en el repo público. No toca los modelos ni el código de las 23 aves; al README del equipo le agrega una sección | `git push origin --delete mundo` |
-| Publicar la página | desde `web/`, `npx wrangler deploy` | <https://quiencanta.davidbajonero.com/mundo/>, además de la de Bogotá, que queda igual. 233 MB en archivos, sin costo en el plan gratis de Cloudflare | `npx wrangler rollback` |
-| Compartir los modelos | `mundo/armar_publicacion.py` los junta en `huggingface/mundo/`; después, `hf upload` a un repositorio nuevo | Pesos públicos con licencia CC BY-NC-SA 4.0 | borrar ese repositorio |
+| Subir el código | `git push -u origin mundo` y un PR hacia `main` | 60 commits en el repo público. No toca los modelos ni el código de las 23 aves; al README del equipo le agrega una sección. Cinco autores firman con su correo en Xeno-canto o iNaturalist, y así salen en las listas de `mundo/datos/` | Antes de aceptar el PR, `git push origin --delete mundo`. Después, el botón Revert del PR |
+| Publicar la página | `pytest mundo/pruebas/test_pagina.py` y, si pasa, `npx wrangler deploy` desde `web/` | <https://quiencanta.davidbajonero.com/mundo/>, además de la de Bogotá, que queda igual. 233 MB en archivos, sin costo en el plan gratis de Cloudflare. A cada visitante le baja 147 MB la primera vez, y 63 más si usa fotos | `npx wrangler rollback` |
+| Compartir los modelos | `mundo/armar_publicacion.py` los junta en `huggingface/mundo/`; después, `hf upload` a un repositorio nuevo | Pesos públicos con licencia CC BY-NC-SA 4.0. Va después del código: la ficha manda a leer `mundo/README.md` | borrar ese repositorio |
+| Copia de respaldo | la rama, los modelos y la página, en una carpeta nueva del disco externo | Unos 4 GB, con lo necesario para seguir entrenando. Hoy todo esto está solo en este computador | borrar esa carpeta |
 
 Al publicar hay que tener en cuenta dos cosas: la página de Bogotá no tiene enlace a la del mundo (al revés sí), y nadie la ha probado en un celular de
-verdad. Los modelos no van en git: la página se publica desde este computador, que los tiene armados.
+verdad.
+
+**La página se publica solo desde este computador.** Las dos van en la misma carpeta y Cloudflare deja de servir lo que falte ahí: publicar sin los
+modelos de Bogotá daña la que está en vivo. No van en git y aquí faltaban; el 25-dic se bajaron del sitio, son idénticos a los de `huggingface/`, y los
+otros 38 archivos son iguales a los publicados. Lo cuidan `test_pagina.py` y `node correr.cjs bogota`.
 
 ## Reglas
 - Sin push, PR, despliegue ni cambios en Hugging Face sin el sí de David.
@@ -43,7 +49,7 @@ La explicación larga está en `mundo/README.md` y la de la página en `web/publ
 - **Página:** `web/publico/mundo/`, la arma `web/construir_mundo.py`. Servidor local: `abrir_mundo.cmd`.
 
 ## Datos
-- 11.131 especies (AviList 2025). Canto: unas 21.000 grabaciones recientes para entrenar y 3.500 para escoger.
+- 11.131 especies (AviList 2025). Canto: 19.728 grabaciones recientes para entrenar y 3.559 para escoger.
 - Foto: 655.909 para entrenar, de 10.661 especies (la lista principal, la extra, las únicas que hay de algunas especies y las de Wikimedia Commons); unas
   10.000 para escoger.
 - Exámenes: canto, 4.842 grabaciones de 2.730 especies (parejo) y 1.630 de lo que la gente sube (comunes); foto, 16.804 de 6.522 especies y 4.837 de otras
@@ -65,5 +71,6 @@ Está en la tabla "Lo que probamos y no sirvió" de `mundo/README.md`. Léela an
 2. Probar la página en dos o tres celulares de verdad, con aves lejos y ruido.
 3. Las 122 especies vivas que no conoce ni por canto ni por foto: no hay ninguna foto ni canto libres. Muchas llevan décadas sin verse. Habría que pedirle
    permiso a quien los tenga.
-4. El ojo grande ha mirado 85.474 fotos de 254.000: `ver_fotos.py --grande --parte entrena` sigue donde iba (unas 2 horas por cada 60.000). Si se vuelve a
+4. El ojo grande entrenó con 85.474 fotos y ya miró 90.000 de las 152.832 de la lista principal: `ver_fotos.py --grande --parte entrena` sigue donde iba
+   (unas 2 horas por cada 60.000). Si se vuelve a
    entrenar cualquier capa, las cifras del README dejan de valer para ella: hace falta un examen nuevo, con fotos posteriores al 25 de diciembre de 2026.
