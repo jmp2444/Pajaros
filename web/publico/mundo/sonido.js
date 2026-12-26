@@ -23,6 +23,9 @@ function pastilla(texto, numero, alTocar) {
 }
 const espera = ms => new Promise(listo => setTimeout(listo, ms));
 const suave = () => (matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth");
+const verLienzo = () => $("lienzo").scrollIntoView({ behavior: suave(), block: "nearest" });
+// con un audio puesto la portada se recoge, y la bajada que ya iba en camino dejaba el dibujo y el nombre del ave debajo de las pestañas
+const portadaQuieta = () => Promise.allSettled(document.querySelector(".portada").getAnimations({ subtree: true }).map(x => x.finished));
 const bajarARespuesta = () => $("respuesta").scrollIntoView({ behavior: suave(), block: "start" });
 
 // abierto: el lienzo oscuro del dibujo. Cerrado solo queda el mensaje sobre el verde
@@ -138,10 +141,10 @@ function ponerEjes() {
 // ---------- reconocer
 async function reconocer(archivo, { sonar, ...origen } = {}) {
   const { dice, grabado } = origen, mio = ++turno, sigo = () => mio === turno, a = $("audio");
-  const poner = cosa => { if (url) URL.revokeObjectURL(url); a.src = url = URL.createObjectURL(cosa); a.hidden = false; };
+  const poner = cosa => { if (url) URL.revokeObjectURL(url); a.src = url = URL.createObjectURL(cosa); a.hidden = false; portadaQuieta().then(() => sigo() && verLienzo()); };
   limpiar("Leyendo el audio…", true);
   $("parar").hidden = false;
-  $("lienzo").scrollIntoView({ behavior: suave(), block: "nearest" });      // el canto se escogió más abajo y la respuesta sale arriba
+  verLienzo();      // el canto se escogió más abajo y la respuesta sale arriba
   let leido;
   try {
     if (!grabado) {
