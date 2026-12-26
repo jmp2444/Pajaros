@@ -1,0 +1,12 @@
+{
+  "name": "pruebas-mundo",
+  "private": true,
+  "description": "Pruebas de la pagina mundial en Chrome o Edge sin ventana",
+  "scripts": {
+    "prueba": "node correr.cjs"
+  },
+  "devDependencies": {
+    "axe-core": "^4.14.1",
+    "playwright-core": "^1.66.1"
+  }
+}

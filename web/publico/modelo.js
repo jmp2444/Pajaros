@@ -92,7 +92,7 @@ export class Modelo {
   static async abrir(avance = () => {}) {
     const m = new Modelo();
     m.datos = await (await fetch("datos.json")).json();
-    ort.env.wasm.wasmPaths = new URL("ort/", location.href).href;
+    ort.env.wasm.wasmPaths = new URL("ort/", document.baseURI).href;
     ort.env.wasm.numThreads = 1;
     const r = await fetch("modelo.onnx");
     if (!r.ok) throw new Error("modelo " + r.status);
@@ -111,7 +111,7 @@ export class Modelo {
 
   // Mismos pasos que imagen/predecir.py: reducir, recortar el centro, y promediar la foto con su espejo.
   async predecirFoto(archivo) {
-    this.sesionFotos ??= ort.InferenceSession.create(new URL("fotos.onnx", location.href).href, { executionProviders: ["wasm"] });
+    this.sesionFotos ??= ort.InferenceSession.create(new URL("fotos.onnx", document.baseURI).href, { executionProviders: ["wasm"] });
     this.sesionFotos.catch(() => { this.sesionFotos = undefined; });
     const sesion = await this.sesionFotos, im = await createImageBitmap(archivo, { imageOrientation: "from-image" });
     const reducir = (o, w, h) => {

@@ -1,0 +1,47 @@
+[
+ {
+  "lugar": "Europa",
+  "archivo": "IN1858590.mp3",
+  "especie": "Motacilla alba",
+  "autor": "melaine65",
+  "licencia": "https://creativecommons.org/licenses/by-nc/4.0/",
+  "id": "IN1858590",
+  "url": "https://www.inaturalist.org/observations/349745217"
+ },
+ {
+  "lugar": "África",
+  "archivo": "XC1173512.mp3",
+  "especie": "Dessonornis caffer",
+  "autor": "African Bioacoustics Community",
+  "licencia": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+  "id": "XC1173512",
+  "url": "https://data.biodiversitydata.nl/xeno-canto/observation/XC1173512"
+ },
+ {
+  "lugar": "Asia",
+  "archivo": "IN2146852.mp3",
+  "especie": "Orthotomus sutorius",
+  "autor": "akankshas",
+  "licencia": "https://creativecommons.org/licenses/by-nc/4.0/",
+  "id": "IN2146852",
+  "url": "https://www.inaturalist.org/observations/397358547"
+ },
+ {
+  "lugar": "Oceanía",
+  "archivo": "IN2153358.mp3",
+  "especie": "Prosthemadera novaeseelandiae",
+  "autor": "frazerdale_biodiversity_guy",
+  "licencia": "https://creativecommons.org/licenses/by-nc/4.0/",
+  "id": "IN2153358",
+  "url": "https://www.inaturalist.org/observations/398878642"
+ },
+ {
+  "lugar": "Norteamérica",
+  "archivo": "IN2022117.mp3",
+  "especie": "Cardinalis cardinalis",
+  "autor": "felixandnoemie",
+  "licencia": "https://creativecommons.org/licenses/by-nc/4.0/",
+  "id": "IN2022117",
+  "url": "https://www.inaturalist.org/observations/371728038"
+ }
+]
