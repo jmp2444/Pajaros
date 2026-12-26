@@ -40,7 +40,7 @@ def test_la_pagina_guarda_todo_lo_que_usa():
 def test_publicar_no_dana_la_de_bogota():
     """Las dos paginas se publican juntas y Cloudflare deja de servir lo que falte en web/publico. Los modelos de la de Bogota no van
     en git: un computador puede tener los del mundo y no esos."""
-    bogota = [PUB.parent / n for n in ("modelo.onnx", "fotos.onnx", "ort/ort.wasm.min.js", "ort/ort-wasm-simd-threaded.mjs", "ort/ort-wasm-simd-threaded.wasm")]
+    bogota = [PUB.parent / n for n in ("_redirects", "hackathon/index.html", "modelo.onnx", "fotos.onnx", "ort/ort.wasm.min.js", "ort/ort-wasm-simd-threaded.mjs", "ort/ort-wasm-simd-threaded.wasm")]
     faltan = [p.relative_to(PUB.parent).as_posix() for p in bogota if not p.exists()]
     assert not faltan, f"no publiques todavia, a la pagina de Bogota le falta {faltan}. Los arma web/construir.py: los pasos estan en README.md"
     pesados = [p.name for p in PUB.parent.rglob("*") if p.is_file() and p.stat().st_size > 25 * 2**20]

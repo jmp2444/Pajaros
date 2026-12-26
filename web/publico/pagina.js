@@ -205,7 +205,7 @@ function ver(id, mover) {
   const b = pestanas.find(x => x.dataset.ver === id) || pestanas[0];
   pestanas.forEach(x => { const si = x === b; x.setAttribute("aria-selected", si); x.tabIndex = si ? 0 : -1; $(x.dataset.ver).hidden = !si; });
   if (b.dataset.ver !== "sonido") $("audio").pause();
-  if (mover) { history.replaceState(null, "", "#" + b.dataset.ver); if (scrollY > document.querySelector("nav").offsetTop) scrollTo(0, document.querySelector("nav").offsetTop); }
+  if (mover) { history.replaceState(null, "", location.pathname + "#" + b.dataset.ver); if (scrollY > document.querySelector("nav").offsetTop) scrollTo(0, document.querySelector("nav").offsetTop); }
 }
 pestanas.forEach((b, i) => {
   b.onclick = () => ver(b.dataset.ver, true);

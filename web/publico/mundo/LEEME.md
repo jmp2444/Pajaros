@@ -52,6 +52,8 @@ Nadie que ya tenga la página puede quedar sin modelo ni con archivos revueltos,
 - **Lo que sí obliga a volver a bajar con señal** es cambiar la lista de especies o la versión de ONNX Runtime
   (`VERSION_ORT`): con otra lista los nombres saldrían cambiados. Hay que evitarlo cuando se pueda.
 - Una página nueva puede abrir un modelo viejo. Si cambia la forma de `oido.json` o de `ojo.json`, tiene que entender las dos.
+- **Esta es la página principal.** `web/publico/_redirects` manda la dirección sola a `/mundo/`. La de la hackatón, con las 23 aves de Bogotá, está en
+  `/hackathon/`: solo se mudó su `index.html`, y sus demás archivos siguen en `web/publico/`, porque esta página usa varios.
 - **La página de Bogotá se publica en el mismo paso**, y Cloudflare deja de servir lo que falte en `web/publico/`. Sus modelos (`modelo.onnx`,
   `fotos.onnx` y `ort/`) no van en git: si faltan, `test_pagina.py` falla y no se publica. `node correr.cjs bogota` la abre y la prueba.
 

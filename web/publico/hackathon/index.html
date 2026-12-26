@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<base href="../">  <!-- sus archivos siguen en la carpeta de arriba, porque la página del mundo usa varios -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>¿Quién canta? Aves de Bogotá por su canto</title>
 <meta name="description" content="Un modelo que reconoce 23 aves de Bogotá por su canto y por foto. Lo entrenamos en un día y corre en tu navegador.">
@@ -11,9 +12,11 @@
 <meta name="theme-color" content="#1F4D3A">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231F4D3A'/%3E%3Cpath d='M7 18v-4m5 8V10m5 15V7m5 13v-8' stroke='%23F6F1E7' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="guia.css">
+<style>.volver{margin:0 0 10px}.volver a{display:inline-block;padding:10px 0;font-weight:600;color:var(--verde)}[role=tabpanel]{scroll-margin-top:100vh}</style>
 </head>
 <body>
 <div class="marco">
+<p class="volver"><a href="mundo/">← Ir a la versión del mundo, con más de 10.000 aves</a></p>
 <header class="portada">
   <img src="img/portada.jpg" alt="Un colibrí canta frente a Monserrate y los cerros de Bogotá" width="1848" height="824">
   <div class="titulo"><h1>¿Quién canta?</h1><p>23 aves de Bogotá, reconocidas por su canto y por foto. Lo entrenamos en un día.</p></div>

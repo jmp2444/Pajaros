@@ -10,7 +10,7 @@
 ![PyTorch](https://img.shields.io/badge/PyTorch-EfficientNet--B0-EE4C2C?logo=pytorch&logoColor=white)
 ![Hugging Face](https://img.shields.io/badge/Hugging_Face-modelos-FFD21E?logo=huggingface&logoColor=black)
 
-[**Probar la demo**](https://quiencanta.davidbajonero.com) · [**Modelos en Hugging Face**](https://huggingface.co/RicardoDRBC/quien-canta) · [**Créditos de los datos**](CREDITOS.md)
+[**Probar la página (aves del mundo)**](https://quiencanta.davidbajonero.com) · [**Demo de la hackatón (23 aves)**](https://quiencanta.davidbajonero.com/hackathon/) · [**Modelos en Hugging Face**](https://huggingface.co/RicardoDRBC/quien-canta) · [**Créditos de los datos**](CREDITOS.md)
 
 </div>
 
@@ -121,7 +121,7 @@ El ciclo de entrenamiento está implementado de forma explícita en [`src/entren
 
 ## Demo
 
-- **Aplicación web pública:** [quiencanta.davidbajonero.com](https://quiencanta.davidbajonero.com). Ambos modelos, exportados a ONNX, se ejecutan íntegramente en el navegador mediante ONNX Runtime Web; ni el audio ni la imagen abandonan el dispositivo del usuario.
+- **Aplicación web pública:** [quiencanta.davidbajonero.com/hackathon](https://quiencanta.davidbajonero.com/hackathon/). Ambos modelos, exportados a ONNX, se ejecutan íntegramente en el navegador mediante ONNX Runtime Web; ni el audio ni la imagen abandonan el dispositivo del usuario.
 - **Aplicación local (Gradio):** presenta las tres especies más probables con sus probabilidades, una fotografía de referencia, información descriptiva con fuentes citadas y una alerta de estado de conservación según la Lista Roja de la UICN. Ver [`app/LEEME.md`](app/LEEME.md).
 
 ## Reproducibilidad
@@ -248,7 +248,7 @@ Las grabaciones de campo de Bogotá con que se midió el modelo de 23 aves: 388,
 
 <!-- fin resultados -->
 
-- **Página:** `web/publico/mundo/`. Canto, foto y lugar en el navegador; nada sale del dispositivo.
+- **Página:** <https://quiencanta.davidbajonero.com>, en `web/publico/mundo/`. Canto, foto y lugar en el navegador; nada sale del dispositivo.
 - **En el computador:** `abrir_mundo.cmd`, con una red de fotos más grande.
 - **Método, resultados completos, límites y cómo repetirlo:** [`mundo/README.md`](mundo/README.md). **Créditos:** [`mundo/CREDITOS.md`](mundo/CREDITOS.md).
 

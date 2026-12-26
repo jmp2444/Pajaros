@@ -16,6 +16,8 @@ for (const l of fs.readFileSync(path.join(PUB, "_headers"), "utf8").split(/\r?\n
   if (m) REGLAS.at(-1).pone[m[1]] = m[2];
   else if (l.trim()) REGLAS.push({ va: new RegExp(`^${l.trim().split("*").map(x => x.replace(/[^\w/-]/g, "\\$&")).join(".*")}$`), pone: {} });
 }
+// Y las de _redirects, que van antes que los archivos
+const DESVIOS = new Map(fs.readFileSync(path.join(PUB, "_redirects"), "utf8").split(/\r?\n/).filter(l => l.trim() && !l.startsWith("#")).map(l => l.trim().split(/\s+/)).map(([de, a, n]) => [de, { a, n: +n }]));
 const cabeceras = ruta => Object.assign({}, ...REGLAS.filter(r => r.va.test(ruta)).map(r => r.pone));
 
 const huella = b => createHash("sha256").update(b).digest("hex").slice(0, 12), json = (...r) => JSON.parse(fs.readFileSync(path.join(...r), "utf8"));
@@ -55,6 +57,7 @@ async function servir(puerto = 0, control = {}) {
     if (control.error?.test(ruta)) { r.writeHead(503); return r.end(); }
     const cab = { ...cabeceras(ruta), ...(control.permisos && { "Permissions-Policy": control.permisos }) };
     if (control.hilos === false) for (const c in cab) if (/^Cross-Origin-/.test(c)) delete cab[c];
+    if (DESVIOS.has(ruta)) { const { a, n } = DESVIOS.get(ruta); r.writeHead(n, { ...cab, Location: a }); return r.end(); }
     if (ruta.startsWith("/mundo/api/")) return completo(q, r, ruta.split("/").pop(), cab);
     // lo que una prueba saca de la página y pesa mucho (audio crudo, logits) va derecho al disco, sin pasar por la memoria de node
     if (q.method === "PUT" && ruta.startsWith("/salidas/")) return q.pipe(fs.createWriteStream(path.join(SALIDAS, path.basename(ruta)))).on("finish", () => { r.writeHead(204); r.end(); });

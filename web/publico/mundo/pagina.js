@@ -35,6 +35,8 @@ pestanas.forEach((b, i) => {
 });
 addEventListener("hashchange", () => ver(location.hash.slice(1)));
 $("irASonido").onclick = () => { ver("sonido", true); $("t-sonido").focus(); };
+// esta es la principal desde el 26-dic-2026: quien traiga un enlace viejo a una pestaña de la hackatón llega a la suya
+if (/^#(hackaton|resultados)$/.test(location.hash)) location.replace("../hackathon/" + location.hash);
 ver(location.hash.slice(1));
 document.addEventListener("play", e => callar(e.target), true);      // suena una sola cosa a la vez
 

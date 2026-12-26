@@ -7,6 +7,7 @@
 <meta name="description" content="Graba un canto y te digo qué ave es. Más de 10.000 aves del mundo, y tu audio no sale de tu equipo.">
 <meta property="og:title" content="¿Quién canta? Aves del mundo">
 <meta property="og:description" content="Graba un canto y te digo qué ave es.">
+<meta property="og:image" content="https://quiencanta.davidbajonero.com/img/portada.jpg">
 <meta name="theme-color" content="#1F4D3A">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231F4D3A'/%3E%3Cpath d='M7 18v-4m5 8V10m5 15V7m5 13v-8' stroke='%23F6F1E7' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preload" href="letra/alegreya.woff2" as="font" type="font/woff2" crossorigin>
@@ -30,7 +31,7 @@
   <button role="tab" data-ver="sonido" id="t-sonido" aria-controls="sonido">Sonido</button>
   <button role="tab" data-ver="foto-panel" id="t-foto" aria-controls="foto-panel">Foto</button>
   <button role="tab" data-ver="las-aves" id="t-aves" aria-controls="las-aves">Las aves</button>
-</div></nav>
+</div><a class="aparte" href="../hackathon/#hackaton">Hackatón</a></nav>
 
 <main>
 <label class="completo" id="completo" hidden>
@@ -167,7 +168,7 @@
 
 <footer>
   <p><strong>El modelo se equivoca. No lo uses como única prueba para reportar una especie.</strong></p>
-  <p><a href="../">Ver la versión de Bogotá, con 23 aves</a></p>
+  <p><a href="../hackathon/">Ver la versión de la hackatón, con 23 aves de Bogotá</a></p>
   <details><summary>Créditos</summary><div id="creditos">
     <p>Sonido y lugar: modelos de <a href="https://birdnet.cornell.edu" target="_blank" rel="noopener">BirdNET</a>, del Laboratorio de Ornitología de Cornell y la Universidad Tecnológica de Chemnitz. El sonido usa además <a href="https://www.kaggle.com/models/google/bird-vocalization-classifier" target="_blank" rel="noopener">Perch 2</a>, de Google. El lugar usa además un mapa nuestro, hecho con las observaciones de iNaturalist.</p>
     <p id="creditoFoto" hidden>Foto: <a href="https://huggingface.co/birder-project/rope_deit3_m14_dino-v2-dist-bio" target="_blank" rel="noopener">Bio-DINO</a>, del proyecto Birder. Para las aves con pocas fotos ayuda lo que <a href="https://huggingface.co/imageomics/bioclip-2.5-vith14" target="_blank" rel="noopener">BioCLIP 2.5</a>, del Instituto Imageomics, sabe de su nombre (licencia MIT).</p>
