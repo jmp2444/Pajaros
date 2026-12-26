@@ -1,7 +1,7 @@
 # ¿Quién canta? Mundo: estado del trabajo
 
 Rama `mundo`. El 26-dic-2026, con el sí de David, se subió al repo del equipo ([PR #3](https://github.com/jmp2444/Pajaros/pull/3), sin fusionar) y se publicó la
-página: <https://quiencanta.davidbajonero.com/mundo/>. Los modelos y los datos siguen solo en la Vivobook (`C:\CODEX\Pajaros`). El objetivo, de David: reconocer la mayoría de las aves del mundo.
+página. Es la principal: <https://quiencanta.davidbajonero.com>. La de la hackatón, con las 23 aves de Bogotá, está en <https://quiencanta.davidbajonero.com/hackathon/>. Los modelos y los datos siguen solo en la Vivobook (`C:\CODEX\Pajaros`). El objetivo, de David: reconocer la mayoría de las aves del mundo.
 Está hecho lo que se podía hacer aquí: reconoció de primera, al menos una vez, 8.562 especies en la página y 8.661 en el computador, de 10.976 vivas,
 sabiendo dónde y cuándo se tomó cada canto o foto. Sin el lugar son 7.953 y 8.149.
 Las cifras, el método y los límites están en [`mundo/README.md`](mundo/README.md).
@@ -20,12 +20,10 @@ El repo es del equipo: nada de esto se hace sin su sí, uno por uno.
 **Respaldo del 26-dic:** `_respaldo-aves-2026-12-25`, en la carpeta `Proyectos` del disco externo (12 GB, 15.822 archivos comprobados por huella). Trae el git completo,
 los modelos, la página, las listas y los cálculos; su `LEEME.md` dice cómo abrirlo. No trae las redes base, los audios ni las fotos.
 
-**Lo publicado el 26-dic:** versión `00493a83` de Cloudflare. Los 139 archivos en vivo son iguales a los de aquí; en Chrome respondió bien un canto y una foto,
-y la de Bogotá, sus 6 cantos y una foto. Para volver a la del 19-dic: `npx wrangler rollback 446aa7e4-c9d3-40f9-8015-14b682904797` desde `web/`. Una de cinco
-aperturas en tamaño de celular se cayó, con otros navegadores abiertos y poca memoria; las otras cuatro, solas, pasaron. Es una razón más para probarla en celulares.
-
-Faltan dos cosas: la página de Bogotá no tiene enlace a la del mundo (al revés sí), y nadie la ha probado en un celular de
-verdad.
+**Lo publicado el 26-dic:** versión `63bcbb86` de Cloudflare, con el diseño nuevo y la del mundo como principal. Los 142 archivos en vivo son iguales a los de aquí, y en
+Chrome, en tamaño de celular, respondieron bien las dos páginas. David la probó en su celular con muchas aves (la versión anterior, con el mismo motor) y acertó en todas.
+Para volver, desde `web/`: `npx wrangler rollback` y la versión. `00493a83-0aaf-46d4-ac24-7d9a6444ec02` es la del mundo con el diseño anterior y la de Bogotá de principal;
+`446aa7e4-c9d3-40f9-8015-14b682904797`, la del 19-dic, solo con la de Bogotá.
 
 **La página se publica solo desde este computador.** Las dos van en la misma carpeta y Cloudflare deja de servir lo que falte ahí: publicar sin los
 modelos de Bogotá daña la que está en vivo. No van en git y aquí faltaban; el 25-dic se bajaron del sitio, son idénticos a los de `huggingface/`, y los
@@ -74,7 +72,7 @@ Está en la tabla "Lo que probamos y no sirvió" de `mundo/README.md`. Léela an
 
 ## Con qué seguir
 1. Bajar los 5.214 cantos pendientes del examen y contestarlos una sola vez, sin mover nada: harían más finas las cifras por especie.
-2. Probar la página en dos o tres celulares de verdad, con aves lejos y ruido.
+2. Probar la página en más celulares, sobre todo en los de poca memoria, con aves lejos y ruido.
 3. Las 122 especies vivas que no conoce ni por canto ni por foto: no hay ninguna foto ni canto libres. Muchas llevan décadas sin verse. Habría que pedirle
    permiso a quien los tenga.
 4. El ojo grande entrenó con 85.474 fotos y ya miró 90.000 de las 152.832 de la lista principal: `ver_fotos.py --grande --parte entrena` sigue donde iba
