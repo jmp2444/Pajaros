@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>¿Quién canta? Aves del mundo</title>
+<meta name="description" content="Graba un canto y te digo qué ave es. Más de 10.000 aves del mundo, y tu audio no sale de tu equipo.">
+<meta property="og:title" content="¿Quién canta? Aves del mundo">
+<meta property="og:description" content="Graba un canto y te digo qué ave es.">
+<meta name="theme-color" content="#1F4D3A">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231F4D3A'/%3E%3Cpath d='M7 18v-4m5 8V10m5 15V7m5 13v-8' stroke='%23F6F1E7' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../guia.css">
+<link rel="stylesheet" href="mundo.css">
+</head>
+<body>
+<div class="marco">
+<header class="portada">
+  <img src="../img/portada.jpg" alt="Un colibrí canta frente a Monserrate y los cerros de Bogotá" width="1848" height="824">
+  <div class="titulo"><h1>¿Quién canta?</h1><p id="lema">Aves del mundo, por su canto.</p></div>
+</header>
+
+<nav><div role="tablist" aria-label="Secciones">
+  <button role="tab" data-ver="sonido" id="t-sonido" aria-controls="sonido">Sonido</button>
+  <button role="tab" data-ver="foto-panel" id="t-foto" aria-controls="foto-panel">Foto</button>
+  <button role="tab" data-ver="las-aves" id="t-aves" aria-controls="las-aves">Las aves</button>
+</div></nav>
+
+<main>
+<label class="completo" id="completo" hidden>
+  <input type="checkbox" role="switch" id="usarCompleto">
+  <span>Usar el motor completo de este computador<small id="notaCompleto"></small></span>
+</label>
+
+<section role="tabpanel" id="sonido" aria-labelledby="t-sonido">
+  <div class="lienzo" id="lienzo">
+    <div class="pista" id="pista"><div class="largo" id="largo">
+      <div class="dibujo" id="dibujo">
+        <canvas id="espectro" role="img" aria-label="Dibujo del sonido, grave abajo y agudo arriba"></canvas>
+        <div class="aguja" id="aguja" hidden></div>
+      </div>
+      <div id="tiempos" aria-hidden="true"></div>
+      <div id="tramos" role="group" aria-label="Línea de tiempo. Muévete con las flechas y toca para oír"></div>
+    </div></div>
+    <p class="aviso" id="aviso" role="status">Cargando…</p>
+    <button type="button" class="quien" id="quien" hidden></button>
+    <button type="button" class="parar" id="parar" hidden>Cancelar</button>
+    <p class="cuenta" id="cuenta" hidden><b id="cuentaSegundos">0:00</b> de 0:30</p>
+  </div>
+  <p class="ejes" id="ejes" aria-hidden="true"></p>
+
+  <div class="dos">
+    <div class="salida">
+      <div class="tarjeta respuesta" id="respuesta" aria-live="polite"></div>
+      <section class="tarjeta" id="detectadas" aria-labelledby="tituloDetectadas" hidden>
+        <h2 id="tituloDetectadas">Aves en la grabación</h2>
+        <p class="nota"><span id="notaDetectadas" tabindex="-1"></span> <button type="button" class="de-texto" id="pararResto" hidden>Parar aquí</button></p>
+        <ol id="listaAves"></ol>
+      </section>
+    </div>
+    <div class="captura">
+      <div class="tarjeta">
+        <button type="button" id="grabar" class="principal" disabled>Grabar el canto</button>
+        <button type="button" id="cancelar" class="boton" hidden>Cancelar</button>
+        <audio id="audio" controls hidden></audio>
+        <div id="otros">
+          <label class="boton" id="subir">Subir un audio o un video<input type="file" id="archivo" disabled accept="audio/*,video/mp4,video/quicktime,video/webm,.mp3,.wav,.m4a,.ogg,.flac,.opus,.mp4,.mov"></label>
+          <p class="nota">Graba de 5 a 30 segundos o sube hasta 5 minutos. <span id="privado">Tu audio no sale de este equipo.</span></p>
+          <p class="nota" id="primera" hidden><span id="primeraTexto"></span> <button type="button" class="de-texto" id="bajarYa">Bajarlo ahora</button></p>
+        </div>
+      </div>
+      <div class="hueco"><section class="tarjeta lugar" id="lugar" aria-labelledby="lugarTitulo">
+        <h2 id="lugarTitulo">¿Dónde la oíste?</h2>
+        <div id="lugarResumen" hidden><p id="lugarTexto"></p><button type="button" class="boton" id="cambiarLugar">Cambiar</button></div>
+        <div id="lugarForma">
+          <p>El lugar ayuda mucho a acertar, y no sale de tu equipo.</p>
+          <button type="button" class="boton" id="ubicacion">Usar mi ubicación</button>
+          <label class="campo">O escoge un lugar<select id="sitio"><option value="">Ver la lista</option></select></label>
+          <button type="button" class="boton" id="nose">No sé</button>
+          <p class="nota" id="notaLugar" role="status"></p>
+          <label class="campo">¿Cuándo fue?<input type="date" id="fecha" min="1950-01-01"></label>
+          <button type="button" class="principal" id="listoLugar" hidden>Listo</button>
+        </div>
+      </section></div>
+      <fieldset class="tarjeta" id="cantos" hidden><legend class="solo-lector">Cantos de ejemplo</legend>
+        <p><strong>¿No hay aves cerca?</strong> Prueba uno de estos cantos.</p><div class="fila"></div>
+        <p class="nota" id="notaCantos" role="status"></p></fieldset>
+    </div>
+  </div>
+</section>
+
+<section role="tabpanel" id="foto-panel" aria-labelledby="t-foto" hidden>
+  <div class="tarjeta pronto" id="fotoPronto" hidden>
+    <h2>La foto llega pronto</h2>
+    <p id="textoPronto">Todavía estoy aprendiendo a reconocer aves por foto. Mientras tanto, graba su canto.</p>
+    <button type="button" class="boton" id="irASonido">Ir a Sonido</button>
+  </div>
+  <div class="dos" id="fotoLista" hidden>
+    <div class="salida"><div class="tarjeta respuesta" id="respuestaFoto" aria-live="polite"></div></div>
+    <div class="captura">
+      <div class="tarjeta">
+        <div id="encuadre" hidden>
+          <h2 id="tituloEncuadre">Acerca hasta que el ave llene el cuadro</h2>
+          <canvas id="cuadro" tabindex="0" role="application" aria-labelledby="tituloEncuadre" aria-describedby="ayudaEncuadre"></canvas>
+          <div class="mandos">
+            <button type="button" class="boton" id="menos" aria-label="Alejar">−</button>
+            <input type="range" id="acercar" min="0" max="100" value="0" aria-label="Acercar la foto">
+            <button type="button" class="boton" id="mas" aria-label="Acercar">+</button>
+            <button type="button" class="boton" id="centrar">Centrar</button>
+          </div>
+          <p class="nota" id="ayudaEncuadre">Arrastra la foto para moverla y pellizca para acercar. <span class="teclado">Con teclado: flechas, + y −.</span></p>
+          <button type="button" class="principal" id="reconocerFoto">Reconocer esta ave</button>
+        </div>
+        <div class="tomar">
+          <label class="boton principal" id="tomarFoto"><span>Tomar una foto</span><input type="file" id="fotoCamara" accept="image/*" capture="environment"></label>
+          <label class="boton principal" id="subirFoto"><span id="subirFotoTexto">Subir una foto</span><input type="file" id="foto" accept="image/*"></label>
+        </div>
+        <p class="nota" id="notaFoto" role="status">Tu foto no sale de este equipo.</p>
+      </div>
+      <div class="hueco"></div>
+    </div>
+  </div>
+</section>
+
+<section role="tabpanel" id="las-aves" aria-labelledby="t-aves" hidden>
+<div class="tarjeta">
+  <h2>¿La reconozco?</h2>
+  <p id="resumenLista"></p>
+  <div class="buscador">
+    <label class="campo" for="buscar">Busca en español, en inglés o por su nombre científico</label>
+    <input type="search" id="buscar" placeholder="Por ejemplo: copetón" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+    <fieldset class="filtros"><legend class="solo-lector">Mostrar</legend>
+      <label><input type="radio" name="filtro" value="todas" checked><span>Todas</span></label>
+      <label><input type="radio" name="filtro" value="sonido"><span>Por su canto</span></label>
+      <label id="filtroFoto" hidden><input type="radio" name="filtro" value="foto"><span>Por foto</span></label>
+      <label><input type="radio" name="filtro" value="ninguna"><span>No la conozco</span></label>
+    </fieldset>
+  </div>
+  <p class="nota" id="cuantas" role="status"></p>
+  <ol id="listaTodas"></ol>
+  <p id="finLista"><button type="button" class="boton" id="verMas">Ver más aves</button></p>
+</div></section>
+</main>
+
+<footer>
+  <p><strong>El modelo se equivoca. No lo uses como única prueba para reportar una especie.</strong></p>
+  <p><a href="../">Ver la versión de Bogotá, con 23 aves</a></p>
+  <details><summary>Créditos</summary><div id="creditos">
+    <p>Sonido y lugar: modelos de <a href="https://birdnet.cornell.edu" target="_blank" rel="noopener">BirdNET</a>, del Laboratorio de Ornitología de Cornell y la Universidad Tecnológica de Chemnitz. El sonido usa además <a href="https://www.kaggle.com/models/google/bird-vocalization-classifier" target="_blank" rel="noopener">Perch 2</a>, de Google. El lugar usa además un mapa nuestro, hecho con las observaciones de iNaturalist.</p>
+    <p id="creditoFoto" hidden>Foto: <a href="https://huggingface.co/birder-project/rope_deit3_m14_dino-v2-dist-bio" target="_blank" rel="noopener">Bio-DINO</a>, del proyecto Birder. Para las aves con pocas fotos ayuda lo que <a href="https://huggingface.co/imageomics/bioclip-2.5-vith14" target="_blank" rel="noopener">BioCLIP 2.5</a>, del Instituto Imageomics, sabe de su nombre (licencia MIT).</p>
+    <p>BirdNET, Perch 2 y Bio-DINO tienen <a href="licencia_birdnet.txt">licencia Apache 2.0</a>. Encima va una última capa nuestra, ajustada para esta lista de aves. Sus autores no respaldan ni revisaron esta página.</p>
+    <p>Lista de especies: <a href="https://www.avilist.org" target="_blank" rel="noopener">AviList 2025</a>, con <a href="https://creativecommons.org/licenses/by/4.0/deed.es" target="_blank" rel="noopener">licencia CC BY 4.0</a>.</p>
+    <p>Nombres en español: <a href="https://seo.org" target="_blank" rel="noopener">SEO/BirdLife</a>, la <a href="https://www.worldbirdnames.org" target="_blank" rel="noopener">lista del IOC</a>, Wikipedia, iNaturalist y las listas de fauna del <a href="https://biodiversidad.co" target="_blank" rel="noopener">SiB Colombia</a>.</p>
+    <p>Fotos: personas de <a href="https://www.inaturalist.org" target="_blank" rel="noopener">iNaturalist</a>. Resúmenes: Wikipedia, recortados. Cantos: personas de <a href="https://xeno-canto.org" target="_blank" rel="noopener">Xeno-canto</a>. Cada uno lleva al lado su origen y su licencia.</p>
+    <p>Los cantos de ejemplo son de Xeno-canto y de iNaturalist:</p>
+    <div id="creditosCantos"></div>
+  </div></details>
+</footer>
+</div>
+
+<div class="bajada" id="bajada" hidden>
+  <p id="bajadaTexto"></p>
+  <progress id="bajadaBarra" max="1" aria-label="Descarga del modelo"></progress>
+  <button type="button" class="boton" id="reintentar" hidden>Reintentar</button>
+</div>
+
+<dialog id="ficha" aria-labelledby="fichaTitulo">
+  <button type="button" class="boton" id="cerrarFicha">Cerrar</button>
+  <div id="fichaCuerpo"></div>
+</dialog>
+<noscript><p class="marco">Esta página necesita JavaScript para oír y reconocer las aves.</p></noscript>
+<!-- si uno de los archivos no baja, no corre ninguno: esto es lo único que puede avisar -->
+<script type="module" src="pagina.js" onerror="document.getElementById('aviso').textContent='La página no cargó completa. Revisa tu conexión y recárgala.'"></script>
+</body>
+</html>
