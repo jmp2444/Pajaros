@@ -3,12 +3,13 @@ import { $, el, ave, buscar, calibracion, entero, miles, plano, vivas } from "./
 import { ficha, insignias, miniatura, alPreguntarSiReconoce } from "./respuesta.js";
 
 const PRIMERA = 12, TANDA = 40;                 // lo que cabe en la pantalla sale de una; el resto, enseguida
+const ancha = matchMedia("(min-width:861px)");  // el mismo corte de mundo.css, donde la lista pasa de filas a láminas
 let hallazgos = [], van = 0, total = 0, sonido = new Set(), foto = null;
 
 function fila(i) {
   // si lo escrito está en otro de sus nombres, se muestra ese y no el inglés
   const a = ave(i), q = plano($("buscar").value), otro = q && !plano(a.nombre).includes(q) && a.otros.find(n => plano(n).includes(q));
-  return el("li", {}, el("button", { type: "button", onclick: () => ficha(i) }, miniatura(a),
+  return el("li", {}, el("button", { type: "button", onclick: () => ficha(i) }, miniatura(a, ancha.matches ? "small" : "square"),
     el("span", { className: "quienes" }, a.nombre, el("small", {}, el("em", { textContent: a.cientifico }), (otro || a.es && a.en) && `, ${otro || a.en}`)),
     el("span", { className: "insignias" }, ...insignias(i))));
 }
@@ -26,6 +27,7 @@ function filtrar() {
   van = 0;
   $("listaTodas").replaceChildren();
   $("cuantas").textContent = !hallazgos.length ? "Ninguna ave se llama así. Prueba con menos letras." : hallazgos.length === 1 ? "1 ave" : `${miles(hallazgos.length)} aves`;
+  $("finLista").hidden = !hallazgos.length;
   seguir();
 }
 

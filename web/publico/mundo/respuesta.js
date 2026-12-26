@@ -13,14 +13,18 @@ export function figura(a) {
   if (!a.foto) return el("figure", {}, vacia("Sin foto libre"), el("figcaption", {}, enlace("Buscar fotos en iNaturalist", enInat(a))));
   const img = el("img", { src: a.foto.url("medium"), alt: `Foto de ${a.nombre}`, decoding: "async", referrerPolicy: "no-referrer" });
   // mientras llega guarda un espacio de 4 a 3; después toma su forma, sin recortarla
-  img.onload = () => { img.style.aspectRatio = `${img.naturalWidth}/${img.naturalHeight}`; };
+  img.onload = () => {
+    img.style.aspectRatio = `${img.naturalWidth}/${img.naturalHeight}`;
+    img.parentElement?.style.setProperty("--forma", (img.naturalWidth / img.naturalHeight).toFixed(3));      // al lado de la foto de la persona, las dos quedan del mismo alto
+  };
   img.onerror = () => img.replaceWith(vacia("La foto no cargó"));
   return el("figure", {}, img, el("figcaption", {}, "Foto: ", enlace(a.foto.autor || "iNaturalist", a.foto.pagina), ", ", licencia(a.foto.licencia)));
 }
-export function miniatura(a) {
+// En las láminas de la lista la foto sale grande y se pide de 240 píxeles; en las filas basta la de 75
+export function miniatura(a, tamano = "square") {
   const caja = el("span", { className: "mini", "aria-hidden": "true" });
   if (a.foto) {
-    const i = el("img", { loading: "lazy", alt: "", width: 48, height: 48, referrerPolicy: "no-referrer", src: a.foto.url("square") });
+    const i = el("img", { loading: "lazy", alt: "", width: 48, height: 48, referrerPolicy: "no-referrer", src: a.foto.url(tamano) });
     i.onerror = () => i.remove();
     caja.append(i);
   }
@@ -91,10 +95,10 @@ const hayUna = r => r.estado === "ave" || r.estado === "quiza";
 const titular = (a, { estado, lista: [{ p }] }) => [
   el("p", { className: "seguro" + (estado === "quiza" ? " duda" : ""), textContent: `${enPalabras(p, estado)} · ${entero(p)}` }),
   el("h2", { textContent: a.nombre }), parrafo(a.cientifico, "cientifico")];
-const parecidas = (caja, titulo, lista, sinLugar, foto) => [el("h3", { className: "parecidas", textContent: titulo }), opciones(lista, caja),
+const parecidas = (caja, titulo, lista, sinLugar, foto) => el("section", { className: "comparar" }, el("h3", { className: "parecidas", textContent: titulo }), opciones(lista, caja),
   sinLugar ? parrafo("No pude usar el lugar esta vez. La respuesta es sin él.", "nota")
     : hayLugar(foto) ? parrafo(notaLugar(foto), "nota")
-    : el("p", { className: "nota" }, "Dime dónde fue y afino la respuesta. ", boton("Poner el lugar", abrirLugar, "de-texto"))];
+    : el("p", { className: "nota" }, "Dime dónde fue y afino la respuesta. ", boton("Poner el lugar", abrirLugar, "de-texto")));
 
 function poner(caja, fotos, texto, abajo, aMedias = false) {
   caja.espera = null;
@@ -113,7 +117,7 @@ export function pintarAvance(caja, r, { oidos, total, sinLugar }) {
   if (hayUna(r)) fichaDe(a.i);                               // se va bajando: así entra de una con la respuesta final
   poner(caja, hayUna(r) ? [usar(caja, `foto${a.i}`, () => figura(a))] : [],
     hayUna(r) ? [...titular(a, r), parrafo(`${van} La respuesta puede cambiar.`)] : [el("h2", { textContent: "Sigo escuchando" }), parrafo(`Todavía no oigo un ave con claridad. ${van}`)],
-    parecidas(caja, "Las más parecidas hasta ahora", r.lista, sinLugar), true);
+    [parecidas(caja, "Las más parecidas hasta ahora", r.lista, sinLugar)], true);
 }
 
 // r: { estado, lista, otra }. extra: { miFoto, dice, bajito, cortado, sinLugar, repetir: [texto, función] }
@@ -121,11 +125,11 @@ export async function pintarRespuesta(caja, r, { miFoto, dice, bajito, cortado, 
   const mia = caja.espera = {}, a = r.lista?.length ? ave(r.lista[0].i) : null, [parece, propio] = r.otra ? await queParece(r.otra) : [];
   if (caja.espera !== mia) return;                           // mientras se buscaba el nombre empezó otra cosa
   const texto = [], fotos = [], abajo = [];
-  if (miFoto) fotos.push(el("figure", {}, miFoto, el("figcaption", { textContent: "Tu foto" })));
+  if (miFoto) fotos.push(el("figure", { style: "--forma:1" }, miFoto, el("figcaption", { textContent: "Tu foto" })));
 
   if (hayUna(r)) {
     fotos.push(usar(caja, `foto${a.i}`, () => figura(a)));
-    texto.push(...titular(a, r), otrosNombres(a), r.estado === "quiza" && parrafo("No estoy seguro. Compárala con las otras antes de creerme."));
+    texto.push(...titular(a, r), r.estado === "quiza" && parrafo("No estoy seguro. Compárala con las otras antes de creerme."));
   } else if (r.estado === "no_es_ave") {
     texto.push(el("h2", { textContent: "Eso no parece un ave" }), parrafo(parece ? `${miFoto ? "Se parece" : "Suena"} más a ${parece}.`
       : miFoto ? "Si hay una, acércala hasta que llene el cuadro y prueba otra vez." : "Si hay una, acércate más y graba otra vez."),
@@ -139,10 +143,12 @@ export async function pintarRespuesta(caja, r, { miFoto, dice, bajito, cortado, 
   }
   if (dice) texto.push(el("p", { className: "dice" }, "Quien grabó este canto dice que es: ", el("strong", { textContent: dice }), "."));
   if (bajito && !["ave", "vacio"].includes(r.estado)) texto.push(parrafo("La grabación quedó muy bajita. Acércate más y graba otra vez."));
-  if (hayUna(r)) texto.push(alerta(a), usar(caja, `sobre${a.i}`, () => sobre(a)));
   if (a) {
-    abajo.push(...parecidas(caja, r.estado !== "no_es_ave" ? "Las 5 más parecidas" : miFoto ? "Si es un ave, sería una de estas" : "Si de fondo hay un ave, sería una de estas", r.lista, sinLugar, !!miFoto));
-    if (a.datos.length && r.estado === "ave") abajo.push(el("ul", { className: "datos" }, ...a.datos.map(d => el("li", {}, d.texto + " ", enlace("Fuente", d.fuente)))));
+    // si no está segura, primero va con qué compararla
+    const saber = hayUna(r) && el("section", { className: "saber" }, otrosNombres(a), usar(caja, `sobre${a.i}`, () => sobre(a)),
+      a.datos.length > 0 && r.estado === "ave" && el("ul", { className: "datos" }, ...a.datos.map(d => el("li", {}, d.texto + " ", enlace("Fuente", d.fuente)))));
+    const comparar = parecidas(caja, r.estado !== "no_es_ave" ? "Las 5 más parecidas" : miFoto ? "Si es un ave, sería una de estas" : "Si de fondo hay un ave, sería una de estas", r.lista, sinLugar, !!miFoto);
+    abajo.push(...[hayUna(r) && alerta(a)].filter(Boolean), ...(r.estado === "ave" ? [saber, comparar] : [comparar, saber]).filter(Boolean));
   }
   if (cortado) abajo.push(parrafo("El audio es largo. Oí solo los primeros 5 minutos.", "nota"));
   if (repetir) abajo.push(boton(...repetir));
@@ -165,9 +171,9 @@ export function insignias(i) {
 }
 export function ficha(i) {
   const a = ave(i), v = $("ficha");
-  $("fichaCuerpo").replaceChildren(figura(a), el("h2", { id: "fichaTitulo", textContent: a.nombre }), el("p", { className: "cientifico", textContent: a.cientifico }), otrosNombres(a),
+  $("fichaCuerpo").replaceChildren(figura(a), el("div", { className: "hoja" }, el("h2", { id: "fichaTitulo", textContent: a.nombre }), el("p", { className: "cientifico", textContent: a.cientifico }), otrosNombres(a),
     el("p", { className: "insignias" }, ...insignias(i)), alerta(a) || el("p", { className: "nota", textContent: `UICN: ${a.uicn.toLowerCase()}.` }), sobre(a),
-    el("p", { className: "donde" }, !a.amenazada && enlace("Sus cantos en Xeno-canto", `https://xeno-canto.org/species/${a.cientifico.replace(" ", "-")}`), enlace("Verla en iNaturalist", enInat(a))));
+    el("p", { className: "donde" }, !a.amenazada && enlace("Sus cantos en Xeno-canto", `https://xeno-canto.org/species/${a.cientifico.replace(" ", "-")}`), enlace("Verla en iNaturalist", enInat(a)))));
   v.showModal();
   v.scrollTop = 0;
 }
