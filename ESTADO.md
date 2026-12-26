@@ -1,6 +1,7 @@
 # ¿Quién canta? Mundo: estado del trabajo
 
-Rama `mundo`, solo en la Vivobook (`C:\CODEX\Pajaros`). **Nada se ha publicado.** El objetivo, de David: reconocer la mayoría de las aves del mundo.
+Rama `mundo`. El 26-dic-2026, con el sí de David, se subió al repo del equipo ([PR #3](https://github.com/jmp2444/Pajaros/pull/3), sin fusionar) y se publicó la
+página: <https://quiencanta.davidbajonero.com/mundo/>. Los modelos y los datos siguen solo en la Vivobook (`C:\CODEX\Pajaros`). El objetivo, de David: reconocer la mayoría de las aves del mundo.
 Está hecho lo que se podía hacer aquí: reconoció de primera, al menos una vez, 8.562 especies en la página y 8.661 en el computador, de 10.976 vivas,
 sabiendo dónde y cuándo se tomó cada canto o foto. Sin el lugar son 7.953 y 8.149.
 Las cifras, el método y los límites están en [`mundo/README.md`](mundo/README.md).
@@ -13,12 +14,15 @@ El repo es del equipo: nada de esto se hace sin su sí, uno por uno.
 
 | Qué | Cómo | Qué cambia | Cómo se devuelve |
 |---|---|---|---|
-| Subir el código | `git push -u origin mundo` y un PR hacia `main` | 60 commits en el repo público. No toca los modelos ni el código de las 23 aves; al README del equipo le agrega una sección. Cinco autores firman con su correo en Xeno-canto o iNaturalist, y así salen en las listas de `mundo/datos/` | Antes de aceptar el PR, `git push origin --delete mundo`. Después, el botón Revert del PR |
-| Publicar la página | `pytest mundo/pruebas/test_pagina.py` y, si pasa, `npx wrangler deploy` desde `web/` | <https://quiencanta.davidbajonero.com/mundo/>, además de la de Bogotá, que queda igual. 233 MB en archivos, sin costo en el plan gratis de Cloudflare. A cada visitante le baja 147 MB la primera vez, y 63 más si usa fotos | `npx wrangler rollback` |
+| Fusionar el PR #3 | botón Merge, cuando el equipo lo revise | `main` queda con la carpeta `mundo/` y la página nueva. Cinco autores firman con su correo en Xeno-canto o iNaturalist, y así salen en las listas de `mundo/datos/` | el botón Revert del PR |
 | Compartir los modelos | `mundo/armar_publicacion.py` los junta en `huggingface/mundo/`; después, `hf upload` a un repositorio nuevo | Pesos públicos con licencia CC BY-NC-SA 4.0. Va después del código: la ficha manda a leer `mundo/README.md` | borrar ese repositorio |
 | Copia de respaldo | la rama, los modelos y la página, en una carpeta nueva del disco externo | Unos 4 GB, con lo necesario para seguir entrenando. Hoy todo esto está solo en este computador | borrar esa carpeta |
 
-Al publicar hay que tener en cuenta dos cosas: la página de Bogotá no tiene enlace a la del mundo (al revés sí), y nadie la ha probado en un celular de
+**Lo publicado el 26-dic:** versión `00493a83` de Cloudflare. Los 139 archivos en vivo son iguales a los de aquí; en Chrome respondió bien un canto y una foto,
+y la de Bogotá, sus 6 cantos y una foto. Para volver a la del 19-dic: `npx wrangler rollback 446aa7e4-c9d3-40f9-8015-14b682904797` desde `web/`. Una de cinco
+aperturas en tamaño de celular se cayó, con otros navegadores abiertos y poca memoria; las otras cuatro, solas, pasaron. Es una razón más para probarla en celulares.
+
+Faltan dos cosas: la página de Bogotá no tiene enlace a la del mundo (al revés sí), y nadie la ha probado en un celular de
 verdad.
 
 **La página se publica solo desde este computador.** Las dos van en la misma carpeta y Cloudflare deja de servir lo que falte ahí: publicar sin los
